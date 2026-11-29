@@ -98,6 +98,13 @@ resource "libvirt_domain" "node" {
       source = { network = { network = libvirt_network.this.name } }
     }]
 
+    # virtio-serial port for the qemu-guest-agent Talos extension (image.tf);
+    # the agent waits for /dev/virtio-ports/org.qemu.guest_agent.0.
+    channels = [{
+      source = { unix = { mode = "bind" } }
+      target = { virt_io = { name = "org.qemu.guest_agent.0" } }
+    }]
+
     consoles = [{
       target = { type = "serial", port = 0 }
     }]

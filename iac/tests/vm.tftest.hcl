@@ -48,6 +48,10 @@ run "default_network_and_vm_without_gpu" {
     error_message = "disk must use a file source: AppArmor (virt-aa-helper) does not allow the backing image of a volume-type disk"
   }
   assert {
+    condition     = one([for c in libvirt_domain.node.devices.channels : c.target.virt_io.name if c.target.virt_io != null]) == "org.qemu.guest_agent.0"
+    error_message = "VM needs the virtio channel the Talos qemu-guest-agent extension waits for"
+  }
+  assert {
     condition     = length(coalesce(libvirt_domain.node.devices.hostdevs, [])) == 0
     error_message = "no hostdev without GPU"
   }
