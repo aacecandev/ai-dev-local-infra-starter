@@ -1,0 +1,53 @@
+---
+# REQ-002 / T-010 — OpenEBS LocalPV hostpath only, as the default StorageClass.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openebs
+  namespace: openebs
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: openebs
+  interval: 30m
+  values:
+    localpv-provisioner:
+      rbac:
+        create: true
+      localpv:
+        priorityClassName: system-node-critical
+      hostpathClass:
+        enabled: true
+        name: openebs-hostpath
+        isDefaultClass: true
+        # Single-node dev cluster: free the disk when a claim is deleted.
+        reclaimPolicy: Delete
+        # Talos bind-mounts /var/mnt into the kubelet container; the directory
+        # lives on the system disk's EPHEMERAL partition.
+        basePath: /var/mnt/openebs
+      analytics:
+        enabled: false
+    openebs-crds:
+      csi:
+        volumeSnapshots:
+          enabled: false
+          keep: false
+    zfs-localpv:
+      enabled: false
+    lvm-localpv:
+      enabled: false
+    mayastor:
+      enabled: false
+    engines:
+      local:
+        lvm:
+          enabled: false
+        zfs:
+          enabled: false
+      replicated:
+        mayastor:
+          enabled: false
+    loki:
+      enabled: false
+    alloy:
+      enabled: false

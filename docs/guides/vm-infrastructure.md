@@ -86,7 +86,7 @@ The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machin
 
 | Layer | Path | Depends on |
 |-------|------|------------|
-| `infra-base` | `kubernetes/infra-base` (Cilium LB IP pool `.200`-`.250`, L2 announcements) | - |
+| `infra-base` | `kubernetes/infra-base` (Cilium LB IP pool `.200`-`.250`, L2 announcements; OpenEBS hostpath default StorageClass) | - |
 | `infra-gpu` | `kubernetes/infra-gpu` | `infra-base` |
 | `infra-platform` | `kubernetes/infra-platform` | `infra-base` |
 | `platform-config` | `kubernetes/platform-config` | `infra-platform` |
@@ -122,3 +122,11 @@ blocked QEMU from reading the backing image. Check with
 `sudo grep 'apparmor="DENIED"' /var/log/audit/audit.log | grep ai-dev` (with auditd the denials
 go there, not to the kernel log). The VM disk uses a file source for this reason: virt-aa-helper
 only grants access to the backing image of file-type disks.
+
+## Storage
+
+`openebs-hostpath` (OpenEBS LocalPV 4.6.2, `kubernetes/infra-base/openebs`) is the default
+StorageClass. Volumes are directories under `/var/mnt/openebs` on the node's system disk (the
+EPHEMERAL partition), so they share the 100 GiB VM disk. Talos bind-mounts `/var/mnt` into the
+kubelet container, which hostpath volumes need. Reclaim policy `Delete`: deleting a claim deletes
+its data. Volumes are `WaitForFirstConsumer` and cannot be expanded.

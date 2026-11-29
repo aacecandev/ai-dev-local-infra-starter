@@ -40,3 +40,10 @@
 **Result:** ✅ server dry-run accepted; live check: a LoadBalancer Service got 192.168.200.200 and answered from the host (ARP via the node NIC). Test namespace removed.
 **Spec Updated:** specs/tasks.md T-023
 **Commit:** 29abc01
+
+## 2026-11-30 - T-010 OpenEBS hostpath default StorageClass
+**H:** Continue with T-010.
+**AI:** `kubernetes/infra-base/openebs`: privileged namespace, OCIRepository (chart 4.6.2) and HelmRelease with LocalPV hostpath only, default class `openebs-hostpath`, basePath `/var/mnt/openebs`, reclaim `Delete`. Talos 1.14 has no `kubelet.extraMounts` in the new documents; `/var/mnt` is already bind-mounted into the kubelet (checked in its mountinfo), so no machine config change.
+**Result:** ✅ HelmRelease Ready; test PVC bound, data survived a pod restart, PV and directory removed on delete.
+**Spec Updated:** specs/tasks.md T-010
+**Commit:** see git log
