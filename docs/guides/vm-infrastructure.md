@@ -25,14 +25,27 @@ Every default is a variable in `iac/variables.tf`.
 ## Usage
 
 ```bash
-cd iac
-mise exec -- tofu init
-mise exec -- tofu apply
-mise exec -- tofu output      # node_ip, gateway_ip, dns_server, talos_installer_image
+mise run tofu:init
+mise run tofu:plan
+mise run tofu:apply
+mise run tofu:output      # node_ip, gateway_ip, dns_server, talos_installer_image
 ```
 
+| Task | Runs in `iac/` |
+|------|----------------|
+| `tofu:init` | `tofu init -input=false` |
+| `tofu:fmt` | `tofu fmt -recursive` |
+| `tofu:validate` | `tofu validate` |
+| `tofu:test` | `tofu test` (mocked providers) |
+| `tofu:plan` | `tofu plan` |
+| `tofu:apply` | `tofu apply` (asks for confirmation) |
+| `tofu:destroy` | `tofu destroy` (asks for confirmation) |
+| `tofu:output` | `tofu output` |
+
+Arguments after `--` go to tofu, e.g. `mise run tofu:output -- -json`.
+
 The VM boots Talos in maintenance mode; T-005 applies the machine configuration.
-`mise exec -- tofu destroy` removes the VM, volumes, pool and network.
+`mise run tofu:destroy` removes the VM, volumes, pool and network.
 
 ## GPU passthrough (optional, REQ-007)
 
@@ -41,7 +54,7 @@ The VM boots Talos in maintenance mode; T-005 applies the machine configuration.
 3. Pass every function of the GPU (full `lspci -D` addresses):
 
 ```bash
-mise exec -- tofu apply -var 'gpu_pci_addresses=["0000:01:00.0","0000:01:00.1"]'
+mise run tofu:apply -- -var 'gpu_pci_addresses=["0000:01:00.0","0000:01:00.1"]'
 ```
 
 With a GPU, the Talos schematic adds `nvidia-open-gpu-kernel-modules-production` and

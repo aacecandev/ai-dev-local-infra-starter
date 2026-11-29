@@ -50,7 +50,7 @@ mise run secrets:init    # project age key + local CA, see docs/guides/secrets.m
 ./scripts/run.sh help    # list commands
 ```
 
-VM: `cd iac && mise exec -- tofu apply` creates the Talos VM on libvirt. See [docs/guides/vm-infrastructure.md](docs/guides/vm-infrastructure.md).
+VM: `mise run tofu:init && mise run tofu:apply` creates the Talos VM on libvirt. See [docs/guides/vm-infrastructure.md](docs/guides/vm-infrastructure.md).
 
 ## Workflow
 1. Write an EARS requirement in `specs/requirements.md`

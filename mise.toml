@@ -30,3 +30,45 @@ run = "scripts/gpu-vfio.sh bind"
 [tasks."gpu:unbind"]
 description = "Give the NVIDIA GPU back to the host drivers (sudo, reboot required)"
 run = "scripts/gpu-vfio.sh unbind"
+
+# OpenTofu operations on iac/ (REQ-001, T-004). Extra arguments are passed to tofu:
+#   mise run tofu:apply -- -var 'gpu_pci_addresses=["0000:01:00.0","0000:01:00.1"]'
+[tasks."tofu:init"]
+description = "Install the pinned OpenTofu providers for iac/"
+dir = "{{config_root}}/iac"
+run = "tofu init -input=false"
+
+[tasks."tofu:fmt"]
+description = "Format the OpenTofu files in iac/"
+dir = "{{config_root}}/iac"
+run = "tofu fmt -recursive"
+
+[tasks."tofu:validate"]
+description = "Validate the OpenTofu configuration in iac/"
+dir = "{{config_root}}/iac"
+run = "tofu validate"
+
+[tasks."tofu:test"]
+description = "Run the OpenTofu plan tests with mocked providers (no libvirtd needed)"
+dir = "{{config_root}}/iac"
+run = "tofu test"
+
+[tasks."tofu:plan"]
+description = "Show the changes OpenTofu would make to the libvirt VM"
+dir = "{{config_root}}/iac"
+run = "tofu plan"
+
+[tasks."tofu:apply"]
+description = "Create or update the libvirt network, pool, Talos image and VM (asks for confirmation)"
+dir = "{{config_root}}/iac"
+run = "tofu apply"
+
+[tasks."tofu:destroy"]
+description = "Delete the VM, volumes, pool and network (asks for confirmation)"
+dir = "{{config_root}}/iac"
+run = "tofu destroy"
+
+[tasks."tofu:output"]
+description = "Show the OpenTofu outputs (node_ip, gateway_ip, dns_server, ...)"
+dir = "{{config_root}}/iac"
+run = "tofu output"
