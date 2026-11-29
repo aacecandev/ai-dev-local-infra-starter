@@ -37,6 +37,10 @@ run "default_network_and_vm_without_gpu" {
     error_message = "node must get a fixed DHCP lease"
   }
   assert {
+    condition     = libvirt_domain.node.devices.disks[0].source.volume == null && libvirt_domain.node.devices.disks[0].source.file != null
+    error_message = "disk must use a file source: AppArmor (virt-aa-helper) does not allow the backing image of a volume-type disk"
+  }
+  assert {
     condition     = length(coalesce(libvirt_domain.node.devices.hostdevs, [])) == 0
     error_message = "no hostdev without GPU"
   }

@@ -82,10 +82,11 @@ resource "libvirt_domain" "node" {
     disks = [{
       device = "disk"
       driver = { name = "qemu", type = "qcow2" }
+      # File source (not pool/volume): on AppArmor hosts virt-aa-helper only
+      # grants read access to the backing image for file-type disks.
       source = {
-        volume = {
-          pool   = libvirt_pool.this.name
-          volume = libvirt_volume.node.name
+        file = {
+          file = libvirt_volume.node.path
         }
       }
       target = { dev = "vda", bus = "virtio" }

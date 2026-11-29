@@ -66,3 +66,11 @@ because they are already bound to `vfio-pci` at host boot.
 
 `tests/specs/req-001-iac-vm.sh` runs `tofu fmt -check`, `tofu validate` and `tofu test`
 (`iac/tests/vm.tftest.hcl`) with mocked providers, without libvirtd or network access.
+
+## Troubleshooting
+
+`Could not open '.../ai-dev-talos-*.qcow2': Permission denied` when the VM starts: AppArmor
+blocked QEMU from reading the backing image. Check with
+`sudo grep 'apparmor="DENIED"' /var/log/audit/audit.log | grep ai-dev` (with auditd the denials
+go there, not to the kernel log). The VM disk uses a file source for this reason: virt-aa-helper
+only grants access to the backing image of file-type disks.
