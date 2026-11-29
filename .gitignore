@@ -1,0 +1,53 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.bak-*
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+security-report.json
+
+# Node
+node_modules/
+.npm/
+.pnpm-store/
+*.tsbuildinfo
+.next/
+coverage/
+
+# Go
+bin/
+*.test
+*.out
+vendor/
+
+# Infra
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Local agent tooling
+.atl/
