@@ -31,6 +31,17 @@ locals {
   }
   install_patch = yamlencode(local.install_doc)
 
+  # Cilium and its Gateway API CRDs (cilium.tf), applied by Talos as soon as the
+  # API server is up, so the node turns Ready inside the same apply. CRDs first.
+  manifests_patch = yamlencode({
+    cluster = {
+      inlineManifests = [
+        { name = "gateway-api-crds", contents = data.http.gateway_api_crds.response_body },
+        { name = "cilium", contents = data.helm_template.cilium.manifest },
+      ]
+    }
+  })
+
   # NVIDIA open kernel modules shipped by the GPU schematic (REQ-007).
   gpu_patch = yamlencode({
     machine = {
@@ -55,7 +66,7 @@ data "talos_machine_configuration" "this" {
   machine_secrets    = talos_machine_secrets.this.machine_secrets
   talos_version      = var.talos_version
   kubernetes_version = var.kubernetes_version
-  config_patches     = concat([local.base_patch, local.install_patch], local.gpu_enabled ? [local.gpu_patch] : [])
+  config_patches     = concat([local.base_patch, local.install_patch, local.manifests_patch], local.gpu_enabled ? [local.gpu_patch] : [])
 }
 
 data "talos_client_configuration" "this" {

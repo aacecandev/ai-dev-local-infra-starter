@@ -15,6 +15,14 @@ terraform {
       source  = "hashicorp/local"
       version = "2.9.1"
     }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "3.3.0"
+    }
+    http = {
+      source  = "hashicorp/http"
+      version = "3.6.3"
+    }
   }
 }
 

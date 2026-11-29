@@ -35,7 +35,7 @@ Each layer is a Flux `Kustomization` with `dependsOn` on the previous one, so no
 | OpenTofu (`dmacvicar/libvirt`, `siderolabs/talos`) | host | VM lifecycle and Talos bootstrap | REQ-001 |
 | Talos Linux v1.14.7 / Kubernetes v1.37.3 | VM | OS and cluster | REQ-001 |
 | Flux | cluster | GitOps reconciliation from GitHub | REQ-001 |
-| Cilium | infra-base | CNI, LB IPAM, L2 announcements, Gateway API | REQ-002 |
+| Cilium | Talos inline manifest (OpenTofu); LB pool + L2 policy in infra-base | CNI, LB IPAM, L2 announcements, Gateway API | REQ-002 |
 | OpenEBS hostpath | infra-base | Default StorageClass | REQ-002 |
 | cert-manager | infra-base | Local CA `ClusterIssuer`, wildcard certificate for the Gateway | REQ-008 |
 | NVIDIA device plugin | infra-gpu | Time-sliced GPU | REQ-007 |
@@ -71,6 +71,7 @@ All endpoints are HTTPS only, terminated at the Gateway with a wildcard certific
 | 2026-11-29 | Single Talos node (control plane schedulable) for MVP | Lowest resource usage; GPU passthrough targets one VM | 1 CP + 1 worker; configurable node count (ADVANCED) |
 | 2026-11-29 | OpenTofu with `dmacvicar/libvirt` (VM, network, volumes, PCI `hostdev`) + `siderolabs/talos` (machine config, bootstrap, kubeconfig) | VM lifecycle and GPU passthrough declared in IaC; requires libvirtd on host | Raw QEMU via `local-exec` scripts |
 | 2026-11-29 | Flux GitRepository source: GitHub `aacecandev/ai-dev-local-infra-starter` | Simplest bootstrap; avoids Gitea chicken-and-egg | Local OCI artifact via `flux push artifact` for offline use (ADVANCED); staged GitHub→Gitea switch |
+| 2026-11-29 | Cilium 1.20.5 and Gateway API v1.6.3 CRDs rendered by OpenTofu (`hashicorp/helm` `helm_template`, `hashicorp/http`) into Talos `cluster.inlineManifests`, CRDs first; LB IPAM pool and L2 policy reconciled by Flux | Flux needs a CNI to schedule its controllers; the node becomes Ready inside the same `tofu apply`; the Cilium operator only checks for Gateway API CRDs at startup | Flux HelmRelease for Cilium (deadlock: no CNI for Flux); OpenTofu `helm_release` (state-managed release outside Talos) |
 | 2026-11-29 | Service exposure: Cilium Gateway API + LB IPAM + L2 announcements on the libvirt network; hostnames `*.ai.local.test` resolved by libvirt dnsmasq | No extra ingress component; hostname routing | NodePort; Ingress NGINX/Traefik |
 | 2026-11-29 | OpenBao auto-init/unseal: mise generates unseal key and root token, stored SOPS+age-encrypted outside Git; project-specific age key in git-ignored `.secrets/age.key` | Satisfies REQ-001 "no manual steps" while keeping secrets out of Git | Dev mode (non-persistent); documented manual unseal |
 | 2026-11-29 | Single-user JupyterLab (Deployment + ServiceAccount); requests a time-sliced GPU when REQ-007 is enabled | Local single-user environment; GPU shareable with future workloads (vLLM) | JupyterHub (not needed) |

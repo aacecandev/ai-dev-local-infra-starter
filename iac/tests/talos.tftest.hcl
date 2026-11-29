@@ -4,6 +4,12 @@
 mock_provider "libvirt" {}
 mock_provider "talos" {}
 mock_provider "local" {}
+mock_provider "helm" {}
+mock_provider "http" {
+  mock_data "http" {
+    defaults = { status_code = 200 }
+  }
+}
 
 run "control_plane_config_without_gpu" {
   command = plan
@@ -43,8 +49,8 @@ run "control_plane_config_without_gpu" {
     error_message = "v1alpha1 cluster fields conflict with the Talos 1.14 documents"
   }
   assert {
-    condition     = length(data.talos_machine_configuration.this.config_patches) == 2
-    error_message = "only base and install patches without GPU"
+    condition     = length(data.talos_machine_configuration.this.config_patches) == 3
+    error_message = "only base, install and manifests patches without GPU"
   }
   assert {
     condition     = local_sensitive_file.kubeconfig.file_permission == "0600" && local_sensitive_file.talosconfig.file_permission == "0600"
@@ -64,7 +70,7 @@ run "gpu_loads_nvidia_modules" {
   }
 
   assert {
-    condition     = length(data.talos_machine_configuration.this.config_patches) == 3
+    condition     = length(data.talos_machine_configuration.this.config_patches) == 4
     error_message = "GPU adds a machine config patch"
   }
   assert {

@@ -2,6 +2,13 @@
 # Plan-only tests with mocked providers: no libvirtd, no network access.
 
 mock_provider "libvirt" {}
+mock_provider "local" {}
+mock_provider "helm" {}
+mock_provider "http" {
+  mock_data "http" {
+    defaults = { status_code = 200 }
+  }
+}
 
 # OpenTofu cannot resolve computed mock values during plan, so the Image Factory
 # URL is only known at apply time; tests assert the inputs instead.

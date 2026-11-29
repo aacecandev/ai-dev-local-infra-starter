@@ -47,7 +47,10 @@ Arguments after `--` go to tofu, e.g. `mise run tofu:output -- -json`.
 The VM boots Talos in maintenance mode. The same apply then configures it (T-005):
 
 - Single control-plane node, schedulable, Kubernetes `1.37.3`, endpoint `https://192.168.200.10:6443`.
-- No CNI and no kube-proxy: the node stays `NotReady` until Cilium is installed (T-009).
+- No flannel and no kube-proxy: Cilium 1.20.5 replaces both. OpenTofu renders it (`iac/cilium.tf`,
+  values in `iac/cilium-values.yaml`) together with the Gateway API v1.6.3 CRDs, and Talos applies
+  them as inline manifests once the API server is up, so the node turns `Ready` in the same apply.
+  To change Cilium, edit the version or values and run `mise run tofu:apply`.
 - Writes `.secrets/kubeconfig` and `.secrets/talosconfig` (mode 0600). `mise.toml` exports
   `KUBECONFIG` and `TALOSCONFIG`, so `kubectl` and `talosctl` work from the repository.
 
