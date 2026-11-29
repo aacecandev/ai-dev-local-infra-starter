@@ -28,3 +28,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-021 | REQ-006 | Jupyter ↔ Gitea: ExternalSecret with token + git credential helper | T-017, T-018 | todo | |
 | T-022 | REQ-007 | [opt-in] infra-gpu: NVIDIA device plugin with time slicing; Jupyter requests `nvidia.com/gpu` when enabled | T-004, T-018 | todo | |
 | T-023 | REQ-002 | infra-base: Cilium `CiliumLoadBalancerIPPool` (`.200`-`.250` of the libvirt network) and `CiliumL2AnnouncementPolicy` (need Cilium CRDs, so after T-009) | T-006, T-009 | done | |
+| T-024 | REQ-002 | [research] Expandable volumes: evaluate OpenEBS LVM LocalPV on a second VM disk (how to create the volume group on Talos 1.14 without LVM tools, chart `lvm-localpv`, `allowVolumeExpansion`); compare with XFS quotas on `openebs-hostpath`. Output: recommendation in `specs/design.md` | T-010 | todo | |
