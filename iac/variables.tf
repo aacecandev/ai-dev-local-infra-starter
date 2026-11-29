@@ -16,6 +16,18 @@ variable "talos_version" {
   default     = "v1.14.7"
 }
 
+variable "kubernetes_version" {
+  description = "Kubernetes version (REQ-001)."
+  type        = string
+  default     = "1.37.3"
+}
+
+variable "secrets_dir" {
+  description = "Git-ignored directory where kubeconfig and talosconfig are written. Defaults to <repo>/.secrets."
+  type        = string
+  default     = null
+}
+
 variable "domain" {
   description = "DNS domain served by the libvirt dnsmasq. Every *.<domain> name resolves to gateway_ip."
   type        = string

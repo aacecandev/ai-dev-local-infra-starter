@@ -29,3 +29,11 @@ output "talos_installer_image" {
 output "gpu_enabled" {
   value = local.gpu_enabled
 }
+
+output "kubeconfig_path" {
+  value = local_sensitive_file.kubeconfig.filename
+}
+
+output "talosconfig_path" {
+  value = local_sensitive_file.talosconfig.filename
+}

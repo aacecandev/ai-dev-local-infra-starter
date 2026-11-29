@@ -44,7 +44,14 @@ mise run tofu:output      # node_ip, gateway_ip, dns_server, talos_installer_ima
 
 Arguments after `--` go to tofu, e.g. `mise run tofu:output -- -json`.
 
-The VM boots Talos in maintenance mode; T-005 applies the machine configuration.
+The VM boots Talos in maintenance mode. The same apply then configures it (T-005):
+
+- Single control-plane node, schedulable, Kubernetes `1.37.3`, endpoint `https://192.168.200.10:6443`.
+- No CNI and no kube-proxy: the node stays `NotReady` until Cilium is installed (T-009).
+- Writes `.secrets/kubeconfig` and `.secrets/talosconfig` (mode 0600). `mise.toml` exports
+  `KUBECONFIG` and `TALOSCONFIG`, so `kubectl` and `talosctl` work from the repository.
+
+The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machine secrets.
 `mise run tofu:destroy` removes the VM, volumes, pool and network.
 
 ## GPU passthrough (optional, REQ-007)
@@ -57,7 +64,7 @@ The VM boots Talos in maintenance mode; T-005 applies the machine configuration.
 mise run tofu:apply -- -var 'gpu_pci_addresses=["0000:01:00.0","0000:01:00.1"]'
 ```
 
-With a GPU, the Talos schematic adds `nvidia-open-gpu-kernel-modules-production` and
+With a GPU, the machine config loads the `nvidia`, `nvidia_uvm`, `nvidia_drm` and `nvidia_modeset` modules, and the Talos schematic adds `nvidia-open-gpu-kernel-modules-production` and
 `nvidia-container-toolkit-production`. The open modules are required for Blackwell GPUs
 (RTX 50xx). The hostdevs use `managed = false`: libvirt does not rebind the devices,
 because they are already bound to `vfio-pci` at host boot.
