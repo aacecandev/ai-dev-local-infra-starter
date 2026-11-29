@@ -1,7 +1,29 @@
 # Tasks
 
-Atomic, sequenced tasks. Each references a requirement.
+Atomic, sequenced tasks. Each references a requirement and ends with a passing spec test.
+GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must complete before OpenTofu creates the VM.
 
-| ID | Requirement | Task | Status | Commit |
-|----|-------------|------|--------|--------|
-| T-001 | REQ-001 | <task description> | todo | |
+| ID | Requirement | Task | Depends on | Status | Commit |
+|----|-------------|------|------------|--------|--------|
+| T-001 | REQ-001 | mise toolchain: pin opentofu, talosctl, kubectl, flux, sops, age, helm in `mise.toml` | - | todo | |
+| T-002 | REQ-001, REQ-008 | mise task `secrets:init`: generate age key (if missing), local CA, SOPS config | T-001 | todo | |
+| T-003 | REQ-007 | [opt-in] mise task `gpu:passthrough`: IOMMU/VFIO host checks and bind GPU to `vfio-pci` + `docs/guides/gpu-passthrough.md` | T-001 | todo | |
+| T-004 | REQ-001, REQ-007 | OpenTofu libvirt: network with dnsmasq (`ai.local.test`), Talos image volume (Image Factory schematic, NVIDIA extensions when GPU enabled), VM with optional GPU `hostdev` | T-001, T-003 (if GPU) | todo | |
+| T-005 | REQ-001 | OpenTofu talos: machine config (CNI none, single node schedulable), bootstrap, write kubeconfig/talosconfig | T-004 | todo | |
+| T-006 | REQ-001 | Flux bootstrap against GitHub; layered Kustomizations with `dependsOn` skeleton | T-005 | todo | |
+| T-007 | REQ-001 | mise tasks `up` / `down` orchestrating T-002 → T-003 (if GPU) → T-004..T-006; idempotency check (empty plan on rerun) | T-006 | todo | |
+| T-008 | REQ-001 | mise task `dns:host`: systemd-resolved split DNS for `~ai.local.test` | T-004 | todo | |
+| T-009 | REQ-002 | infra-base: Cilium (kube-proxy replacement, LB IPAM pool, L2 announcements, Gateway API CRDs) | T-006 | todo | |
+| T-010 | REQ-002 | infra-base: OpenEBS hostpath as default StorageClass | T-009 | todo | |
+| T-011 | REQ-008 | infra-base: cert-manager, CA `ClusterIssuer` from SOPS secret, wildcard cert, HTTPS Gateway + HTTP redirect | T-009, T-002 | todo | |
+| T-012 | REQ-008 | mise task `ca:trust`: install local CA in host trust store | T-002 | todo | |
+| T-013 | REQ-003 | infra-platform: OpenBao (persistent) + auto-init/unseal from SOPS-encrypted key | T-010, T-011 | todo | |
+| T-014 | REQ-003 | infra-platform: External Secrets Operator + OpenBao `ClusterSecretStore` (Kubernetes auth) | T-013 | todo | |
+| T-015 | REQ-003 | infra-platform: CloudNativePG operator | T-010 | todo | |
+| T-016 | REQ-003 | infra-platform: RustFS + `data` bucket; credentials stored in OpenBao | T-014 | todo | |
+| T-017 | REQ-003 | apps: Gitea with CNPG Postgres; admin and Jupyter tokens stored in OpenBao | T-014, T-015 | todo | |
+| T-018 | REQ-003 | apps: single-user JupyterLab (Deployment, ServiceAccount, PVC, HTTPRoute, local CA mounted) | T-011 | todo | |
+| T-019 | REQ-004 | Jupyter ↔ RustFS: ExternalSecret with S3 credentials as env | T-016, T-018 | todo | |
+| T-020 | REQ-005 | Jupyter ↔ OpenBao: Kubernetes auth role + policy scoped to Jupyter path | T-013, T-018 | todo | |
+| T-021 | REQ-006 | Jupyter ↔ Gitea: ExternalSecret with token + git credential helper | T-017, T-018 | todo | |
+| T-022 | REQ-007 | [opt-in] infra-gpu: NVIDIA device plugin with time slicing; Jupyter requests `nvidia.com/gpu` when enabled | T-004, T-018 | todo | |
