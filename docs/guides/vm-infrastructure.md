@@ -1,7 +1,25 @@
-# VM infrastructure (OpenTofu + libvirt)
+# Cluster infrastructure (OpenTofu + libvirt + Talos)
 
-`iac/` creates the Talos VM on the local libvirt daemon (REQ-001, T-004). It is a single
-OpenTofu root module with local, git-ignored state.
+`iac/` creates the Talos VM on the local libvirt daemon and bootstraps the cluster with Cilium and
+Flux (REQ-001, REQ-002; T-004, T-005, T-009, T-006). It is a single OpenTofu root module with
+local, git-ignored state.
+
+## Bootstrap sequence
+
+```mermaid
+sequenceDiagram
+  participant T as OpenTofu
+  participant L as libvirt
+  participant N as Talos node
+  participant G as GitHub
+  T->>L: network, pool, Talos image, VM
+  L->>N: boot (maintenance mode, DHCP 192.168.200.10)
+  T->>N: apply machine config
+  T->>N: bootstrap etcd
+  N->>N: inline manifests: Gateway API CRDs, Cilium, Flux Operator, FluxInstance
+  N->>G: Flux pulls kubernetes/flux/cluster
+  T->>N: fetch kubeconfig, write .secrets/
+```
 
 ## What it creates
 

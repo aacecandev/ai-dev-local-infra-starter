@@ -1,7 +1,7 @@
 # Design
 
 ## Overview
-A single command (`mise run up`) provisions a local Kubernetes environment for AI development: one QEMU/KVM VM running Talos Linux v1.14.7 with Kubernetes v1.37.3, created by OpenTofu, then configured declaratively by Flux from this GitHub repository.
+A single command (`mise run up`, T-007; today `mise run tofu:apply`) provisions a local Kubernetes environment for AI development: one QEMU/KVM VM running Talos Linux v1.14.7 with Kubernetes v1.37.3, created by OpenTofu, then configured declaratively by Flux from this GitHub repository.
 
 Scope: local, single-user, single-node (MVP). Out of scope: multi-node, multi-user, production hardening.
 
@@ -9,32 +9,35 @@ Scope: local, single-user, single-node (MVP). Out of scope: multi-node, multi-us
 
 ```
 host
-├── mise tasks ──► OpenTofu
-│                  ├── libvirt: network (dnsmasq, *.ai.local.test), volumes, VM (+ GPU hostdev, REQ-007)
-│                  └── talos: machine config (no CNI), bootstrap, kubeconfig/talosconfig
+├── mise tasks ──► OpenTofu (iac/)
+│                  ├── libvirt: network (dnsmasq *.ai.local.test -> Gateway IP), pool, volumes,
+│                  │            VM (+ GPU hostdev, REQ-007)
+│                  └── talos:   machine config, bootstrap, kubeconfig/talosconfig in .secrets/
+│                               inline manifests, applied in order once the API is up:
+│                               Gateway API CRDs -> Cilium (REQ-002) -> Flux Operator + FluxInstance
 ├── SOPS + age (private key on host): OpenBao unseal key, root token, local CA key
 ├── host trust store: local CA certificate (installed by a mise task)
 └── systemd-resolved split DNS: ~ai.local.test -> libvirt dnsmasq
 
-VM: Talos single node
-└── Flux (GitRepository: GitHub)
-    ├── 1. infra-base        Cilium (CNI, LB IPAM, L2, Gateway API), OpenEBS hostpath,    REQ-002
-    │                        cert-manager + local CA, wildcard cert on Gateway            REQ-008
-    ├── 2. infra-gpu         NVIDIA device plugin (time slicing)  [optional]               REQ-007
-    ├── 3. infra-platform    OpenBao, External Secrets, CNPG operator, RustFS               REQ-003
-    ├── 4. platform-config   OpenBao auth/policies, ClusterSecretStore, buckets, DBs
-    └── 5. apps              Gitea (CNPG Postgres), JupyterLab                             REQ-003..006
+VM: Talos single node (Cilium CNI, no kube-proxy)
+└── Flux (GitRepository: GitHub, kubernetes/flux/cluster)
+    ├── infra-base        Cilium LB IPAM pool + L2 policy, OpenEBS hostpath,           REQ-002
+    │                     cert-manager + local CA, wildcard cert on Gateway            REQ-008
+    ├── infra-gpu         NVIDIA device plugin (time slicing) [optional]  <- infra-base  REQ-007
+    ├── infra-platform    OpenBao, External Secrets, CNPG operator, RustFS  <- infra-base  REQ-003
+    ├── platform-config   OpenBao auth/policies, ClusterSecretStore, buckets, DBs  <- infra-platform
+    └── apps              Gitea (CNPG Postgres), JupyterLab  <- platform-config        REQ-003..006
 ```
 
-Each layer is a Flux `Kustomization` with `dependsOn` on the previous one, so nothing reconciles before networking and storage are `Ready`.
+Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Each Flux layer is a `Kustomization` with `wait: true` and `dependsOn` (`<-` above), so a layer reconciles only after the one it depends on is healthy.
 
 ## Components
 | Component | Layer | Responsibility | Requirements |
 |-----------|-------|----------------|--------------|
 | mise | host | Task entry point (`up`, `down`, `secrets:init`, `gpu:bind`/`gpu:unbind`/`gpu:status`, DNS setup) | REQ-001, REQ-007 |
-| OpenTofu (`dmacvicar/libvirt`, `siderolabs/talos`) | host | VM lifecycle and Talos bootstrap | REQ-001 |
+| OpenTofu (`dmacvicar/libvirt`, `siderolabs/talos`, `hashicorp/helm`, `hashicorp/http`, `hashicorp/local`) | host | VM lifecycle, Talos bootstrap, rendering Cilium and Flux into the machine config | REQ-001 |
 | Talos Linux v1.14.7 / Kubernetes v1.37.3 | VM | OS and cluster | REQ-001 |
-| Flux | cluster | GitOps reconciliation from GitHub | REQ-001 |
+| Flux (Flux Operator + `FluxInstance`) | Talos inline manifest (OpenTofu) | GitOps reconciliation from GitHub | REQ-001 |
 | Cilium | Talos inline manifest (OpenTofu); LB pool + L2 policy in infra-base | CNI, LB IPAM, L2 announcements, Gateway API | REQ-002 |
 | OpenEBS hostpath | infra-base | Default StorageClass | REQ-002 |
 | cert-manager | infra-base | Local CA `ClusterIssuer`, wildcard certificate for the Gateway | REQ-008 |
