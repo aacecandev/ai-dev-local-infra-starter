@@ -30,8 +30,13 @@ run "control_plane_config_without_gpu" {
     error_message = "node must not be excluded from LoadBalancer announcements (Cilium L2, T-009)"
   }
   assert {
-    condition     = one([for d in local.base_patch_docs : d.provisioning.diskSelector.match if d.kind == "UnattendedInstallConfig"]) == "disk.dev_path == \"/dev/vda\""
+    condition     = local.install_doc.kind == "UnattendedInstallConfig" && local.install_doc.provisioning.diskSelector.match == "disk.dev_path == \"/dev/vda\""
     error_message = "Talos installs to the VM disk"
+  }
+  assert {
+    # Talos requires provisioning.diskSelector.match in every UnattendedInstallConfig patch.
+    condition     = contains(keys(local.install_doc.installer), "image") && !strcontains(local.base_patch, "UnattendedInstallConfig")
+    error_message = "disk selector and installer image must be in one UnattendedInstallConfig document"
   }
   assert {
     condition     = !strcontains(local.base_patch, "allowSchedulingOnControlPlanes") && !strcontains(local.base_patch, "cluster:")
@@ -39,7 +44,7 @@ run "control_plane_config_without_gpu" {
   }
   assert {
     condition     = length(data.talos_machine_configuration.this.config_patches) == 2
-    error_message = "only base and installer patches without GPU"
+    error_message = "only base and install patches without GPU"
   }
   assert {
     condition     = local_sensitive_file.kubeconfig.file_permission == "0600" && local_sensitive_file.talosconfig.file_permission == "0600"

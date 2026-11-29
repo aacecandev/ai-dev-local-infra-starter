@@ -7,11 +7,6 @@ locals {
   # Talos 1.14 generates a multi-document config: each feature is a document that
   # is patched, or removed with `$patch: delete`. v1alpha1 cluster fields conflict.
   base_patch_docs = [
-    {
-      apiVersion   = "v1alpha1"
-      kind         = "UnattendedInstallConfig"
-      provisioning = { diskSelector = { match = "disk.dev_path == \"/dev/vda\"" } }
-    },
     # No CNI and no kube-proxy: Cilium provides both (T-009).
     { apiVersion = "v1alpha1", kind = "KubeFlannelCNIConfig", "$patch" = "delete" },
     { apiVersion = "v1alpha1", kind = "KubeProxyConfig", "$patch" = "delete" },
@@ -25,12 +20,16 @@ locals {
   ]
   base_patch = join("---\n", [for d in local.base_patch_docs : yamlencode(d)])
 
-  # Installer matching the schematic, so upgrades keep the system extensions.
-  installer_patch = yamlencode({
-    apiVersion = "v1alpha1"
-    kind       = "UnattendedInstallConfig"
-    installer  = { image = data.talos_image_factory_urls.this.urls.installer }
-  })
+  # One document: Talos requires provisioning.diskSelector.match in every
+  # UnattendedInstallConfig patch. The installer matches the schematic, so
+  # upgrades keep the system extensions.
+  install_doc = {
+    apiVersion   = "v1alpha1"
+    kind         = "UnattendedInstallConfig"
+    installer    = { image = data.talos_image_factory_urls.this.urls.installer }
+    provisioning = { diskSelector = { match = "disk.dev_path == \"/dev/vda\"" } }
+  }
+  install_patch = yamlencode(local.install_doc)
 
   # NVIDIA open kernel modules shipped by the GPU schematic (REQ-007).
   gpu_patch = yamlencode({
@@ -56,7 +55,7 @@ data "talos_machine_configuration" "this" {
   machine_secrets    = talos_machine_secrets.this.machine_secrets
   talos_version      = var.talos_version
   kubernetes_version = var.kubernetes_version
-  config_patches     = concat([local.base_patch, local.installer_patch], local.gpu_enabled ? [local.gpu_patch] : [])
+  config_patches     = concat([local.base_patch, local.install_patch], local.gpu_enabled ? [local.gpu_patch] : [])
 }
 
 data "talos_client_configuration" "this" {
