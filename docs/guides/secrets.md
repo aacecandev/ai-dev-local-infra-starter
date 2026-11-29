@@ -1,0 +1,66 @@
+# Project secrets: age key, SOPS and local CA
+
+All secret material is **project-local** and lives in `.secrets/`, which is git-ignored. Nothing here is shared with your global SOPS setup (`~/.config/sops/age/keys.txt` is never read or written).
+
+## Create
+
+```bash
+mise run secrets:init
+```
+
+The task is idempotent: existing files are kept, never overwritten. Run it again any time.
+
+| File | Content | Mode |
+|------|---------|------|
+| `.secrets/age.key` | Project age identity (private key) | 600 |
+| `.secrets/.sops.yaml` | SOPS rule: encrypt to that identity | 600 |
+| `.secrets/ca.crt` | Local CA certificate (public) | 644 |
+| `.secrets/ca.key.sops` | Local CA private key, SOPS-encrypted | 600 |
+
+The plaintext CA key only exists in a temporary directory during creation.
+
+## Environment variables
+
+Defined in [`mise.toml`](../../mise.toml) under `[env]`; mise sets them whenever you are inside the repository (shell activation or `mise exec`/`mise run`).
+
+| Variable | Value | Used by |
+|----------|-------|---------|
+| `SECRETS_DIR` | `<repo>/.secrets` | `secrets:init` and later tasks |
+| `SOPS_AGE_KEY_FILE` | `<repo>/.secrets/age.key` | `sops` (decryption) |
+| `CA_DOMAIN` | `ai.local.test` | CA name constraint, service hostnames |
+
+`CA_DAYS` (default `3650`) can be set in the environment to change the CA validity.
+
+## Local CA
+
+- EC P-256, `pathLen:0`, valid 10 years.
+- **Name-constrained** to `ai.local.test` and its subdomains: even after you trust it on your host, it cannot issue certificates browsers accept for any other domain.
+- Used by cert-manager for the `*.ai.local.test` wildcard (T-011) and trusted on the host by `ca:trust` (T-012).
+
+Inspect it:
+
+```bash
+openssl x509 -in .secrets/ca.crt -noout -subject -enddate -ext nameConstraints
+```
+
+## Using SOPS
+
+`sops` finds `.secrets/.sops.yaml` for files inside `.secrets/`:
+
+```bash
+sops decrypt --input-type json --output-type binary .secrets/ca.key.sops
+```
+
+## Backup and loss
+
+- **Back up `.secrets/age.key`** somewhere safe (password manager). Without it, every `*.sops` file is unrecoverable.
+- If it is lost: delete `.secrets/`, run `mise run secrets:init`, re-trust the new CA, and redeploy the environment.
+- If only one of `ca.crt` / `ca.key.sops` exists, the task stops with an error instead of guessing; delete both and rerun.
+
+## Test
+
+```bash
+./tests/specs/req-008-secrets-init.sh
+```
+
+Runs the task in a temporary directory (never touches the real `.secrets/`) and checks permissions, CA constraints, decryption and idempotency.

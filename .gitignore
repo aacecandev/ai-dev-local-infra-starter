@@ -51,3 +51,6 @@ vendor/
 
 # Local agent tooling
 .atl/
+
+# Project-local secrets (age key, SOPS rules, local CA)
+.secrets/

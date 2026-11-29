@@ -64,3 +64,7 @@ mise uninstall --project   # inside the repo: removes only the versions this mis
 Do not use `mise uninstall --all` without a tool name: it removes every tool mise has installed.
 
 To remove mise entirely: delete `~/.local/bin/mise`, `~/.local/share/mise`, `~/.config/mise`, and the activation line from your shell rc file.
+
+## Next: project secrets
+
+Run `mise run secrets:init` and read [secrets.md](secrets.md).
