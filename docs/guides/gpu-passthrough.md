@@ -1,0 +1,64 @@
+# GPU passthrough (optional, REQ-007)
+
+Gives the VM exclusive use of an NVIDIA GPU via VFIO. Optional: the environment works without a GPU.
+
+> **Linux only.** The scripts edit `/etc/initramfs-tools`, so they require a Debian/Ubuntu-based
+> host (initramfs-tools). Other distributions (dracut, mkinitcpio) are not supported yet.
+
+## How it works
+
+While bound to `vfio-pci`, the GPU is **not available to the host** (no display output, no CUDA on the host). Unbind to use it on the host again when you are not using the AI environment.
+
+```
+gpu:bind  ──reboot──►  GPU on vfio-pci  ──►  mise run up (OpenTofu attaches it to the VM)
+gpu:unbind ─reboot──►  GPU on nvidia    ──►  host desktop / CUDA
+```
+
+Binding must happen **before** OpenTofu creates the VM: libvirt can only attach a device that the host has already released to `vfio-pci`.
+
+Module load order cannot keep `nvidia` off the GPU (udev loads `nvidia_drm` early and kmod pulls in `nvidia` as a dependency). Instead, `bind` installs an initramfs `init-top` script that sets `driver_override=vfio-pci` on every PCI function of the GPU slot (GPU and its HDMI audio) **before udev starts**, so only `vfio-pci` can claim them. See [kernel VFIO docs](https://docs.kernel.org/driver-api/vfio.html) and [`driver_override`](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-bus-pci).
+
+## Prerequisites
+
+1. CPU virtualization and IOMMU enabled in the BIOS/UEFI (Intel VT-x + VT-d, or AMD-V + AMD-Vi).
+2. IOMMU enabled in the kernel. If `ls /sys/kernel/iommu_groups` is empty, add to `GRUB_CMDLINE_LINUX` in `/etc/default/grub`:
+   - Intel: `intel_iommu=on iommu=pt`
+   - AMD: `amd_iommu=on iommu=pt`
+
+   then `sudo update-grub && sudo reboot`.
+3. **A second display adapter for the host** (e.g. the CPU's integrated graphics) if the NVIDIA GPU drives your monitors: after binding, the host cannot use it.
+
+## Commands
+
+| Task | Effect | Needs |
+|------|--------|-------|
+| `mise run gpu:status` | Shows whether boot config is present and which driver holds each GPU function | nothing (read-only) |
+| `mise run gpu:bind` | Writes `/etc/initramfs-tools/scripts/init-top/00_vfio_override`, adds `vfio vfio_iommu_type1 vfio_pci` to `/etc/initramfs-tools/modules`, rebuilds the initramfs | sudo, reboot |
+| `mise run gpu:unbind` | Removes both changes and rebuilds the initramfs | sudo, reboot |
+
+`bind` uses the first NVIDIA GPU found. For a specific slot: `scripts/gpu-vfio.sh bind 01:00`.
+
+Both commands are idempotent. They use the same markers as the `bind-gpu-vfio` / `unbind-gpu-vfio` zsh functions from the author's dotfiles, so either tool can undo the other.
+
+## Verify
+
+After `gpu:bind` and reboot:
+
+```bash
+mise run gpu:status
+# Boot config for vfio: yes
+#   Kernel driver in use: vfio-pci   (for every function of the slot)
+```
+
+After `gpu:unbind` and reboot, the driver is `nvidia` (and `snd_hda_intel` for the audio function).
+
+## Troubleshooting
+
+- **`IOMMU is not active`**: see Prerequisites 1–2.
+- **Driver still `nvidia` after reboot**: check `lsinitramfs /boot/initrd.img-$(uname -r) | grep vfio_override`; if missing, rerun `gpu:bind`.
+- **Black screen after bind**: the GPU was the host's only display. Boot with the integrated GPU (BIOS setting) or `gpu:unbind` from a TTY/SSH session.
+- **IOMMU group has other devices**: all devices of the group must be passed through together; `bind` prints the group members.
+
+## Tests
+
+`./tests/specs/req-007-gpu-vfio.sh` runs bind/unbind/status against a fake sysroot (it never touches `/etc` or the initramfs).

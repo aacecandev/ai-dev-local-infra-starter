@@ -2,6 +2,43 @@
 
 Developed with **Specification-Driven Development (SDD)**. Specs in [`specs/`](specs/README.md) come before code; standards live in [`CLAUDE.md`](CLAUDE.md).
 
+> **Linux host required.** The environment runs a KVM/libvirt VM, and the optional GPU passthrough
+> ships `bind`/`unbind` scripts that edit the host boot configuration (initramfs-tools: Debian/Ubuntu).
+> macOS and Windows (including WSL2) are not supported.
+
+## Requirements
+
+- Linux x86_64 with KVM (Intel VT-x / AMD-V), libvirt and QEMU
+- Debian/Ubuntu for the optional GPU passthrough (initramfs-tools)
+- Memory, CPU and disk: see the reference machine below
+
+## Reference machine
+
+The cluster was created and tested on this host (2026-11-29):
+
+| Component | Value |
+|-----------|-------|
+| OS | Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic |
+| CPU | Intel Core i9-13900KS (24 cores / 32 threads, VT-x) |
+| RAM | 64 GB (61 GiB usable) |
+| GPU (passthrough) | NVIDIA GeForce RTX 5080, 16 GB VRAM, PCI `01:00` (GPU + HDMI audio), host driver 620.70.06 |
+| GPU (host display) | Intel UHD Graphics 770 (integrated), keeps the desktop working while the RTX 5080 is bound to `vfio-pci` |
+| IOMMU | Active (23 IOMMU groups) |
+| Virtualization | QEMU 10.2.1, libvirt 12.0.0 |
+| VM storage | `/var/lib/libvirt` on a dedicated 130 GB volume |
+
+## GPU: bind and unbind
+
+The GPU is either for the host **or** for the VM, never both. Reserve it before starting the environment and give it back when you are done:
+
+```bash
+mise run gpu:status   # read-only: which driver holds the GPU
+mise run gpu:bind     # reserve for vfio-pci (sudo), then reboot, then: mise run up
+mise run gpu:unbind   # give back to the host drivers (sudo), then reboot
+```
+
+Details, prerequisites and troubleshooting: [docs/guides/gpu-passthrough.md](docs/guides/gpu-passthrough.md).
+
 ## Quick start
 Prerequisite: mise and the project tools, installed per user (no sudo). See [docs/guides/getting-started.md](docs/guides/getting-started.md).
 

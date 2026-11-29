@@ -73,9 +73,9 @@ All requirements use EARS syntax with brackets. Template:
 
 ### REQ-007: GPU passthrough to the VM
 - **Pattern:** Optional Feature
-- **Requirement:** Where [the host has an IOMMU-capable GPU], the system shall [provide a mise task that passes the GPU through to the QEMU VM]
+- **Requirement:** Where [the host has an IOMMU-capable GPU], the system shall [provide mise tasks to bind the GPU to vfio-pci before the VM is created, attach it to the QEMU VM, and release it back to the host]
 - **Acceptance Criteria:**
-  1. A documented mise task configures the passthrough.
+  1. Documented mise tasks bind and unbind the GPU (`gpu:bind`, `gpu:unbind`) and report its state (`gpu:status`).
   2. Inside the cluster, the GPU is visible to a test pod.
 - **Priority:** MVP
 - **Notes:** Documentation for the task lives in docs/guides/.

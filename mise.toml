@@ -17,3 +17,16 @@ CA_DOMAIN = "ai.local.test"
 [tasks."secrets:init"]
 description = "Create project age key, SOPS rules and local CA in .secrets/ (idempotent)"
 run = "scripts/secrets-init.sh"
+
+# Optional GPU passthrough (REQ-007, T-003). Linux + initramfs-tools only; bind/unbind need sudo and a reboot.
+[tasks."gpu:status"]
+description = "Show whether the NVIDIA GPU is reserved for vfio-pci and which driver holds it"
+run = "scripts/gpu-vfio.sh status"
+
+[tasks."gpu:bind"]
+description = "Reserve the NVIDIA GPU for vfio-pci at boot (sudo, reboot required) — run before OpenTofu"
+run = "scripts/gpu-vfio.sh bind"
+
+[tasks."gpu:unbind"]
+description = "Give the NVIDIA GPU back to the host drivers (sudo, reboot required)"
+run = "scripts/gpu-vfio.sh unbind"
