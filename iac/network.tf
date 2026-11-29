@@ -1,4 +1,4 @@
-# REQ-001 / T-004 — NAT network; dnsmasq serves *.<domain> -> Gateway IP and a fixed lease for the node.
+# REQ-001 / T-004 — NAT network; dnsmasq resolves *.<domain> to the Gateway IP and gives the node a fixed lease.
 locals {
   prefix     = tonumber(split("/", var.network_cidr)[1])
   router_ip  = cidrhost(var.network_cidr, 1)
@@ -14,11 +14,8 @@ resource "libvirt_network" "this" {
     mode = "nat"
   }
 
-  domain = {
-    name       = var.domain
-    local_only = "yes"
-  }
-
+  # No `domain` block: it would hand out var.domain as the DHCP search domain,
+  # and with the wildcard below every external name would resolve to the Gateway.
   dnsmasq_options = {
     option = [{ value = "address=/${var.domain}/${local.gateway_ip}" }]
   }

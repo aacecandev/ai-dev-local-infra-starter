@@ -32,8 +32,10 @@ run "default_network_and_vm_without_gpu" {
   command = plan
 
   assert {
-    condition     = libvirt_network.this.domain.name == "ai.local.test"
-    error_message = "network domain must be ai.local.test"
+    # A DHCP search domain plus the wildcard sends every external name with
+    # ndots:5 (e.g. github.com.ai.local.test) to the Gateway IP.
+    condition     = libvirt_network.this.domain == null
+    error_message = "network must not hand out ai.local.test as DHCP search domain"
   }
   assert {
     condition     = contains([for o in libvirt_network.this.dnsmasq_options.option : o.value], "address=/ai.local.test/192.168.200.200")
