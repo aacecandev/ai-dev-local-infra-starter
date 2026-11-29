@@ -14,10 +14,69 @@ All requirements use EARS syntax with brackets. Template:
 
 ## Requirements
 
-### REQ-001: <placeholder>
-- **Pattern:** Ubiquitous
-- **Requirement:** The system shall [define the first requirement]
-- **Rationale:** <why>
-- **Acceptance Criteria:** <testable criteria>
+### REQ-001: Automated local environment bootstrap
+- **Pattern:** Event-Driven
+- **Requirement:** When [the user runs the mise environment-up task], the system shall [provision a QEMU virtual machine running Talos Linux v1.14.7 with Kubernetes v1.37.3 via OpenTofu, and bootstrap Flux to install the AI development tools from this Git repository]
+- **Rationale:** Deploy a local environment automatically with the most common AI development tools, reproducibly and declaratively (GitOps).
+- **Acceptance Criteria:**
+  1. A single mise task (name TBD, e.g. `mise run up`) completes without manual steps.
+  2. The VM runs Talos v1.14.7; `kubectl version` reports server v1.37.3.
+  3. All Flux Kustomizations and HelmReleases report `Ready=True`.
+  4. Running the task again on an existing environment makes no changes (idempotent OpenTofu plan).
 - **Priority:** MVP
+- **Notes:** Talos v1.14.7 supports Kubernetes 1.32.0-1.37.99 (verified in `pkg/machinery/compatibility/talos114`, 2026-11-29).
+- **Tests:** _pending_
+
+### REQ-002: Base cluster infrastructure
+- **Pattern:** Event-Driven
+- **Requirement:** When [the Talos cluster finishes bootstrapping], the system shall [install Cilium as the CNI and OpenEBS hostpath as the default StorageClass before any other workload]
+- **Rationale:** Talos starts without a CNI; no pod networking or persistent volumes exist until this layer is installed, so every later service depends on it.
+- **Acceptance Criteria:**
+  1. All nodes report `Ready`; Cilium status is healthy.
+  2. `openebs-hostpath` is the default StorageClass and a test PVC binds.
+  3. Platform services (REQ-003) reconcile only after this layer is `Ready` (Flux `dependsOn`).
+- **Priority:** MVP
+- **Depends on:** REQ-001
+- **Tests:** _pending_
+
+### REQ-003: MVP platform services
+- **Pattern:** Event-Driven
+- **Requirement:** When [Flux reconciles the cluster], the system shall [deploy RustFS, OpenBao, the CloudNativePG operator, Gitea and Jupyter]
+- **Rationale:** Minimal integrated platform for AI development: object storage, secrets, databases, Git hosting and notebooks.
+- **Acceptance Criteria:**
+  1. Each service's HelmRelease/Kustomization reports `Ready=True`.
+  2. Each service UI/API is reachable from the host.
+- **Priority:** MVP
+- **Depends on:** REQ-002
+- **Tests:** _pending_
+
+### REQ-004: Jupyter access to RustFS data
+- **Pattern:** State-Driven
+- **Requirement:** While [a Jupyter session is running], the system shall [provide read and write access to the RustFS data bucket]
+- **Acceptance Criteria:** From a notebook, listing, reading and writing an object in the data bucket succeeds without entering credentials manually.
+- **Priority:** MVP
+- **Tests:** _pending_
+
+### REQ-005: Jupyter access to OpenBao secrets
+- **Pattern:** State-Driven
+- **Requirement:** While [a Jupyter session is running], the system shall [provide read access to its OpenBao secrets]
+- **Acceptance Criteria:** From a notebook, reading an allowed secret succeeds; reading a secret outside its policy is denied.
+- **Priority:** MVP
+- **Tests:** _pending_
+
+### REQ-006: Jupyter push to Gitea
+- **Pattern:** Event-Driven
+- **Requirement:** When [the user pushes from a Jupyter session], the system shall [accept the push into the user's Gitea repository]
+- **Acceptance Criteria:** `git push` from the Jupyter terminal to a Gitea repository succeeds without entering credentials manually.
+- **Priority:** MVP
+- **Tests:** _pending_
+
+### REQ-007: GPU passthrough to the VM
+- **Pattern:** Optional Feature
+- **Requirement:** Where [the host has an IOMMU-capable GPU], the system shall [provide a mise task that passes the GPU through to the QEMU VM]
+- **Acceptance Criteria:**
+  1. A documented mise task configures the passthrough.
+  2. Inside the cluster, the GPU is visible to a test pod.
+- **Priority:** MVP
+- **Notes:** Documentation for the task lives in docs/guides/.
 - **Tests:** _pending_
