@@ -16,6 +16,8 @@ The task is idempotent: existing files are kept, never overwritten. Run it again
 | `.secrets/.sops.yaml` | SOPS rule: encrypt to that identity | 600 |
 | `.secrets/ca.crt` | Local CA certificate (public) | 644 |
 | `.secrets/ca.key.sops` | Local CA private key, SOPS-encrypted | 600 |
+| `.secrets/openbao-unseal.key.sops` | OpenBao static seal key (32 bytes), SOPS-encrypted | 600 |
+| `.secrets/openbao-admin-password.sops` | Password of the OpenBao `admin` user, SOPS-encrypted | 600 |
 
 The plaintext CA key only exists in a temporary directory during creation.
 
@@ -49,6 +51,7 @@ openssl x509 -in .secrets/ca.crt -noout -subject -enddate -ext nameConstraints
 
 ```bash
 sops decrypt --input-type json --output-type binary .secrets/ca.key.sops
+sops decrypt --input-type json --output-type binary .secrets/openbao-admin-password.sops   # OpenBao admin login
 ```
 
 ## Backup and loss
