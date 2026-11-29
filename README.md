@@ -3,7 +3,10 @@
 Developed with **Specification-Driven Development (SDD)**. Specs in [`specs/`](specs/README.md) come before code; standards live in [`CLAUDE.md`](CLAUDE.md).
 
 ## Quick start
+Prerequisite: mise and the project tools, installed per user (no sudo). See [docs/guides/getting-started.md](docs/guides/getting-started.md).
+
 ```bash
+mise trust && mise install
 ./scripts/run.sh setup   # install dependencies for detected stacks
 ./scripts/run.sh test    # run all tests
 ./scripts/run.sh help    # list commands
