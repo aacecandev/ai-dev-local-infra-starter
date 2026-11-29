@@ -68,7 +68,8 @@ else
 fi
 
 # 4. OpenBao secrets (REQ-009, T-013), SOPS-encrypted, created once:
-#    openbao-unseal.key.sops       32-byte static seal key (AES-256-GCM)
+#    openbao-unseal.key.sops       32-byte static seal key (AES-256-GCM), base64 text so it can
+#                                  travel through OpenTofu into a Secret's `data` field unchanged
 #    openbao-admin-password.sops   password of the self-initialized `admin` userpass user
 new_secret() { # name generator-command...
   local name="$1"; shift
@@ -85,5 +86,5 @@ new_secret() { # name generator-command...
   rm -rf "$dir"
   log "$name created"
 }
-new_secret openbao-unseal.key.sops openssl rand 32
+new_secret openbao-unseal.key.sops sh -c 'openssl rand 32 | base64 -w0'
 new_secret openbao-admin-password.sops sh -c 'openssl rand -base64 48 | tr -d "\n/+=" | cut -c1-40'
