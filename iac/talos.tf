@@ -4,27 +4,32 @@ locals {
   cluster_endpoint = "https://${local.node_ip}:6443"
   secrets_dir      = coalesce(var.secrets_dir, abspath("${path.root}/../.secrets"))
 
-  # No CNI and no kube-proxy: Cilium provides both (T-009).
-  base_patch = yamlencode({
-    machine = {
-      install = {
-        disk = "/dev/vda"
-      }
-    }
-    cluster = {
-      allowSchedulingOnControlPlanes = true
-      network = {
-        cni = { name = "none" }
-      }
-      proxy = { disabled = true }
-    }
-  })
+  # Talos 1.14 generates a multi-document config: each feature is a document that
+  # is patched, or removed with `$patch: delete`. v1alpha1 cluster fields conflict.
+  base_patch_docs = [
+    {
+      apiVersion   = "v1alpha1"
+      kind         = "UnattendedInstallConfig"
+      provisioning = { diskSelector = { match = "disk.dev_path == \"/dev/vda\"" } }
+    },
+    # No CNI and no kube-proxy: Cilium provides both (T-009).
+    { apiVersion = "v1alpha1", kind = "KubeFlannelCNIConfig", "$patch" = "delete" },
+    { apiVersion = "v1alpha1", kind = "KubeProxyConfig", "$patch" = "delete" },
+    {
+      # Single node: run workloads on the control plane and let it announce LoadBalancers.
+      apiVersion = "v1alpha1"
+      kind       = "KubeNodeConfig"
+      taints     = { "node-role.kubernetes.io/control-plane" = { "$patch" = "delete" } }
+      labels     = { "node.kubernetes.io/exclude-from-external-load-balancers" = { "$patch" = "delete" } }
+    },
+  ]
+  base_patch = join("---\n", [for d in local.base_patch_docs : yamlencode(d)])
 
   # Installer matching the schematic, so upgrades keep the system extensions.
   installer_patch = yamlencode({
-    machine = {
-      install = { image = data.talos_image_factory_urls.this.urls.installer }
-    }
+    apiVersion = "v1alpha1"
+    kind       = "UnattendedInstallConfig"
+    installer  = { image = data.talos_image_factory_urls.this.urls.installer }
   })
 
   # NVIDIA open kernel modules shipped by the GPU schematic (REQ-007).

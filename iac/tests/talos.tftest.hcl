@@ -16,17 +16,26 @@ run "control_plane_config_without_gpu" {
     condition     = data.talos_machine_configuration.this.machine_type == "controlplane" && data.talos_machine_configuration.this.kubernetes_version == "1.37.3" && data.talos_machine_configuration.this.talos_version == "v1.14.7"
     error_message = "single control-plane node with Kubernetes 1.37.3 on Talos v1.14.7"
   }
+  # Talos 1.14 multi-document config: features are documents, patched or deleted ($patch: delete).
   assert {
-    condition     = yamldecode(local.base_patch).cluster.network.cni.name == "none" && yamldecode(local.base_patch).cluster.proxy.disabled == true
+    condition     = contains(local.base_patch_docs, { apiVersion = "v1alpha1", kind = "KubeFlannelCNIConfig", "$patch" = "delete" }) && contains(local.base_patch_docs, { apiVersion = "v1alpha1", kind = "KubeProxyConfig", "$patch" = "delete" })
     error_message = "no CNI and no kube-proxy (Cilium installs both, T-009)"
   }
   assert {
-    condition     = yamldecode(local.base_patch).cluster.allowSchedulingOnControlPlanes == true
-    error_message = "single node must be schedulable"
+    condition     = one([for d in local.base_patch_docs : d.taints if d.kind == "KubeNodeConfig"])["node-role.kubernetes.io/control-plane"]["$patch"] == "delete"
+    error_message = "single node must be schedulable (control-plane NoSchedule taint removed)"
   }
   assert {
-    condition     = yamldecode(local.base_patch).machine.install.disk == "/dev/vda"
+    condition     = one([for d in local.base_patch_docs : d.labels if d.kind == "KubeNodeConfig"])["node.kubernetes.io/exclude-from-external-load-balancers"]["$patch"] == "delete"
+    error_message = "node must not be excluded from LoadBalancer announcements (Cilium L2, T-009)"
+  }
+  assert {
+    condition     = one([for d in local.base_patch_docs : d.provisioning.diskSelector.match if d.kind == "UnattendedInstallConfig"]) == "disk.dev_path == \"/dev/vda\""
     error_message = "Talos installs to the VM disk"
+  }
+  assert {
+    condition     = !strcontains(local.base_patch, "allowSchedulingOnControlPlanes") && !strcontains(local.base_patch, "cluster:")
+    error_message = "v1alpha1 cluster fields conflict with the Talos 1.14 documents"
   }
   assert {
     condition     = length(data.talos_machine_configuration.this.config_patches) == 2
