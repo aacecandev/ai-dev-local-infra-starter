@@ -14,7 +14,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-007 | REQ-001 | mise tasks `up` / `down` orchestrating T-002 → `gpu:status` check (if GPU) → T-004..T-006; idempotency check (empty plan on rerun) | T-006 | todo | |
 | T-008 | REQ-001 | mise task `dns:host`: systemd-resolved split DNS for `~ai.local.test` | T-004 | todo | |
 | T-009 | REQ-002 | Cilium (kube-proxy replacement, L2 announcements, Gateway API) + Gateway API CRDs as Talos inline manifests, rendered by OpenTofu (`helm_template`); runs before Flux, which needs a CNI | T-005 | done | |
-| T-010 | REQ-002 | infra-base: OpenEBS hostpath as default StorageClass | T-006 | todo | |
+| T-010 | REQ-002 | infra-base: OpenEBS hostpath as default StorageClass | T-006 | done | |
 | T-011 | REQ-008 | infra-base: cert-manager, CA `ClusterIssuer` from SOPS secret, wildcard cert, HTTPS Gateway + HTTP redirect | T-009, T-002 | todo | |
 | T-012 | REQ-008 | mise task `ca:trust`: install local CA in host trust store | T-002 | todo | |
 | T-013 | REQ-003 | infra-platform: OpenBao (persistent) + auto-init/unseal from SOPS-encrypted key | T-010, T-011 | todo | |
@@ -28,3 +28,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-021 | REQ-006 | Jupyter ↔ Gitea: ExternalSecret with token + git credential helper | T-017, T-018 | todo | |
 | T-022 | REQ-007 | [opt-in] infra-gpu: NVIDIA device plugin with time slicing; Jupyter requests `nvidia.com/gpu` when enabled | T-004, T-018 | todo | |
 | T-023 | REQ-002 | infra-base: Cilium `CiliumLoadBalancerIPPool` (`.200`-`.250` of the libvirt network) and `CiliumL2AnnouncementPolicy` (need Cilium CRDs, so after T-009) | T-006, T-009 | done | |
+| T-024 | REQ-002 | [research] Expandable volumes: evaluate OpenEBS LVM LocalPV on a second VM disk (how to create the volume group on Talos 1.14 without LVM tools, chart `lvm-localpv`, `allowVolumeExpansion`); compare with XFS quotas on `openebs-hostpath`. Output: recommendation in `specs/design.md` | T-010 | todo | |

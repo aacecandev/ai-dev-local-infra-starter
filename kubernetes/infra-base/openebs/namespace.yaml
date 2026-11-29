@@ -1,0 +1,9 @@
+---
+# The hostpath provisioner runs helper pods with hostPath volumes, which the
+# Talos default Pod Security level (baseline) rejects.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openebs
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
