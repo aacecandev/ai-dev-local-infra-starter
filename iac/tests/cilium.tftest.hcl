@@ -24,7 +24,7 @@ run "cilium_inline_manifests" {
   command = plan
 
   assert {
-    condition     = [for m in yamldecode(local.manifests_patch).cluster.inlineManifests : m.name] == ["gateway-api-crds", "cilium"]
+    condition     = slice([for m in yamldecode(local.manifests_patch).cluster.inlineManifests : m.name], 0, 2) == ["gateway-api-crds", "cilium"]
     error_message = "Gateway API CRDs must be applied before Cilium (the operator only checks for them at startup)"
   }
   assert {

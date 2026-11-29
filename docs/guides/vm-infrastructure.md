@@ -54,7 +54,27 @@ The VM boots Talos in maintenance mode. The same apply then configures it (T-005
 - Writes `.secrets/kubeconfig` and `.secrets/talosconfig` (mode 0600). `mise.toml` exports
   `KUBECONFIG` and `TALOSCONFIG`, so `kubectl` and `talosctl` work from the repository.
 
+- Flux: the Flux Operator (v0.64.0) and a `FluxInstance` (Flux 2.10.x) ride in the same machine
+  config after Cilium (`iac/flux.tf`). Flux syncs `kubernetes/flux/cluster` from the public GitHub
+  repository, branch `main`, with no credentials. To test a branch before merging it:
+  `mise run tofu:apply -- -var flux_ref=refs/heads/<branch>` (the branch must be pushed).
+
 The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machine secrets.
+
+## Flux layers
+
+`kubernetes/flux/cluster/layers.yaml` declares one Flux `Kustomization` per layer. Each one has
+`wait: true`, so a layer reconciles only after the one it `dependsOn` is healthy:
+
+| Layer | Path | Depends on |
+|-------|------|------------|
+| `infra-base` | `kubernetes/infra-base` | - |
+| `infra-gpu` | `kubernetes/infra-gpu` | `infra-base` |
+| `infra-platform` | `kubernetes/infra-platform` | `infra-base` |
+| `platform-config` | `kubernetes/platform-config` | `infra-platform` |
+| `apps` | `kubernetes/apps` | `platform-config` |
+
+Check them with `mise exec -- flux get kustomizations`.
 `mise run tofu:destroy` removes the VM, volumes, pool and network.
 
 ## GPU passthrough (optional, REQ-007)

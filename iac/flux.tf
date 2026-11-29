@@ -1,0 +1,43 @@
+# REQ-001 / T-006 — Flux Operator and its FluxInstance ride in the machine config
+# as inline manifests after Cilium (talos.tf): Flux needs a CNI to run. The
+# operator installs Flux and keeps it synced with kubernetes/flux/cluster.
+# The repository is public, so the GitRepository needs no credentials.
+locals {
+  flux_operator_version = "v0.64.0"
+
+  flux_instance = {
+    apiVersion = "fluxcd.controlplane.io/v1"
+    kind       = "FluxInstance"
+    metadata   = { name = "flux", namespace = "flux-system" }
+    spec = {
+      distribution = { version = "2.10.x", registry = "ghcr.io/fluxcd" } # flux2 in mise.toml
+      components   = ["source-controller", "kustomize-controller", "helm-controller", "notification-controller"]
+      cluster      = { type = "kubernetes" }
+      sync = {
+        kind = "GitRepository"
+        url  = var.flux_repository_url
+        ref  = var.flux_ref
+        path = "kubernetes/flux/cluster"
+      }
+    }
+  }
+
+  # Talos applies inline manifests in order and retries a failing one, so the
+  # FluxInstance goes through once the operator has created its CRD.
+  flux_manifests = [
+    { name = "flux-operator", contents = data.http.flux_operator.response_body },
+    { name = "flux-instance", contents = yamlencode(local.flux_instance) },
+  ]
+}
+
+# Namespace flux-system, the operator CRDs, RBAC and deployment.
+data "http" "flux_operator" {
+  url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/${local.flux_operator_version}/install.yaml"
+
+  lifecycle {
+    postcondition {
+      condition     = self.status_code == 200
+      error_message = "Could not download the Flux Operator ${local.flux_operator_version} install manifest."
+    }
+  }
+}

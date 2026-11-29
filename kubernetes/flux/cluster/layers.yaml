@@ -1,0 +1,95 @@
+# Flux layers (specs/design.md). Each waits for its resources to be healthy, so
+# a layer that dependsOn another reconciles only once that one is Ready.
+---
+# Cilium LB pool and L2 policy, OpenEBS, cert-manager (REQ-002, REQ-008)
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-base
+  namespace: flux-system
+spec:
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  path: ./kubernetes/infra-base
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+# NVIDIA device plugin, opt-in (REQ-007)
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-gpu
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infra-base
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  path: ./kubernetes/infra-gpu
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+# OpenBao, External Secrets, CNPG operator, RustFS (REQ-003)
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-platform
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infra-base
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  path: ./kubernetes/infra-platform
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+# OpenBao auth/policies, ClusterSecretStore, buckets, databases
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infra-platform
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  path: ./kubernetes/platform-config
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+# Gitea, JupyterLab (REQ-003..006)
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: apps
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-config
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  path: ./kubernetes/apps
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

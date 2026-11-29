@@ -92,3 +92,20 @@ variable "gpu_pci_addresses" {
     error_message = "Each GPU PCI address must use the full form DDDD:BB:SS.F, e.g. 0000:01:00.0."
   }
 }
+
+variable "flux_repository_url" {
+  description = "Public Git repository Flux syncs (REQ-001)."
+  type        = string
+  default     = "https://github.com/aacecandev/ai-dev-local-infra-starter.git"
+}
+
+variable "flux_ref" {
+  description = "Git reference Flux syncs, e.g. refs/heads/main or a feature branch to test before merging."
+  type        = string
+  default     = "refs/heads/main"
+
+  validation {
+    condition     = can(regex("^refs/(heads|tags)/.+", var.flux_ref))
+    error_message = "flux_ref must be a full reference, e.g. refs/heads/main."
+  }
+}

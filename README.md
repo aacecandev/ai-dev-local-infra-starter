@@ -59,4 +59,4 @@ VM: `mise run tofu:init && mise run tofu:apply` creates the Talos VM on libvirt.
 4. Implement in `src/`, run `./scripts/run.sh test` until green
 
 ## Layout
-`iac/` OpenTofu (libvirt VM, Talos) · `src/` code · `tests/` unit/integration/e2e/specs · `specs/` specifications · `docs/` documentation · `scripts/` automation · `config/` · `ci/`
+`iac/` OpenTofu (libvirt VM, Talos, Cilium, Flux) · `kubernetes/` Flux layers · `src/` code · `tests/` unit/integration/e2e/specs · `specs/` specifications · `docs/` documentation · `scripts/` automation · `config/` · `ci/`
