@@ -5,7 +5,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 
 | ID | Requirement | Task | Depends on | Status | Commit |
 |----|-------------|------|------------|--------|--------|
-| T-001 | REQ-001 | mise toolchain: pin opentofu, talosctl, kubectl, flux, sops, age, helm in `mise.toml` | - | todo | |
+| T-001 | REQ-001 | mise toolchain: pin opentofu, talosctl, kubectl, flux, sops, age, helm in `mise.toml` | - | done | |
 | T-002 | REQ-001, REQ-008 | mise task `secrets:init`: generate age key (if missing), local CA, SOPS config | T-001 | todo | |
 | T-003 | REQ-007 | [opt-in] mise task `gpu:passthrough`: IOMMU/VFIO host checks and bind GPU to `vfio-pci` + `docs/guides/gpu-passthrough.md` | T-001 | todo | |
 | T-004 | REQ-001, REQ-007 | OpenTofu libvirt: network with dnsmasq (`ai.local.test`), Talos image volume (Image Factory schematic, NVIDIA extensions when GPU enabled), VM with optional GPU `hostdev` | T-001, T-003 (if GPU) | todo | |

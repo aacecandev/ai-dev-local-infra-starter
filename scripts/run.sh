@@ -59,6 +59,11 @@ test_all() {
   fi
   if has_node; then ran=1; log "Node tests"; "$(node_pm)" test; fi
   if has_go; then ran=1; log "Go tests"; go test ./...; fi
+  local t
+  for t in tests/specs/*.sh; do
+    [[ -e "$t" ]] || continue
+    ran=1; log "Spec test: $t"; "$t"
+  done
   (( ran )) || warn "No stack detected: no tests to run"
   success "Tests completed"
 }
