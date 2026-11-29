@@ -27,4 +27,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-020 | REQ-005 | Jupyter ↔ OpenBao: Kubernetes auth role + policy scoped to Jupyter path | T-013, T-018 | todo | |
 | T-021 | REQ-006 | Jupyter ↔ Gitea: ExternalSecret with token + git credential helper | T-017, T-018 | todo | |
 | T-022 | REQ-007 | [opt-in] infra-gpu: NVIDIA device plugin with time slicing; Jupyter requests `nvidia.com/gpu` when enabled | T-004, T-018 | todo | |
-| T-023 | REQ-002 | infra-base: Cilium `CiliumLoadBalancerIPPool` (`.200`-`.250` of the libvirt network) and `CiliumL2AnnouncementPolicy` (need Cilium CRDs, so after T-009) | T-006, T-009 | todo | |
+| T-023 | REQ-002 | infra-base: Cilium `CiliumLoadBalancerIPPool` (`.200`-`.250` of the libvirt network) and `CiliumL2AnnouncementPolicy` (need Cilium CRDs, so after T-009) | T-006, T-009 | done | |

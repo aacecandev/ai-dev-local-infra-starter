@@ -33,3 +33,10 @@
 **Result:** ✅ Git source and all five layers Ready; wildcard still resolves; plan shows no changes.
 **Spec Updated:** specs/tasks.md T-006, specs/design.md
 **Commit:** 41ec19d, 38bd69f
+
+## 2026-11-30 - T-023 Cilium LB IPAM and L2 announcements
+**H:** Move on to T-023.
+**AI:** `kubernetes/infra-base/cilium/lb-ipam.yaml`: `CiliumLoadBalancerIPPool` (cilium.io/v2, 192.168.200.200-250) and `CiliumL2AnnouncementPolicy` (cilium.io/v2alpha1, `^enp`, LoadBalancer IPs only) + spec test.
+**Result:** ✅ server dry-run accepted; live check: a LoadBalancer Service got 192.168.200.200 and answered from the host (ARP via the node NIC). Test namespace removed.
+**Spec Updated:** specs/tasks.md T-023
+**Commit:** 29abc01
