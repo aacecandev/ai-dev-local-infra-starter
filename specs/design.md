@@ -1,22 +1,78 @@
 # Design
 
 ## Overview
-<one paragraph: what the system is and its boundaries>
+A single command (`mise run up`) provisions a local Kubernetes environment for AI development: one QEMU/KVM VM running Talos Linux v1.14.7 with Kubernetes v1.37.3, created by OpenTofu, then configured declaratively by Flux from this GitHub repository.
+
+Scope: local, single-user, single-node (MVP). Out of scope: multi-node, multi-user, production hardening.
 
 ## Architecture
-<components, responsibilities, and how they interact>
+
+```
+host
+├── mise tasks ──► OpenTofu
+│                  ├── libvirt: network (dnsmasq, *.ai.local.test), volumes, VM (+ GPU hostdev, REQ-007)
+│                  └── talos: machine config (no CNI), bootstrap, kubeconfig/talosconfig
+├── SOPS + age (private key on host): OpenBao unseal key, root token, local CA key
+├── host trust store: local CA certificate (installed by a mise task)
+└── systemd-resolved split DNS: ~ai.local.test -> libvirt dnsmasq
+
+VM: Talos single node
+└── Flux (GitRepository: GitHub)
+    ├── 1. infra-base        Cilium (CNI, LB IPAM, L2, Gateway API), OpenEBS hostpath,    REQ-002
+    │                        cert-manager + local CA, wildcard cert on Gateway            REQ-008
+    ├── 2. infra-gpu         NVIDIA device plugin (time slicing)  [optional]               REQ-007
+    ├── 3. infra-platform    OpenBao, External Secrets, CNPG operator, RustFS               REQ-003
+    ├── 4. platform-config   OpenBao auth/policies, ClusterSecretStore, buckets, DBs
+    └── 5. apps              Gitea (CNPG Postgres), JupyterLab                             REQ-003..006
+```
+
+Each layer is a Flux `Kustomization` with `dependsOn` on the previous one, so nothing reconciles before networking and storage are `Ready`.
 
 ## Components
-| Component | Stack | Responsibility | Requirements |
+| Component | Layer | Responsibility | Requirements |
 |-----------|-------|----------------|--------------|
-| <name>    | <py/node/go> | <what it owns> | REQ-001 |
+| mise | host | Task entry point (`up`, `down`, `gpu-passthrough`, DNS setup) | REQ-001, REQ-007 |
+| OpenTofu (`dmacvicar/libvirt`, `siderolabs/talos`) | host | VM lifecycle and Talos bootstrap | REQ-001 |
+| Talos Linux v1.14.7 / Kubernetes v1.37.3 | VM | OS and cluster | REQ-001 |
+| Flux | cluster | GitOps reconciliation from GitHub | REQ-001 |
+| Cilium | infra-base | CNI, LB IPAM, L2 announcements, Gateway API | REQ-002 |
+| OpenEBS hostpath | infra-base | Default StorageClass | REQ-002 |
+| cert-manager | infra-base | Local CA `ClusterIssuer`, wildcard certificate for the Gateway | REQ-008 |
+| NVIDIA device plugin | infra-gpu | Time-sliced GPU | REQ-007 |
+| OpenBao | infra-platform | Secrets; auto-unsealed from SOPS-encrypted key | REQ-003, REQ-005 |
+| External Secrets Operator | infra-platform | Sync OpenBao secrets into Kubernetes Secrets | REQ-004..006 |
+| CloudNativePG operator | infra-platform | Postgres clusters (Gitea DB) | REQ-003 |
+| RustFS | infra-platform | S3 object storage; data bucket | REQ-003, REQ-004 |
+| Gitea | apps | Git hosting; Postgres via CNPG | REQ-003, REQ-006 |
+| JupyterLab | apps | Single-user notebooks with S3, OpenBao, Gitea and GPU access | REQ-003..007 |
 
 ## Data Model
-<entities and storage>
+| Data | Store | Notes |
+|------|-------|-------|
+| Datasets and artifacts | RustFS bucket `data` | Accessed from Jupyter via S3 SDK |
+| Git repositories | Gitea (PVC) + CNPG Postgres | |
+| Secrets | OpenBao (PVC) | Unseal key and root token on host, SOPS+age-encrypted |
+| Notebooks | Jupyter PVC | |
 
 ## Interfaces
-<APIs, CLIs, events>
+| Endpoint | Purpose |
+|----------|---------|
+| `https://gitea.ai.local.test` | Gitea UI and Git over HTTP |
+| `https://jupyter.ai.local.test` | JupyterLab |
+| `https://bao.ai.local.test` | OpenBao UI/API |
+| `https://s3.ai.local.test` / `https://rustfs.ai.local.test` | RustFS S3 API / console |
+
+All endpoints are HTTPS only, terminated at the Gateway with a wildcard certificate `*.ai.local.test` (REQ-008).
 
 ## Decisions
 | Date | Decision | Rationale | Alternatives |
 |------|----------|-----------|--------------|
+| 2026-11-29 | Single Talos node (control plane schedulable) for MVP | Lowest resource usage; GPU passthrough targets one VM | 1 CP + 1 worker; configurable node count (ADVANCED) |
+| 2026-11-29 | OpenTofu with `dmacvicar/libvirt` (VM, network, volumes, PCI `hostdev`) + `siderolabs/talos` (machine config, bootstrap, kubeconfig) | VM lifecycle and GPU passthrough declared in IaC; requires libvirtd on host | Raw QEMU via `local-exec` scripts |
+| 2026-11-29 | Flux GitRepository source: GitHub `aacecandev/ai-dev-local-infra-starter` | Simplest bootstrap; avoids Gitea chicken-and-egg | Local OCI artifact via `flux push artifact` for offline use (ADVANCED); staged GitHub→Gitea switch |
+| 2026-11-29 | Service exposure: Cilium Gateway API + LB IPAM + L2 announcements on the libvirt network; hostnames `*.ai.local.test` resolved by libvirt dnsmasq | No extra ingress component; hostname routing | NodePort; Ingress NGINX/Traefik |
+| 2026-11-29 | OpenBao auto-init/unseal: mise generates unseal key and root token, stored SOPS+age-encrypted outside Git; age private key stays on host (`~/.config/sops/age/`) | Satisfies REQ-001 "no manual steps" while keeping secrets out of Git | Dev mode (non-persistent); documented manual unseal |
+| 2026-11-29 | Single-user JupyterLab (Deployment + ServiceAccount); requests a time-sliced GPU when REQ-007 is enabled | Local single-user environment; GPU shareable with future workloads (vLLM) | JupyterHub (not needed) |
+| 2026-11-29 | GPU stack (when REQ-007 enabled): Talos Image Factory schematic with NVIDIA extensions (`nonfree-kmod-nvidia`, `nvidia-container-toolkit`) + NVIDIA device plugin with time-slicing config | Talos requires GPU drivers as system extensions; time slicing shares one GPU across pods | Full NVIDIA GPU Operator with driver and toolkit disabled (more components for the same result) |
+| 2026-11-29 | Secret delivery: External Secrets Operator (OpenBao `ClusterSecretStore`, Kubernetes auth) syncs RustFS keys, Gitea token and DB credentials into Secrets; Jupyter also authenticates directly to OpenBao with its ServiceAccount for in-notebook access | Standard tools (S3 SDKs, git) read env/files; direct access covers REQ-005 | Kubernetes auth only with OpenBao Agent sidecar |
+| 2026-11-29 | TLS from the MVP: cert-manager with a local CA (key SOPS+age-encrypted, generated by mise), wildcard `*.ai.local.test` on the Gateway; CA trusted by the host and mounted into Jupyter | Avoid plaintext credentials for git and S3 clients | HTTP only in MVP |

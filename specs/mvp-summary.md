@@ -6,6 +6,7 @@
 - REQ-003: RustFS, OpenBao, CloudNativePG operator, Gitea, Jupyter
 - REQ-004..006: Jupyter integrated with RustFS (data bucket), OpenBao (secrets) and Gitea (push)
 - REQ-007: GPU passthrough mise task with documentation
+- REQ-008: TLS on all endpoints (cert-manager + local CA)
 
 ## Advanced
 - vLLM

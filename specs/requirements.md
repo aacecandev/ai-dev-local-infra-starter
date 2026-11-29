@@ -80,3 +80,15 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** MVP
 - **Notes:** Documentation for the task lives in docs/guides/.
 - **Tests:** _pending_
+
+### REQ-008: TLS for all endpoints
+- **Pattern:** Ubiquitous
+- **Requirement:** The system shall [serve every exposed endpoint over HTTPS with a certificate signed by the local CA]
+- **Rationale:** Git and S3 clients send credentials; no plaintext even locally.
+- **Acceptance Criteria:**
+  1. `curl https://<service>.ai.local.test` from the host succeeds without `-k`.
+  2. From Jupyter, git push to Gitea and S3 calls to RustFS verify TLS without disabling verification.
+  3. Plain HTTP requests are redirected to HTTPS or refused.
+- **Priority:** MVP
+- **Depends on:** REQ-002
+- **Tests:** _pending_
