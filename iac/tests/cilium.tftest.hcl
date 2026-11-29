@@ -2,6 +2,16 @@
 # Cilium and the Gateway API CRDs ride in the machine config as Talos inline manifests.
 
 mock_provider "libvirt" {}
+mock_provider "sops" {
+  mock_data "sops_file" {
+    defaults = { data = { data = "bW9jaw==" } }
+  }
+}
+
+# CI has no .secrets/: read the CA certificate from a fixture.
+variables {
+  secrets_dir = "tests/fixtures/.secrets"
+}
 mock_provider "talos" {}
 mock_provider "local" {}
 mock_provider "helm" {

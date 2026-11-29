@@ -23,6 +23,10 @@ terraform {
       source  = "hashicorp/http"
       version = "3.6.3"
     }
+    sops = {
+      source  = "carlpett/sops"
+      version = "1.4.1"
+    }
   }
 }
 

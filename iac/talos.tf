@@ -43,7 +43,7 @@ locals {
       inlineManifests = concat([
         { name = "gateway-api-crds", contents = data.http.gateway_api_crds.response_body },
         { name = "cilium", contents = data.helm_template.cilium.manifest },
-      ], local.flux_manifests)
+      ], local.openbao_manifests, local.flux_manifests)
     }
   })
 
