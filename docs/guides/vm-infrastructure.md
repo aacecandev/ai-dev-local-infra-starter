@@ -1,0 +1,55 @@
+# VM infrastructure (OpenTofu + libvirt)
+
+`iac/` creates the Talos VM on the local libvirt daemon (REQ-001, T-004). It is a single
+OpenTofu root module with local, git-ignored state.
+
+## What it creates
+
+| Resource | Default |
+|----------|---------|
+| NAT network `ai-dev` | `192.168.200.0/24`, router/DNS `192.168.200.1`, DHCP `.100`-`.199` |
+| Fixed lease for the node | `192.168.200.10` (MAC `52:54:00:a1:de:10`) |
+| DNS | dnsmasq answers `*.ai.local.test` with the Gateway IP `192.168.200.200` |
+| Storage pool `ai-dev` | `/var/lib/libvirt/images/ai-dev` |
+| Talos image | Image Factory `metal-amd64.qcow2`, Talos `v1.14.7`, extension `qemu-guest-agent` |
+| VM `ai-dev-node` | 8 vCPU (host-passthrough), 24 GiB RAM, 100 GiB qcow2 disk on the base image |
+
+Addresses `.200`-`.250` stay outside DHCP for the Cilium LoadBalancer pool (T-009).
+Every default is a variable in `iac/variables.tf`.
+
+## Requirements
+
+- `libvirtd` running and the user in the `libvirt` group (`qemu:///system`).
+- Network access to `factory.talos.dev`.
+
+## Usage
+
+```bash
+cd iac
+mise exec -- tofu init
+mise exec -- tofu apply
+mise exec -- tofu output      # node_ip, gateway_ip, dns_server, talos_installer_image
+```
+
+The VM boots Talos in maintenance mode; T-005 applies the machine configuration.
+`mise exec -- tofu destroy` removes the VM, volumes, pool and network.
+
+## GPU passthrough (optional, REQ-007)
+
+1. Bind the GPU to `vfio-pci` and reboot: `mise run gpu:bind` ([gpu-passthrough.md](gpu-passthrough.md)).
+2. Confirm it with `mise run gpu:status`.
+3. Pass every function of the GPU (full `lspci -D` addresses):
+
+```bash
+mise exec -- tofu apply -var 'gpu_pci_addresses=["0000:01:00.0","0000:01:00.1"]'
+```
+
+With a GPU, the Talos schematic adds `nvidia-open-gpu-kernel-modules-production` and
+`nvidia-container-toolkit-production`. The open modules are required for Blackwell GPUs
+(RTX 50xx). The hostdevs use `managed = false`: libvirt does not rebind the devices,
+because they are already bound to `vfio-pci` at host boot.
+
+## Tests
+
+`tests/specs/req-001-iac-vm.sh` runs `tofu fmt -check`, `tofu validate` and `tofu test`
+(`iac/tests/vm.tftest.hcl`) with mocked providers, without libvirtd or network access.

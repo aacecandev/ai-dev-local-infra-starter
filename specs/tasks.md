@@ -8,7 +8,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-001 | REQ-001 | mise toolchain: pin opentofu, talosctl, kubectl, flux, sops, age, helm in `mise.toml` | - | done | 1d86fbc |
 | T-002 | REQ-001, REQ-008 | mise task `secrets:init`: generate age key (if missing), local CA, SOPS config | T-001 | done | c3513ee |
 | T-003 | REQ-007 | [opt-in] mise tasks `gpu:bind` / `gpu:unbind` / `gpu:status`: IOMMU/VFIO host checks, bind GPU to `vfio-pci` at boot and release it + `docs/guides/gpu-passthrough.md` | T-001 | done | |
-| T-004 | REQ-001, REQ-007 | OpenTofu libvirt: network with dnsmasq (`ai.local.test`), Talos image volume (Image Factory schematic, NVIDIA extensions when GPU enabled), VM with optional GPU `hostdev` | T-001, T-003 (if GPU) | todo | |
+| T-004 | REQ-001, REQ-007 | OpenTofu libvirt: network with dnsmasq (`ai.local.test`), Talos image volume (Image Factory schematic, NVIDIA extensions when GPU enabled), VM with optional GPU `hostdev` | T-001, T-003 (if GPU) | done | |
 | T-005 | REQ-001 | OpenTofu talos: machine config (CNI none, single node schedulable), bootstrap, write kubeconfig/talosconfig | T-004 | todo | |
 | T-006 | REQ-001 | Flux bootstrap against GitHub; layered Kustomizations with `dependsOn` skeleton | T-005 | todo | |
 | T-007 | REQ-001 | mise tasks `up` / `down` orchestrating T-002 → `gpu:status` check (if GPU) → T-004..T-006; idempotency check (empty plan on rerun) | T-006 | todo | |

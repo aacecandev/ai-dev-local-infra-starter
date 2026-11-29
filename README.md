@@ -50,6 +50,8 @@ mise run secrets:init    # project age key + local CA, see docs/guides/secrets.m
 ./scripts/run.sh help    # list commands
 ```
 
+VM: `cd iac && mise exec -- tofu apply` creates the Talos VM on libvirt. See [docs/guides/vm-infrastructure.md](docs/guides/vm-infrastructure.md).
+
 ## Workflow
 1. Write an EARS requirement in `specs/requirements.md`
 2. Update `specs/design.md` and `specs/tasks.md`
@@ -57,4 +59,4 @@ mise run secrets:init    # project age key + local CA, see docs/guides/secrets.m
 4. Implement in `src/`, run `./scripts/run.sh test` until green
 
 ## Layout
-`src/` code · `tests/` unit/integration/e2e/specs · `specs/` specifications · `docs/` documentation · `scripts/` automation · `config/` · `ci/`
+`iac/` OpenTofu (libvirt VM, Talos) · `src/` code · `tests/` unit/integration/e2e/specs · `specs/` specifications · `docs/` documentation · `scripts/` automation · `config/` · `ci/`

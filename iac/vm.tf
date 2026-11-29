@@ -1,0 +1,115 @@
+# REQ-001, REQ-007 / T-004 — Storage, Talos VM and optional GPU passthrough.
+locals {
+  # "DDDD:BB:SS.F" -> numeric parts for libvirt hostdev addresses.
+  gpu_functions = [for a in var.gpu_pci_addresses : {
+    domain   = parseint(split(":", a)[0], 16)
+    bus      = parseint(split(":", a)[1], 16)
+    slot     = parseint(split(".", split(":", a)[2])[0], 16)
+    function = parseint(split(".", a)[1], 16)
+  }]
+}
+
+resource "libvirt_pool" "this" {
+  name = var.name
+  type = "dir"
+
+  target = {
+    path = var.pool_path
+  }
+
+  create = {
+    build     = true
+    start     = true
+    autostart = true
+  }
+}
+
+resource "libvirt_volume" "talos_base" {
+  name = "${var.name}-talos-${var.talos_version}-${substr(talos_image_factory_schematic.this.id, 0, 8)}.qcow2"
+  pool = libvirt_pool.this.name
+
+  target = {
+    format = { type = "qcow2" }
+  }
+
+  create = {
+    content = {
+      url = data.talos_image_factory_urls.this.urls.disk_image
+    }
+  }
+}
+
+resource "libvirt_volume" "node" {
+  name          = "${var.name}-node.qcow2"
+  pool          = libvirt_pool.this.name
+  capacity      = var.disk_gib
+  capacity_unit = "GiB"
+
+  target = {
+    format = { type = "qcow2" }
+  }
+
+  backing_store = {
+    path   = libvirt_volume.talos_base.path
+    format = { type = "qcow2" }
+  }
+}
+
+resource "libvirt_domain" "node" {
+  name        = "${var.name}-node"
+  type        = "kvm"
+  vcpu        = var.vcpus
+  memory      = var.memory_mib
+  memory_unit = "MiB"
+  running     = true
+
+  cpu = {
+    mode = "host-passthrough"
+  }
+
+  os = {
+    type         = "hvm"
+    type_arch    = "x86_64"
+    type_machine = "q35"
+    boot_devices = [{ dev = "hd" }]
+  }
+
+  features = {
+    acpi = true
+  }
+
+  devices = {
+    disks = [{
+      device = "disk"
+      driver = { name = "qemu", type = "qcow2" }
+      source = {
+        volume = {
+          pool   = libvirt_pool.this.name
+          volume = libvirt_volume.node.name
+        }
+      }
+      target = { dev = "vda", bus = "virtio" }
+    }]
+
+    interfaces = [{
+      model  = { type = "virtio" }
+      mac    = { address = var.node_mac }
+      source = { network = { network = libvirt_network.this.name } }
+    }]
+
+    consoles = [{
+      target = { type = "serial", port = 0 }
+    }]
+
+    # GPU functions are bound to vfio-pci at host boot by `mise run gpu:bind`,
+    # so libvirt must not detach/reattach them (managed = false).
+    hostdevs = local.gpu_enabled ? [for f in local.gpu_functions : {
+      managed = false
+      subsys_pci = {
+        source = {
+          address = f
+        }
+      }
+    }] : null
+  }
+}
