@@ -15,17 +15,19 @@ host
 │                  └── talos:   machine config, bootstrap, kubeconfig/talosconfig in .secrets/
 │                               inline manifests, applied in order once the API is up:
 │                               Gateway API CRDs -> Cilium (REQ-002) -> Flux Operator + FluxInstance
-├── SOPS + age (private key on host): OpenBao unseal key, root token, local CA key
+├── .secrets/ (git-ignored): age key, local CA, OpenBao static unseal key; OpenTofu ships the
+│              unseal key and CA to the cluster as a Talos inline Secret (REQ-009)
 ├── host trust store: local CA certificate (installed by a mise task)
 └── systemd-resolved split DNS: ~ai.local.test -> libvirt dnsmasq
 
 VM: Talos single node (Cilium CNI, no kube-proxy)
 └── Flux (GitRepository: GitHub, kubernetes/flux/cluster)
-    ├── infra-base        Cilium LB IPAM pool + L2 policy, OpenEBS hostpath,           REQ-002
-    │                     cert-manager + local CA, wildcard cert on Gateway            REQ-008
+    ├── infra-base        Cilium LB IPAM pool + L2 policy, OpenEBS hostpath            REQ-002
     ├── infra-gpu         NVIDIA device plugin (time slicing) [optional]  <- infra-base  REQ-007
-    ├── infra-platform    OpenBao, External Secrets, CNPG operator, RustFS  <- infra-base  REQ-003
-    ├── platform-config   OpenBao auth/policies, ClusterSecretStore, buckets, DBs  <- infra-platform
+    ├── infra-platform    OpenBao (static seal, self-init: k8s auth, KV, PKI with local CA),
+    │                     External Secrets, cert-manager, CNPG operator, RustFS  <- infra-base  REQ-003, REQ-009
+    ├── platform-config   ClusterSecretStore, cert-manager Vault ClusterIssuer (OpenBao PKI),
+    │                     wildcard cert, HTTPS Gateway, buckets, DBs  <- infra-platform  REQ-008
     └── apps              Gitea (CNPG Postgres), JupyterLab  <- platform-config        REQ-003..006
 ```
 
@@ -40,9 +42,9 @@ Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Ea
 | Flux (Flux Operator + `FluxInstance`) | Talos inline manifest (OpenTofu) | GitOps reconciliation from GitHub | REQ-001 |
 | Cilium | Talos inline manifest (OpenTofu); LB pool + L2 policy in infra-base | CNI, LB IPAM, L2 announcements, Gateway API | REQ-002 |
 | OpenEBS hostpath | infra-base | Default StorageClass | REQ-002 |
-| cert-manager | infra-base | Local CA `ClusterIssuer`, wildcard certificate for the Gateway | REQ-008 |
+| cert-manager | infra-platform (issuer in platform-config) | Vault `ClusterIssuer` backed by the OpenBao PKI engine, wildcard certificate for the Gateway | REQ-008, REQ-009 |
 | NVIDIA device plugin | infra-gpu | Time-sliced GPU | REQ-007 |
-| OpenBao | infra-platform | Secrets; auto-unsealed from SOPS-encrypted key | REQ-003, REQ-005 |
+| OpenBao | infra-platform | Secrets (KV v2) and certificate authority (PKI with the local CA); static-seal auto-unseal and declarative self-init | REQ-003, REQ-005, REQ-009 |
 | External Secrets Operator | infra-platform | Sync OpenBao secrets into Kubernetes Secrets | REQ-004..006 |
 | CloudNativePG operator | infra-platform | Postgres clusters (Gitea DB) | REQ-003 |
 | RustFS | infra-platform | S3 object storage; data bucket | REQ-003, REQ-004 |
@@ -54,7 +56,7 @@ Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Ea
 |------|-------|-------|
 | Datasets and artifacts | RustFS bucket `data` | Accessed from Jupyter via S3 SDK |
 | Git repositories | Gitea (PVC) + CNPG Postgres | |
-| Secrets | OpenBao (PVC) | Unseal key and root token on host, SOPS+age-encrypted |
+| Secrets | OpenBao (PVC) | Static unseal key and CA in `.secrets/` (host) and in a Talos inline Secret; no root token is kept |
 | Notebooks | Jupyter PVC | |
 
 ## Interfaces
@@ -77,10 +79,11 @@ All endpoints are HTTPS only, terminated at the Gateway with a wildcard certific
 | 2026-11-29 | Flux GitRepository source: GitHub `aacecandev/ai-dev-local-infra-starter` | Simplest bootstrap; avoids Gitea chicken-and-egg | Local OCI artifact via `flux push artifact` for offline use (ADVANCED); staged GitHub→Gitea switch |
 | 2026-11-29 | Cilium 1.20.5 and Gateway API v1.6.3 CRDs rendered by OpenTofu (`hashicorp/helm` `helm_template`, `hashicorp/http`) into Talos `cluster.inlineManifests`, CRDs first; LB IPAM pool and L2 policy reconciled by Flux | Flux needs a CNI to schedule its controllers; the node becomes Ready inside the same `tofu apply`; the Cilium operator only checks for Gateway API CRDs at startup | Flux HelmRelease for Cilium (deadlock: no CNI for Flux); OpenTofu `helm_release` (state-managed release outside Talos) |
 | 2026-11-29 | Service exposure: Cilium Gateway API + LB IPAM + L2 announcements on the libvirt network; hostnames `*.ai.local.test` resolved by libvirt dnsmasq | No extra ingress component; hostname routing | NodePort; Ingress NGINX/Traefik |
-| 2026-11-29 | OpenBao auto-init/unseal: mise generates unseal key and root token, stored SOPS+age-encrypted outside Git; project-specific age key in git-ignored `.secrets/age.key` | Satisfies REQ-001 "no manual steps" while keeping secrets out of Git | Dev mode (non-persistent); documented manual unseal |
+| 2026-11-30 | OpenBao is both the secrets store and the CA: static seal (32-byte key from `secrets:init`) and self-initialization (Kubernetes auth, KV v2, PKI with the imported local CA, policies); the unseal key and CA reach the cluster as a Talos inline Secret rendered by OpenTofu; admin access through a `userpass` user whose password `secrets:init` generates (self-init reads it from an environment variable, the CA bundle from a file); cert-manager issues through a Vault `ClusterIssuer`. Order: OpenBao (T-013) -> External Secrets (T-014) -> cert-manager + Gateway (T-011) | No SOPS decryption inside the cluster, so the age key never leaves the host; no manual init/unseal; one CA for every endpoint. Trade-off: unseal key and CA private key live in the Talos machine config and the local OpenTofu state (both outside Git); cert-manager reaches OpenBao over in-cluster HTTP until the Gateway exists | SOPS-decrypted CA `ClusterIssuer` and unseal key via Flux (age key in the cluster); manual `bao operator init` |
+| 2026-11-29 | ~~superseded 2026-11-30~~ OpenBao auto-init/unseal: mise generates unseal key and root token, stored SOPS+age-encrypted outside Git; project-specific age key in git-ignored `.secrets/age.key` | Satisfies REQ-001 "no manual steps" while keeping secrets out of Git | Dev mode (non-persistent); documented manual unseal |
 | 2026-11-29 | Single-user JupyterLab (Deployment + ServiceAccount); requests a time-sliced GPU when REQ-007 is enabled | Local single-user environment; GPU shareable with future workloads (vLLM) | JupyterHub (not needed) |
 | 2026-11-29 | GPU stack (when REQ-007 enabled): Talos Image Factory schematic with NVIDIA extensions (`nvidia-open-gpu-kernel-modules-production`, `nvidia-container-toolkit-production`; updated 2026-11-29: open modules, since Blackwell/RTX 50xx is not supported by the proprietary `nonfree-kmod-nvidia`) + NVIDIA device plugin with time-slicing config | Talos requires GPU drivers as system extensions; time slicing shares one GPU across pods | Full NVIDIA GPU Operator with driver and toolkit disabled (more components for the same result) |
 | 2026-11-29 | Secret delivery: External Secrets Operator (OpenBao `ClusterSecretStore`, Kubernetes auth) syncs RustFS keys, Gitea token and DB credentials into Secrets; Jupyter also authenticates directly to OpenBao with its ServiceAccount for in-notebook access | Standard tools (S3 SDKs, git) read env/files; direct access covers REQ-005 | Kubernetes auth only with OpenBao Agent sidecar |
-| 2026-11-29 | TLS from the MVP: cert-manager with a local CA (key SOPS+age-encrypted, generated by mise), wildcard `*.ai.local.test` on the Gateway; CA trusted by the host and mounted into Jupyter | Avoid plaintext credentials for git and S3 clients | HTTP only in MVP |
+| 2026-11-29 | TLS from the MVP (updated 2026-11-30: issued through OpenBao PKI): cert-manager with a local CA (generated by mise), wildcard `*.ai.local.test` on the Gateway; CA trusted by the host and mounted into Jupyter | Avoid plaintext credentials for git and S3 clients | HTTP only in MVP |
 | 2026-11-29 | Project-specific age key and local CA in git-ignored `.secrets/`; env (`SECRETS_DIR`, `SOPS_AGE_KEY_FILE`, `CA_DOMAIN`) in `mise.toml`; CA name-constrained to `ai.local.test` | Isolation from the user's global SOPS setup; trusting the CA cannot affect other domains | Reuse `~/.config/sops/age/keys.txt` |
 | 2026-11-29 | GPU bind/unbind at boot via initramfs `init-top` script setting `driver_override=vfio-pci` (Debian/Ubuntu initramfs-tools); bind is a manual pre-step, `up` only checks state; Linux hosts only | Module load order cannot keep `nvidia` off the GPU; binding needs sudo and a reboot, so it cannot run inside `up` | Runtime unbind via sysfs (fails while the host uses the GPU); softdep/blacklist rules |

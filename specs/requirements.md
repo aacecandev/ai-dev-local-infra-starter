@@ -50,6 +50,19 @@ All requirements use EARS syntax with brackets. Template:
 - **Depends on:** REQ-002
 - **Tests:** _pending_
 
+### REQ-009: OpenBao as secrets store and certificate authority
+- **Pattern:** Event-Driven
+- **Requirement:** When [OpenBao starts for the first time], the system shall [unseal it automatically and initialize it declaratively with Kubernetes auth, a KV v2 secrets engine and a PKI engine holding the local CA, without issuing a root token]
+- **Rationale:** One source of truth for secrets and certificates; no manual init/unseal step (REQ-001); the host-trusted local CA (REQ-008) signs every endpoint certificate through OpenBao.
+- **Acceptance Criteria:**
+  1. After a restart of the OpenBao pod, it reports `initialized=true, sealed=false` with no manual action.
+  2. The PKI engine's CA certificate equals `.secrets/ca.crt`, and a certificate issued for `x.ai.local.test` verifies against it; issuing for a name outside `ai.local.test` is refused.
+  3. A ServiceAccount bound to an allowed role reads a KV secret through Kubernetes auth; one without a role is denied.
+  4. The unseal key and CA private key never appear in Git.
+- **Priority:** MVP
+- **Depends on:** REQ-002, REQ-008
+- **Tests:** _pending_
+
 ### REQ-004: Jupyter access to RustFS data
 - **Pattern:** State-Driven
 - **Requirement:** While [a Jupyter session is running], the system shall [provide read and write access to the RustFS data bucket]
