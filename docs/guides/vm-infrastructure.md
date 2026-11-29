@@ -1,0 +1,124 @@
+# Cluster infrastructure (OpenTofu + libvirt + Talos)
+
+`iac/` creates the Talos VM on the local libvirt daemon and bootstraps the cluster with Cilium and
+Flux (REQ-001, REQ-002; T-004, T-005, T-009, T-006). It is a single OpenTofu root module with
+local, git-ignored state.
+
+## Bootstrap sequence
+
+```mermaid
+sequenceDiagram
+  participant T as OpenTofu
+  participant L as libvirt
+  participant N as Talos node
+  participant G as GitHub
+  T->>L: network, pool, Talos image, VM
+  L->>N: boot (maintenance mode, DHCP 192.168.200.10)
+  T->>N: apply machine config
+  T->>N: bootstrap etcd
+  N->>N: inline manifests: Gateway API CRDs, Cilium, Flux Operator, FluxInstance
+  N->>G: Flux pulls kubernetes/flux/cluster
+  T->>N: fetch kubeconfig, write .secrets/
+```
+
+## What it creates
+
+| Resource | Default |
+|----------|---------|
+| NAT network `ai-dev` | `192.168.200.0/24`, router/DNS `192.168.200.1`, DHCP `.100`-`.199` |
+| Fixed lease for the node | `192.168.200.10` (MAC `52:54:00:a1:de:10`) |
+| DNS | dnsmasq answers `*.ai.local.test` with the Gateway IP `192.168.200.200` |
+| Storage pool `ai-dev` | `/var/lib/libvirt/images/ai-dev` |
+| Talos image | Image Factory `metal-amd64.qcow2`, Talos `v1.14.7`, extension `qemu-guest-agent` |
+| VM `ai-dev-node` | 8 vCPU (host-passthrough), 24 GiB RAM, 100 GiB qcow2 disk on the base image |
+
+Addresses `.200`-`.250` stay outside DHCP for the Cilium LoadBalancer pool (T-009).
+Every default is a variable in `iac/variables.tf`.
+
+## Requirements
+
+- `libvirtd` running and the user in the `libvirt` group (`qemu:///system`).
+- Network access to `factory.talos.dev`.
+
+## Usage
+
+```bash
+mise run tofu:init
+mise run tofu:plan
+mise run tofu:apply
+mise run tofu:output      # node_ip, gateway_ip, dns_server, talos_installer_image
+```
+
+| Task | Runs in `iac/` |
+|------|----------------|
+| `tofu:init` | `tofu init -input=false` |
+| `tofu:fmt` | `tofu fmt -recursive` |
+| `tofu:validate` | `tofu validate` |
+| `tofu:test` | `tofu test` (mocked providers) |
+| `tofu:plan` | `tofu plan` |
+| `tofu:apply` | `tofu apply` (asks for confirmation) |
+| `tofu:destroy` | `tofu destroy` (asks for confirmation) |
+| `tofu:output` | `tofu output` |
+
+Arguments after `--` go to tofu, e.g. `mise run tofu:output -- -json`.
+
+The VM boots Talos in maintenance mode. The same apply then configures it (T-005):
+
+- Single control-plane node, schedulable, Kubernetes `1.37.3`, endpoint `https://192.168.200.10:6443`.
+- No flannel and no kube-proxy: Cilium 1.20.5 replaces both. OpenTofu renders it (`iac/cilium.tf`,
+  values in `iac/cilium-values.yaml`) together with the Gateway API v1.6.3 CRDs, and Talos applies
+  them as inline manifests once the API server is up, so the node turns `Ready` in the same apply.
+  To change Cilium, edit the version or values and run `mise run tofu:apply`.
+- Writes `.secrets/kubeconfig` and `.secrets/talosconfig` (mode 0600). `mise.toml` exports
+  `KUBECONFIG` and `TALOSCONFIG`, so `kubectl` and `talosctl` work from the repository.
+
+- Flux: the Flux Operator (v0.64.0) and a `FluxInstance` (Flux 2.10.x) ride in the same machine
+  config after Cilium (`iac/flux.tf`). Flux syncs `kubernetes/flux/cluster` from the public GitHub
+  repository, branch `main`, with no credentials. To test a branch before merging it:
+  `mise run tofu:apply -- -var flux_ref=refs/heads/<branch>` (the branch must be pushed).
+
+The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machine secrets.
+
+## Flux layers
+
+`kubernetes/flux/cluster/layers.yaml` declares one Flux `Kustomization` per layer. Each one has
+`wait: true`, so a layer reconciles only after the one it `dependsOn` is healthy:
+
+| Layer | Path | Depends on |
+|-------|------|------------|
+| `infra-base` | `kubernetes/infra-base` | - |
+| `infra-gpu` | `kubernetes/infra-gpu` | `infra-base` |
+| `infra-platform` | `kubernetes/infra-platform` | `infra-base` |
+| `platform-config` | `kubernetes/platform-config` | `infra-platform` |
+| `apps` | `kubernetes/apps` | `platform-config` |
+
+Check them with `mise exec -- flux get kustomizations`.
+`mise run tofu:destroy` removes the VM, volumes, pool and network.
+
+## GPU passthrough (optional, REQ-007)
+
+1. Bind the GPU to `vfio-pci` and reboot: `mise run gpu:bind` ([gpu-passthrough.md](gpu-passthrough.md)).
+2. Confirm it with `mise run gpu:status`.
+3. Pass every function of the GPU (full `lspci -D` addresses):
+
+```bash
+mise run tofu:apply -- -var 'gpu_pci_addresses=["0000:01:00.0","0000:01:00.1"]'
+```
+
+With a GPU, the machine config loads the `nvidia`, `nvidia_uvm`, `nvidia_drm` and `nvidia_modeset` modules, and the Talos schematic adds `nvidia-open-gpu-kernel-modules-production` and
+`nvidia-container-toolkit-production`. The open modules are required for Blackwell GPUs
+(RTX 50xx). The hostdevs use `managed = false`: libvirt does not rebind the devices,
+because they are already bound to `vfio-pci` at host boot.
+
+## Tests
+
+`tests/specs/req-001-iac-vm.sh` runs `tofu fmt -check`, `tofu validate` and `tofu test`
+(`iac/tests/vm.tftest.hcl`) with mocked providers, without libvirtd or network access.
+
+## Troubleshooting
+
+`Could not open '.../ai-dev-talos-*.qcow2': Permission denied` when the VM starts: AppArmor
+blocked QEMU from reading the backing image. Check with
+`sudo grep 'apparmor="DENIED"' /var/log/audit/audit.log | grep ai-dev` (with auditd the denials
+go there, not to the kernel log). The VM disk uses a file source for this reason: virt-aa-helper
+only grants access to the backing image of file-type disks.

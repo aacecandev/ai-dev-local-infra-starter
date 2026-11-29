@@ -1,0 +1,6 @@
+---
+# Entry point synced by the FluxInstance (iac/flux.tf).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - layers.yaml

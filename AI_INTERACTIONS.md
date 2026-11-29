@@ -5,3 +5,31 @@
 **AI:** Created CLAUDE.md, specs/ templates, scripts/run.sh, directory structure, .gitignore, README.md
 **Result:** ✅ Scaffold created
 **Spec Updated:** none
+
+## 2026-11-29 - T-004 OpenTofu libvirt VM
+**H:** Continue with T-004.
+**AI:** Added `iac/` (libvirt NAT network with dnsmasq wildcard for `ai.local.test`, storage pool, Talos Image Factory qcow2 base volume, VM with optional GPU hostdevs) and mocked `tofu test`. Switched the GPU extension to NVIDIA open kernel modules (Blackwell support).
+**Result:** ✅ fmt/validate/test green; real `tofu plan` shows 6 resources. Not applied yet.
+**Spec Updated:** specs/design.md (GPU extensions, VM network decision), specs/tasks.md T-004
+**Commit:** see git log
+
+## 2026-11-29 - T-005 Talos machine config and bootstrap
+**H:** Continue with T-005.
+**AI:** Added `iac/talos.tf`: machine secrets, controlplane config, bootstrap, kubeconfig/talosconfig in `.secrets/` (0600). Talos 1.14 uses a multi-document config: patches delete `KubeFlannelCNIConfig`/`KubeProxyConfig`, drop the control-plane taint and LB-exclusion label, and set disk + installer in one `UnattendedInstallConfig`.
+**Result:** ✅ node `ai-dev-node` v1.37.3 `NotReady` (no CNI until T-009); rerun plan shows no changes.
+**Spec Updated:** specs/tasks.md T-005
+**Commit:** 0979b92, 2f3da63, 882d7cb
+
+## 2026-11-29 - T-009 Cilium before Flux
+**H:** Cilium first (before Flux), Gateway API CRDs applied before Cilium; follow medallion-mlops iac/talos/cilium.tf.
+**AI:** Cilium 1.20.5 + Gateway API v1.6.3 CRDs rendered by OpenTofu into Talos inline manifests (CRDs first). Fixes found on the live cluster: qemu-guest-agent virtio channel missing; deleting `KubeProxyConfig` still rendered kube-proxy, so `cluster.proxy.disabled: true` is set too. LB pool and L2 policy moved to T-023 (Flux).
+**Result:** ✅ node Ready, Cilium OK with KubeProxyReplacement, kube-proxy gone, in-cluster DNS resolves, plan shows no changes.
+**Spec Updated:** specs/tasks.md (T-009 before T-006, new T-023), specs/design.md
+**Commit:** 039bf06, 4b894b1, 69d87a6
+
+## 2026-11-29 - T-006 Flux after Cilium
+**H:** Continue with T-006 (push main and the feature branch; test Flux on the branch).
+**AI:** Flux Operator v0.64.0 + FluxInstance (Flux 2.10.x) as Talos inline manifests after Cilium, syncing `kubernetes/flux/cluster` from the public repo; five layered Kustomizations with `dependsOn` and `wait`. Found on the live cluster: libvirt `domain` handed out `ai.local.test` as DHCP search domain, so with ndots:5 the dnsmasq wildcard resolved github.com to the Gateway IP; removed the `domain` block.
+**Result:** ✅ Git source and all five layers Ready; wildcard still resolves; plan shows no changes.
+**Spec Updated:** specs/tasks.md T-006, specs/design.md
+**Commit:** 41ec19d, 38bd69f

@@ -33,7 +33,7 @@ The GPU is either for the host **or** for the VM, never both. Reserve it before 
 
 ```bash
 mise run gpu:status   # read-only: which driver holds the GPU
-mise run gpu:bind     # reserve for vfio-pci (sudo), then reboot, then: mise run up
+mise run gpu:bind     # reserve for vfio-pci (sudo), then reboot, then create the VM with the GPU
 mise run gpu:unbind   # give back to the host drivers (sudo), then reboot
 ```
 
@@ -50,6 +50,42 @@ mise run secrets:init    # project age key + local CA, see docs/guides/secrets.m
 ./scripts/run.sh help    # list commands
 ```
 
+## Local cluster
+
+One `tofu apply` creates the VM, bootstraps Talos and installs Cilium and Flux. Flux then
+reconciles the rest of the platform from this repository.
+
+```mermaid
+flowchart LR
+  subgraph host["Host"]
+    mise["mise run tofu:apply"] --> tofu["OpenTofu (iac/)"]
+    dns["dnsmasq<br/>*.ai.local.test -> 192.168.200.200"]
+  end
+  tofu -->|libvirt| vm["VM ai-dev-node<br/>192.168.200.10"]
+  tofu -->|Talos API| talos["Talos v1.14.7<br/>Kubernetes v1.37.3"]
+  vm --- talos
+  talos -->|inline manifests, in order| crds["Gateway API CRDs"] --> cilium["Cilium<br/>(CNI, no kube-proxy)"] --> flux["Flux Operator<br/>+ FluxInstance"]
+  flux -->|syncs kubernetes/flux/cluster| github[("GitHub")]
+  flux --> layers["infra-base -> infra-platform -> platform-config -> apps<br/>infra-gpu (optional)"]
+```
+
+```bash
+mise run tofu:init
+mise run tofu:apply                 # VM + Talos + Cilium + Flux (~5 min the first time)
+mise exec -- kubectl get nodes      # ai-dev-node Ready
+mise exec -- flux get kustomizations
+```
+
+| Item | Value |
+|------|-------|
+| Node | `ai-dev-node`, `192.168.200.10`, 8 vCPU, 24 GiB RAM, 100 GiB disk |
+| Network | libvirt NAT `192.168.200.0/24`; `*.ai.local.test` resolves to the Gateway IP `192.168.200.200` |
+| Credentials | `.secrets/kubeconfig`, `.secrets/talosconfig` (exported by mise as `KUBECONFIG`, `TALOSCONFIG`) |
+| GPU | `mise run tofu:apply -- -var 'gpu_pci_addresses=["0000:01:00.0","0000:01:00.1"]'` after `gpu:bind` |
+| Remove | `mise run tofu:destroy` |
+
+Details, Flux layers and troubleshooting: [docs/guides/vm-infrastructure.md](docs/guides/vm-infrastructure.md).
+
 ## Workflow
 1. Write an EARS requirement in `specs/requirements.md`
 2. Update `specs/design.md` and `specs/tasks.md`
@@ -57,4 +93,4 @@ mise run secrets:init    # project age key + local CA, see docs/guides/secrets.m
 4. Implement in `src/`, run `./scripts/run.sh test` until green
 
 ## Layout
-`src/` code · `tests/` unit/integration/e2e/specs · `specs/` specifications · `docs/` documentation · `scripts/` automation · `config/` · `ci/`
+`iac/` OpenTofu (libvirt VM, Talos, Cilium, Flux) · `kubernetes/` Flux layers · `src/` code · `tests/` unit/integration/e2e/specs · `specs/` specifications · `docs/` documentation · `scripts/` automation · `config/` · `ci/`

@@ -1,0 +1,65 @@
+# Cilium values for the single-node Talos cluster (iac/cilium.tf, REQ-002).
+
+# Replaces kube-proxy (Talos config removes it). KubePrism serves the API on
+# localhost:7445 on every Talos node, so no node address is pinned.
+kubeProxyReplacement: true
+k8sServiceHost: localhost
+k8sServicePort: 7445
+
+operator:
+  replicas: 1
+
+ipam:
+  mode: kubernetes
+
+# Services of type LoadBalancer are announced on the libvirt network (ARP).
+l2announcements:
+  enabled: true
+
+# The chart's default creates the GatewayClass only if the API already serves
+# it; helm_template renders offline, so force it. The CRDs ship before Cilium.
+gatewayAPI:
+  enabled: true
+  gatewayClass:
+    create: "true"
+
+routingMode: native
+autoDirectNodeRoutes: true
+# Talos pod subnet.
+ipv4NativeRoutingCIDR: "10.244.0.0/16"
+
+bpf:
+  masquerade: true
+
+# The chart would generate Hubble TLS certificates on every render, causing a
+# perpetual diff in the machine config. A CronJob creates them in the cluster.
+hubble:
+  tls:
+    auto:
+      method: cronJob
+
+# Talos mounts cgroup2 itself and forbids loading kernel modules from pods:
+# https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium
+cgroup:
+  autoMount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
+
+securityContext:
+  capabilities:
+    ciliumAgent:
+      - CHOWN
+      - KILL
+      - NET_ADMIN
+      - NET_RAW
+      - IPC_LOCK
+      - SYS_ADMIN
+      - SYS_RESOURCE
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    cleanCiliumState:
+      - NET_ADMIN
+      - SYS_ADMIN
+      - SYS_RESOURCE

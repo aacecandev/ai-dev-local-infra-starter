@@ -68,3 +68,7 @@ To remove mise entirely: delete `~/.local/bin/mise`, `~/.local/share/mise`, `~/.
 ## Next: project secrets
 
 Run `mise run secrets:init` and read [secrets.md](secrets.md).
+
+## Next: the cluster
+
+Run `mise run tofu:init && mise run tofu:apply` and read [vm-infrastructure.md](vm-infrastructure.md).
