@@ -2,4 +2,5 @@
 # Flux layer infra-platform (specs/design.md). Add resources as the tasks land.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+resources:
+  - openbao

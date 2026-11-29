@@ -1,0 +1,167 @@
+---
+# REQ-009 / T-013 — OpenBao as secrets store (KV v2) and CA (PKI with the local
+# CA). The namespace and the openbao-bootstrap Secret (unseal key, CA bundle,
+# admin password) come from Talos inline manifests (iac/openbao.tf).
+# Static seal: auto-unseal on every start. Self-initialization runs once, on the
+# first start with empty storage, and never issues a root token.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openbao
+  namespace: openbao
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: openbao
+  interval: 30m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    injector:
+      enabled: false
+    server:
+      standalone:
+        enabled: true
+        config: |
+          ui = true
+
+          listener "tcp" {
+            tls_disable     = 1
+            address         = "[::]:8200"
+            cluster_address = "[::]:8201"
+          }
+
+          storage "pebbledb" {
+            path = "/openbao/data/pebbledb"
+          }
+
+          seal "static" {
+            current_key_id = "bootstrap-1"
+            current_key    = "file:///openbao/bootstrap/unseal.key"
+          }
+
+          initialize "auth" {
+            request "enable-kubernetes" {
+              operation = "update"
+              path      = "sys/auth/kubernetes"
+              data      = { type = "kubernetes" }
+            }
+            request "config-kubernetes" {
+              operation = "update"
+              path      = "auth/kubernetes/config"
+              data      = { kubernetes_host = "https://kubernetes.default.svc" }
+            }
+            request "enable-userpass" {
+              operation = "update"
+              path      = "sys/auth/userpass"
+              data      = { type = "userpass" }
+            }
+          }
+
+          initialize "admin" {
+            request "admin-policy" {
+              operation = "update"
+              path      = "sys/policies/acl/admin"
+              data = {
+                policy = <<-EOP
+                  path "*" {
+                    capabilities = ["create", "read", "update", "patch", "delete", "list", "sudo"]
+                  }
+                EOP
+              }
+            }
+            request "admin-user" {
+              operation = "update"
+              path      = "auth/userpass/users/admin"
+              data = {
+                password = {
+                  eval_type       = "string"
+                  eval_source     = "env"
+                  env_var         = "BAO_ADMIN_PASSWORD"
+                  require_present = true
+                }
+                token_policies = ["admin"]
+              }
+            }
+          }
+
+          initialize "secrets" {
+            request "enable-kv" {
+              operation = "update"
+              path      = "sys/mounts/secret"
+              data = {
+                type    = "kv"
+                options = { version = "2" }
+              }
+            }
+          }
+
+          initialize "pki" {
+            request "enable-pki" {
+              operation = "update"
+              path      = "sys/mounts/pki"
+              data = {
+                type   = "pki"
+                config = { max_lease_ttl = "87600h" }
+              }
+            }
+            request "import-ca" {
+              operation = "update"
+              path      = "pki/issuers/import/bundle"
+              data = {
+                pem_bundle = {
+                  eval_type   = "string"
+                  eval_source = "file"
+                  path        = "/openbao/bootstrap/ca-bundle.pem"
+                }
+              }
+            }
+            request "role" {
+              operation = "update"
+              path      = "pki/roles/ai-local-test"
+              data = {
+                allowed_domains  = ["ai.local.test"]
+                allow_subdomains = true
+                allow_wildcard_certificates = true
+                key_type         = "ec"
+                key_bits         = 256
+                max_ttl          = "2160h"
+              }
+            }
+          }
+      dataStorage:
+        size: 1Gi
+        storageClass: openebs-hostpath
+      volumes:
+        - name: bootstrap
+          secret:
+            secretName: openbao-bootstrap
+            # Group-readable: the pod's fsGroup owns the files.
+            defaultMode: 0440
+      volumeMounts:
+        - name: bootstrap
+          mountPath: /openbao/bootstrap
+          readOnly: true
+      extraSecretEnvironmentVars:
+        - envName: BAO_ADMIN_PASSWORD
+          secretName: openbao-bootstrap
+          secretKey: admin-password
+      # Pod Security "restricted" (namespace label set in iac/openbao.tf).
+      statefulSet:
+        securityContext:
+          pod:
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          container:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
