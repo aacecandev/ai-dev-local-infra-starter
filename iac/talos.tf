@@ -20,6 +20,10 @@ locals {
   ]
   base_patch = join("---\n", [for d in local.base_patch_docs : yamlencode(d)])
 
+  # Without the KubeProxyConfig document Talos still renders kube-proxy; the
+  # v1alpha1 switch (allowed once that document is gone) turns it off.
+  proxy_patch = yamlencode({ cluster = { proxy = { disabled = true } } })
+
   # One document: Talos requires provisioning.diskSelector.match in every
   # UnattendedInstallConfig patch. The installer matches the schematic, so
   # upgrades keep the system extensions.
@@ -66,7 +70,7 @@ data "talos_machine_configuration" "this" {
   machine_secrets    = talos_machine_secrets.this.machine_secrets
   talos_version      = var.talos_version
   kubernetes_version = var.kubernetes_version
-  config_patches     = concat([local.base_patch, local.install_patch, local.manifests_patch], local.gpu_enabled ? [local.gpu_patch] : [])
+  config_patches     = concat([local.base_patch, local.proxy_patch, local.install_patch, local.manifests_patch], local.gpu_enabled ? [local.gpu_patch] : [])
 }
 
 data "talos_client_configuration" "this" {

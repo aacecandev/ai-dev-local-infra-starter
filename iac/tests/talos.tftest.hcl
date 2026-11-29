@@ -28,6 +28,11 @@ run "control_plane_config_without_gpu" {
     error_message = "no CNI and no kube-proxy (Cilium installs both, T-009)"
   }
   assert {
+    # Deleting KubeProxyConfig alone still renders the kube-proxy manifest.
+    condition     = yamldecode(local.proxy_patch).cluster.proxy.disabled == true && contains(data.talos_machine_configuration.this.config_patches, local.proxy_patch)
+    error_message = "kube-proxy must be disabled explicitly (cluster.proxy.disabled)"
+  }
+  assert {
     condition     = one([for d in local.base_patch_docs : d.taints if d.kind == "KubeNodeConfig"])["node-role.kubernetes.io/control-plane"]["$patch"] == "delete"
     error_message = "single node must be schedulable (control-plane NoSchedule taint removed)"
   }
@@ -49,8 +54,8 @@ run "control_plane_config_without_gpu" {
     error_message = "v1alpha1 cluster fields conflict with the Talos 1.14 documents"
   }
   assert {
-    condition     = length(data.talos_machine_configuration.this.config_patches) == 3
-    error_message = "only base, install and manifests patches without GPU"
+    condition     = length(data.talos_machine_configuration.this.config_patches) == 4
+    error_message = "only base, proxy, install and manifests patches without GPU"
   }
   assert {
     condition     = local_sensitive_file.kubeconfig.file_permission == "0600" && local_sensitive_file.talosconfig.file_permission == "0600"
@@ -70,7 +75,7 @@ run "gpu_loads_nvidia_modules" {
   }
 
   assert {
-    condition     = length(data.talos_machine_configuration.this.config_patches) == 4
+    condition     = length(data.talos_machine_configuration.this.config_patches) == 5
     error_message = "GPU adds a machine config patch"
   }
   assert {
