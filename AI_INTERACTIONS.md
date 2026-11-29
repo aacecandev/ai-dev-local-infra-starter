@@ -26,3 +26,10 @@
 **Result:** ✅ node Ready, Cilium OK with KubeProxyReplacement, kube-proxy gone, in-cluster DNS resolves, plan shows no changes.
 **Spec Updated:** specs/tasks.md (T-009 before T-006, new T-023), specs/design.md
 **Commit:** 039bf06, 4b894b1, 69d87a6
+
+## 2026-11-29 - T-006 Flux after Cilium
+**H:** Continue with T-006 (push main and the feature branch; test Flux on the branch).
+**AI:** Flux Operator v0.64.0 + FluxInstance (Flux 2.10.x) as Talos inline manifests after Cilium, syncing `kubernetes/flux/cluster` from the public repo; five layered Kustomizations with `dependsOn` and `wait`. Found on the live cluster: libvirt `domain` handed out `ai.local.test` as DHCP search domain, so with ndots:5 the dnsmasq wildcard resolved github.com to the Gateway IP; removed the `domain` block.
+**Result:** ✅ Git source and all five layers Ready; wildcard still resolves; plan shows no changes.
+**Spec Updated:** specs/tasks.md T-006, specs/design.md
+**Commit:** 41ec19d, 38bd69f
