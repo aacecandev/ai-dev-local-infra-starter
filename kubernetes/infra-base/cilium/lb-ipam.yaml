@@ -1,0 +1,24 @@
+---
+# REQ-002 / T-023 — LoadBalancer IPs on the libvirt network, outside the DHCP
+# range (.100-.199). The Gateway takes 192.168.200.200, where dnsmasq points
+# *.ai.local.test (iac/network.tf).
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: libvirt
+spec:
+  blocks:
+    - start: 192.168.200.200
+      stop: 192.168.200.250
+---
+# Answer ARP for LoadBalancer IPs on the node NIC (enp1s0 on the VM), so the
+# host reaches them over the libvirt bridge.
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: libvirt
+spec:
+  interfaces:
+    - ^enp
+  loadBalancerIPs: true
+  externalIPs: false

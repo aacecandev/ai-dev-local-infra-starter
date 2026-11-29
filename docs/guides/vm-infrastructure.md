@@ -86,7 +86,7 @@ The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machin
 
 | Layer | Path | Depends on |
 |-------|------|------------|
-| `infra-base` | `kubernetes/infra-base` | - |
+| `infra-base` | `kubernetes/infra-base` (Cilium LB IP pool `.200`-`.250`, L2 announcements) | - |
 | `infra-gpu` | `kubernetes/infra-gpu` | `infra-base` |
 | `infra-platform` | `kubernetes/infra-platform` | `infra-base` |
 | `platform-config` | `kubernetes/platform-config` | `infra-platform` |
