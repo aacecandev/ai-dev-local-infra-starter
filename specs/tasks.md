@@ -13,7 +13,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-006 | REQ-001 | Flux bootstrap against GitHub; layered Kustomizations with `dependsOn` skeleton | T-009 | todo | |
 | T-007 | REQ-001 | mise tasks `up` / `down` orchestrating T-002 → `gpu:status` check (if GPU) → T-004..T-006; idempotency check (empty plan on rerun) | T-006 | todo | |
 | T-008 | REQ-001 | mise task `dns:host`: systemd-resolved split DNS for `~ai.local.test` | T-004 | todo | |
-| T-009 | REQ-002 | Cilium (kube-proxy replacement, L2 announcements, Gateway API) + Gateway API CRDs as Talos inline manifests, rendered by OpenTofu (`helm_template`); runs before Flux, which needs a CNI | T-005 | in progress | |
+| T-009 | REQ-002 | Cilium (kube-proxy replacement, L2 announcements, Gateway API) + Gateway API CRDs as Talos inline manifests, rendered by OpenTofu (`helm_template`); runs before Flux, which needs a CNI | T-005 | done | |
 | T-010 | REQ-002 | infra-base: OpenEBS hostpath as default StorageClass | T-006 | todo | |
 | T-011 | REQ-008 | infra-base: cert-manager, CA `ClusterIssuer` from SOPS secret, wildcard cert, HTTPS Gateway + HTTP redirect | T-009, T-002 | todo | |
 | T-012 | REQ-008 | mise task `ca:trust`: install local CA in host trust store | T-002 | todo | |

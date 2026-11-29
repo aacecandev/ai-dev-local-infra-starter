@@ -19,3 +19,10 @@
 **Result:** ✅ node `ai-dev-node` v1.37.3 `NotReady` (no CNI until T-009); rerun plan shows no changes.
 **Spec Updated:** specs/tasks.md T-005
 **Commit:** 0979b92, 2f3da63, 882d7cb
+
+## 2026-11-29 - T-009 Cilium before Flux
+**H:** Cilium first (before Flux), Gateway API CRDs applied before Cilium; follow medallion-mlops iac/talos/cilium.tf.
+**AI:** Cilium 1.20.5 + Gateway API v1.6.3 CRDs rendered by OpenTofu into Talos inline manifests (CRDs first). Fixes found on the live cluster: qemu-guest-agent virtio channel missing; deleting `KubeProxyConfig` still rendered kube-proxy, so `cluster.proxy.disabled: true` is set too. LB pool and L2 policy moved to T-023 (Flux).
+**Result:** ✅ node Ready, Cilium OK with KubeProxyReplacement, kube-proxy gone, in-cluster DNS resolves, plan shows no changes.
+**Spec Updated:** specs/tasks.md (T-009 before T-006, new T-023), specs/design.md
+**Commit:** 039bf06, 4b894b1, 69d87a6
