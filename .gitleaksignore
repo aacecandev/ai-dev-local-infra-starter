@@ -1,0 +1,2 @@
+# Test fixture (fake PEM) in an earlier version of iac/tests/openbao.tftest.hcl; replaced since.
+2b63882ff0fe643068e8fb0dbc24cf2deac045e3:iac/tests/openbao.tftest.hcl:private-key:31

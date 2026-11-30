@@ -65,6 +65,22 @@ Do not use `mise uninstall --all` without a tool name: it removes every tool mis
 
 To remove mise entirely: delete `~/.local/bin/mise`, `~/.local/share/mise`, `~/.config/mise`, and the activation line from your shell rc file.
 
+## Git hooks
+
+```bash
+mise run pre-commit:install
+```
+
+Every commit then runs, from `.pre-commit-config.yaml`:
+
+- **gitleaks** on the staged changes (`gitleaks git --staged --redact`): blocks the commit if it
+  contains a secret. Known false positives in history are listed by fingerprint in
+  `.gitleaksignore`. Files under `.secrets/` and the OpenTofu state are git-ignored, so they never
+  reach this check.
+- **renovate-config-validator**: validates a Renovate config when one is added.
+
+Run them by hand with `mise exec -- pre-commit run --all-files`.
+
 ## Next: project secrets
 
 Run `mise run secrets:init` and read [secrets.md](secrets.md).

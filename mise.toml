@@ -1,5 +1,8 @@
 # Toolchain for REQ-001 (T-001). Talos/Kubernetes clients match the pinned cluster versions.
 [tools]
+# Git hooks (.pre-commit-config.yaml)
+gitleaks = "8.28.0"
+pre-commit = "4.7.0"
 opentofu = "1.13.10"
 talosctl = "1.14.7"
 kubectl = "1.37.3"
@@ -25,6 +28,10 @@ run = "scripts/up.sh"
 [tasks.down]
 description = "Delete the VM, volumes, pool and network (asks for confirmation; .secrets/ is kept)"
 run = "scripts/down.sh"
+
+[tasks."pre-commit:install"]
+description = "Install the git pre-commit hooks (gitleaks, renovate config validator)"
+run = "pre-commit install"
 
 [tasks."secrets:init"]
 description = "Create project age key, SOPS rules and local CA in .secrets/ (idempotent)"
