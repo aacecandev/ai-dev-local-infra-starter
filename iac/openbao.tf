@@ -40,8 +40,9 @@ locals {
     data = { "unseal.key" = data.sops_file.openbao_unseal.data["data"] }
     stringData = {
       # Imported into the PKI engine by the self-initialization.
-      "ca-bundle.pem"  = "${file("${local.secrets_dir}/ca.crt")}${data.sops_file.ca_key.data["data"]}"
-      "admin-password" = data.sops_file.openbao_admin_password.data["data"]
+      "ca-bundle.pem" = "${file("${local.secrets_dir}/ca.crt")}${data.sops_file.ca_key.data["data"]}"
+      # Trimmed: OpenBao creates the admin user with the exact env value.
+      "admin-password" = trimspace(data.sops_file.openbao_admin_password.data["data"])
     }
   }
 

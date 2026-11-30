@@ -87,4 +87,4 @@ new_secret() { # name generator-command...
   log "$name created"
 }
 new_secret openbao-unseal.key.sops sh -c 'openssl rand 32 | base64 -w0'
-new_secret openbao-admin-password.sops sh -c 'openssl rand -base64 48 | tr -d "\n/+=" | cut -c1-40'
+new_secret openbao-admin-password.sops sh -c 'openssl rand -base64 48 | tr -d "\n/+=" | cut -c1-40 | tr -d "\n"'

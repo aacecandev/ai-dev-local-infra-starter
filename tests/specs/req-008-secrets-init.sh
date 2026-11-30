@@ -29,6 +29,7 @@ t "CA key decrypts and matches"  'k=$(cd "$SECRETS_DIR" && sops decrypt --input-
 dec() { (cd "$SECRETS_DIR" && sops decrypt --input-type json --output-type binary "$1"); }
 t "OpenBao unseal key is 32 bytes (base64)" '[[ $(dec openbao-unseal.key.sops | base64 -d | wc -c) == 32 ]]'
 t "OpenBao admin password >= 32 chars" '[[ $(dec openbao-admin-password.sops | wc -c) -ge 32 ]]'
+t "OpenBao admin password has no trailing newline" '[[ $(dec openbao-admin-password.sops | tail -c 1 | od -An -tx1 | tr -d " ") != 0a ]]'
 t "OpenBao secrets encrypted at rest"  'grep -q "\"sops\"" "$SECRETS_DIR/openbao-unseal.key.sops" && grep -q "\"sops\"" "$SECRETS_DIR/openbao-admin-password.sops"'
 
 # shellcheck disable=SC2034  # used inside an eval'd assertion

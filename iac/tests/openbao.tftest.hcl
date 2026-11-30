@@ -32,7 +32,7 @@ override_data {
 }
 override_data {
   target = data.sops_file.openbao_admin_password
-  values = { data = { data = "admin-password-for-tests" } }
+  values = { data = { data = "admin-password-for-tests\n" } }
 }
 
 run "openbao_bootstrap_secret" {
@@ -61,6 +61,6 @@ run "openbao_bootstrap_secret" {
   }
   assert {
     condition     = local.openbao_bootstrap.stringData["admin-password"] == "admin-password-for-tests"
-    error_message = "admin password from openbao-admin-password.sops"
+    error_message = "admin password from openbao-admin-password.sops, without a trailing newline"
   }
 }
