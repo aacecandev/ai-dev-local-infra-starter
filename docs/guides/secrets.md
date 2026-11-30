@@ -69,3 +69,17 @@ sops decrypt --input-type json --output-type binary .secrets/openbao-admin-passw
 ```
 
 Runs the task in a temporary directory (never touches the real `.secrets/`) and checks permissions, CA constraints, decryption and idempotency.
+
+## Trust the local CA on the host
+
+```bash
+mise run ca:trust     # copies .secrets/ca.crt to /usr/local/share/ca-certificates and runs update-ca-certificates (sudo)
+mise run ca:status    # read-only
+mise run ca:untrust   # removes it (sudo)
+```
+
+`curl`, `git`, Python and other tools that read the system store then accept the
+`*.ai.local.test` certificates without `-k`. The CA is name-constrained to `ai.local.test`, so
+it cannot vouch for any other domain. Firefox and Chrome keep their own store (NSS); import
+`.secrets/ca.crt` there by hand if you need it in the browser. Rerun `ca:trust` after
+regenerating the CA.

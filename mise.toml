@@ -21,6 +21,19 @@ TALOSCONFIG = "{{config_root}}/.secrets/talosconfig"
 description = "Create project age key, SOPS rules and local CA in .secrets/ (idempotent)"
 run = "scripts/secrets-init.sh"
 
+# Local CA in the host trust store (REQ-008, T-012). Debian/Ubuntu; trust/untrust need sudo.
+[tasks."ca:status"]
+description = "Show whether the host trusts the local CA (read-only)"
+run = "scripts/ca-trust.sh status"
+
+[tasks."ca:trust"]
+description = "Install the local CA (.secrets/ca.crt) in the host trust store (sudo)"
+run = "scripts/ca-trust.sh trust"
+
+[tasks."ca:untrust"]
+description = "Remove the local CA from the host trust store (sudo)"
+run = "scripts/ca-trust.sh untrust"
+
 # Optional GPU passthrough (REQ-007, T-003). Linux + initramfs-tools only; bind/unbind need sudo and a reboot.
 [tasks."gpu:status"]
 description = "Show whether the NVIDIA GPU is reserved for vfio-pci and which driver holds it"

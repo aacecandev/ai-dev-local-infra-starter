@@ -45,6 +45,7 @@ Prerequisite: mise and the project tools, installed per user (no sudo). See [doc
 ```bash
 mise trust && mise install
 mise run secrets:init    # project age key + local CA, see docs/guides/secrets.md
+mise run ca:trust        # trust the local CA on the host (sudo)
 ./scripts/run.sh setup   # install dependencies for detected stacks
 ./scripts/run.sh test    # run all tests
 ./scripts/run.sh help    # list commands
