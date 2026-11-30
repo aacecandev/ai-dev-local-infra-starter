@@ -208,4 +208,24 @@ Gitea 1.27 (chart 12.7.0) runs in namespace `gitea` (`kubernetes/apps/gitea`) at
 
 - Git over HTTPS only (SSH is disabled; the Gateway serves HTTP/HTTPS). Self-registration is off.
 
-Gitea API tokens (admin, Jupyter) are not created yet (T-017).
+A Job (`gitea-provision`) creates the user `jupyter` (not an admin) and an API token
+(`write:repository`, `read:user`) stored in Secret `gitea-jupyter-token` and copied to OpenBao
+(`secret/platform/gitea/jupyter`). It keeps a token that still works and recreates it otherwise.
+
+## Notebooks (JupyterLab)
+
+Single-user JupyterLab (`quay.io/jupyter/scipy-notebook:2026-11-29`) in namespace `jupyter`
+(`kubernetes/apps/jupyter`), home on a 10 GiB `openebs-hostpath` volume:
+
+```bash
+mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.token}' | base64 -d; echo
+# open https://jupyter.ai.local.test/?token=<token>
+```
+
+- **Git**: `git clone https://gitea.ai.local.test/jupyter/<repo>.git` works without a password.
+  A credential helper reads the Gitea token of the user `jupyter` from OpenBao
+  (`ExternalSecret jupyter-git`), and commits are signed as `jupyter <jupyter@ai.local.test>`.
+- **TLS**: an init container adds the local CA (from a cert-manager certificate issued by OpenBao)
+  to the system bundle; `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO` point at it.
+  Verification is never disabled.
+- **S3**: not wired yet (the RustFS bucket is postponed, T-016/T-019).

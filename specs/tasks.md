@@ -21,11 +21,11 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-014 | REQ-003 | infra-platform: External Secrets Operator + OpenBao `ClusterSecretStore` (Kubernetes auth) | T-013 | done | d0942f6 |
 | T-015 | REQ-003 | infra-platform: CloudNativePG operator | T-010 | done | 6a6c9be |
 | T-016 | REQ-003 | platform-config: RustFS (installed: standalone, generated root credentials, `s3.`/`rustfs.ai.local.test`); root credentials copied to OpenBao (`secret/platform/rustfs/root`, PushSecret); pending: declarative `data` bucket + access keys/policy (`mc` Job vs `aminueza/minio` provider), pushed to OpenBao the same way | T-014 | in progress | 29b8950 |
-| T-017 | REQ-003 | apps: Gitea with CNPG Postgres (installed: `gitea.ai.local.test`, generated admin credentials); admin credentials copied to OpenBao (`secret/platform/gitea/admin`, PushSecret); pending: admin and Jupyter API tokens (Job against the Gitea API), pushed to OpenBao the same way | T-014, T-015 | in progress | 0ec1559 |
-| T-018 | REQ-003 | apps: single-user JupyterLab (Deployment, ServiceAccount, PVC, HTTPRoute, local CA mounted) | T-011 | todo | |
-| T-019 | REQ-004 | Jupyter ↔ RustFS: ExternalSecret with S3 credentials as env | T-016, T-018 | todo | |
+| T-017 | REQ-003 | apps: Gitea with CNPG Postgres; admin/DB credentials and the `jupyter` user API token (Job) copied to OpenBao | T-014, T-015 | done | 0ec1559, 4baef05, aacac95, 78214b1 |
+| T-018 | REQ-003 | apps: single-user JupyterLab (Deployment, ServiceAccount, PVC, HTTPRoute, local CA mounted) | T-011 | done | d00fbac, e964d73 |
+| T-019 | REQ-004 | Jupyter ↔ RustFS: ExternalSecret with S3 credentials as env | T-016, T-018 | todo | postponed with the RustFS bucket (T-016) |
 | T-020 | REQ-005 | Jupyter ↔ OpenBao: Kubernetes auth role + policy scoped to Jupyter path | T-013, T-018 | todo | |
-| T-021 | REQ-006 | Jupyter ↔ Gitea: ExternalSecret with token + git credential helper | T-017, T-018 | todo | |
+| T-021 | REQ-006 | Jupyter ↔ Gitea: ExternalSecret with token + git credential helper | T-017, T-018 | done | d00fbac (token via credential helper) |
 | T-022 | REQ-007 | [opt-in] infra-gpu: NVIDIA device plugin with time slicing; Jupyter requests `nvidia.com/gpu` when enabled | T-004, T-018 | todo | |
 | T-023 | REQ-002 | infra-base: Cilium `CiliumLoadBalancerIPPool` (`.200`-`.250` of the libvirt network) and `CiliumL2AnnouncementPolicy` (need Cilium CRDs, so after T-009) | T-006, T-009 | done | 29abc01 (PR #2) |
 | T-024 | REQ-002 | [research] Expandable volumes: evaluate OpenEBS LVM LocalPV on a second VM disk (how to create the volume group on Talos 1.14 without LVM tools, chart `lvm-localpv`, `allowVolumeExpansion`); compare with XFS quotas on `openebs-hostpath`. Output: recommendation in `specs/design.md` | T-010 | todo | |
