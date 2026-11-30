@@ -11,8 +11,7 @@ spec:
     requests:
       storage: 10Gi
 ---
-# REQ-003..006 / T-018, T-019, T-021 — Single-user JupyterLab.
-# - S3 (RustFS bucket `datasets`): AWS_* variables from OpenBao, endpoint https://s3.ai.local.test.
+# REQ-003, REQ-006 / T-018, T-021 — Single-user JupyterLab.
 # - Git (Gitea): a credential helper reads the token from OpenBao for https://gitea.ai.local.test.
 # - TLS: the system CAs plus the local CA, built by an init container; verification stays on.
 apiVersion: apps/v1
@@ -32,6 +31,9 @@ spec:
       labels:
         app.kubernetes.io/name: jupyter
     spec:
+      # Otherwise the `jupyter` Service injects JUPYTER_PORT=tcp://..., which
+      # Jupyter reads as its own port and crashes.
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -51,38 +53,17 @@ spec:
           volumeMounts:
             - {name: local-ca, mountPath: /local-ca, readOnly: true}
             - {name: ca, mountPath: /ca}
-        - name: python-deps
-          # Not in scipy-notebook; installed once into the home volume. The boto3 extra
-          # picks the boto3 that matches s3fs's aiobotocore (pinning boto3 alone conflicts).
-          image: quay.io/jupyter/scipy-notebook:2026-11-29
-          command:
-            - sh
-            - -c
-            - python -c 'import boto3, s3fs' 2>/dev/null || pip install --user --no-cache-dir 's3fs[boto3]==2026.9.0'
-          env:
-            - {name: PIP_CERT, value: /ca/bundle.pem}
-          securityContext: *restricted
-          volumeMounts:
-            - {name: home, mountPath: /home/jovyan}
-            - {name: ca, mountPath: /ca, readOnly: true}
       containers:
         - name: jupyter
           image: quay.io/jupyter/scipy-notebook:2026-11-29
           ports:
             - {name: http, containerPort: 8888}
-          envFrom:
-            - secretRef:
-                name: jupyter-s3
           env:
             - name: JUPYTER_TOKEN
               valueFrom:
                 secretKeyRef: {name: jupyter-token, key: token}
-            - {name: AWS_ENDPOINT_URL, value: https://s3.ai.local.test}
-            - {name: AWS_CONFIG_FILE, value: /etc/aws/config}
-            - {name: S3_BUCKET, value: datasets}
             - {name: SSL_CERT_FILE, value: /ca/bundle.pem}
             - {name: REQUESTS_CA_BUNDLE, value: /ca/bundle.pem}
-            - {name: AWS_CA_BUNDLE, value: /ca/bundle.pem}
             - {name: GIT_SSL_CAINFO, value: /ca/bundle.pem}
             - {name: CURL_CA_BUNDLE, value: /ca/bundle.pem}
             # git: token for Gitea from /secrets/git (OpenBao), identity of the jupyter user.
@@ -101,7 +82,6 @@ spec:
           volumeMounts:
             - {name: home, mountPath: /home/jovyan}
             - {name: ca, mountPath: /ca, readOnly: true}
-            - {name: aws, mountPath: /etc/aws, readOnly: true}
             - {name: git, mountPath: /secrets/git, readOnly: true}
       volumes:
         - name: home
@@ -114,9 +94,6 @@ spec:
             secretName: jupyter-ca
             items:
               - {key: ca.crt, path: ca.crt}
-        - name: aws
-          configMap:
-            name: jupyter-aws
         - name: git
           secret:
             secretName: jupyter-git
