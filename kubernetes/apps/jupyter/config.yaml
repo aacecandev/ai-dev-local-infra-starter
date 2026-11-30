@@ -1,0 +1,13 @@
+---
+# RustFS serves path-style S3 under one host name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jupyter-aws
+  namespace: jupyter
+data:
+  config: |
+    [default]
+    region = us-east-1
+    s3 =
+        addressing_style = path

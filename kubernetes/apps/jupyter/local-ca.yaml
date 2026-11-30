@@ -1,0 +1,19 @@
+---
+# REQ-008 — Only used for its `ca.crt`: certificates from the OpenBao issuer carry
+# the local CA, which Jupyter adds to its trust bundle (git, S3, requests).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: jupyter-ca
+  namespace: jupyter
+spec:
+  secretName: jupyter-ca
+  dnsNames:
+    - jupyter.ai.local.test
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  duration: 2160h
+  issuerRef:
+    kind: ClusterIssuer
+    name: openbao
