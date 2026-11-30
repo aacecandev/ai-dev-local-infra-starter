@@ -52,12 +52,13 @@ spec:
             - {name: local-ca, mountPath: /local-ca, readOnly: true}
             - {name: ca, mountPath: /ca}
         - name: python-deps
-          # Not in scipy-notebook; installed once into the home volume.
+          # Not in scipy-notebook; installed once into the home volume. The boto3 extra
+          # picks the boto3 that matches s3fs's aiobotocore (pinning boto3 alone conflicts).
           image: quay.io/jupyter/scipy-notebook:2026-11-29
           command:
             - sh
             - -c
-            - python -c 'import boto3, s3fs' 2>/dev/null || pip install --user --no-cache-dir boto3==1.44.14 s3fs==2026.9.0
+            - python -c 'import boto3, s3fs' 2>/dev/null || pip install --user --no-cache-dir 's3fs[boto3]==2026.9.0'
           env:
             - {name: PIP_CERT, value: /ca/bundle.pem}
           securityContext: *restricted
