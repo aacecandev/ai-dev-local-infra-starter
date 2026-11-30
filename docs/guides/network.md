@@ -109,6 +109,25 @@ could not reach GitHub). A test in `iac/tests/vm.tftest.hcl` keeps the block out
 | LB IPAM + L2 | pool `.200`-`.250`, policy on `^enp` | A `LoadBalancer` Service gets an IP and the node answers ARP for it |
 | Gateway API | enabled, `GatewayClass cilium` | HTTPS routing by host name (T-011) |
 
+## Gateway and TLS
+
+`kubernetes/platform-config/gateway/` (T-011):
+
+| Object | Role |
+|--------|------|
+| `Gateway main` (namespace `gateway`, class `cilium`) | `192.168.200.200` (`lbipam.cilium.io/ips`); listener `https` 443 for `*.ai.local.test`, listener `http` 80 |
+| `HTTPRoute https-redirect` | Every HTTP request gets `301` to HTTPS |
+| `Certificate wildcard-ai-local-test` | `*.ai.local.test`, issued by the `ClusterIssuer openbao` (OpenBao PKI, local CA), 90 days, renewed 15 days before |
+| `HTTPRoute` per service | Attaches to `sectionName: https` from its own namespace, e.g. `bao.ai.local.test` -> `openbao:8200` |
+
+A new endpoint only needs an `HTTPRoute` like `platform-config/gateway/openbao-route.yaml`; the
+wildcard certificate and DNS already cover it. Hosts without a route get `404`.
+
+```bash
+curl https://bao.ai.local.test/v1/sys/health      # no -k needed after mise run ca:trust
+curl -I http://bao.ai.local.test/                   # 301 to https
+```
+
 ## Check it
 
 ```bash
