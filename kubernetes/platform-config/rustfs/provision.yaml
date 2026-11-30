@@ -1,0 +1,93 @@
+---
+# REQ-004 / T-016 — Declares the `datasets` bucket, the `datasets-rw` policy
+# (only that bucket) and the `jupyter` user, through the RustFS admin API
+# (MinIO-compatible, SigV4-signed). Every call is idempotent; Flux recreates the
+# Job when this file changes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rustfs-provision
+  namespace: rustfs
+data:
+  provision.sh: |
+    set -eu
+    BUCKET="datasets"
+    E="http://rustfs-svc.rustfs.svc:9000"
+    SIG="aws:amz:us-east-1:s3"
+    ROOT="$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY"
+
+    call() { # method url [json]
+      code=$(curl -sS -o /tmp/resp -w '%{http_code}' --aws-sigv4 "$SIG" --user "$ROOT" \
+        -X "$1" -H 'Content-Type: application/json' ${3:+--data "$3"} "$2")
+      echo "$1 $2 -> $code"
+      case "$code" in 2*) ;; *) cat /tmp/resp; echo; exit 1 ;; esac
+    }
+
+    # RustFS may still be starting.
+    i=0
+    until curl -sS -o /dev/null -w '%{http_code}' --aws-sigv4 "$SIG" --user "$ROOT" "$E/" | grep -q 200; do
+      i=$((i+1)); [ "$i" -lt 60 ] || { echo "RustFS not reachable"; exit 1; }; sleep 5
+    done
+
+    call PUT "$E/$BUCKET"
+    call PUT "$E/rustfs/admin/v3/add-canned-policy?name=datasets-rw" \
+      '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:*"],"Resource":["arn:aws:s3:::datasets","arn:aws:s3:::datasets/*"]}]}'
+    call PUT "$E/rustfs/admin/v3/add-user?accessKey=$JUPYTER_ACCESS_KEY" \
+      "{\"secretKey\":\"$JUPYTER_SECRET_KEY\",\"status\":\"enabled\"}"
+    call POST "$E/rustfs/admin/v3/idp/builtin/policy/attach" \
+      "{\"policies\":[\"datasets-rw\"],\"user\":\"$JUPYTER_ACCESS_KEY\"}"
+    echo "done"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-provision
+  namespace: rustfs
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: provision
+          image: curlimages/curl:8.23.0
+          command: ["sh", "/scripts/provision.sh"]
+          envFrom:
+            - secretRef:
+                name: rustfs-root
+          env:
+            - name: JUPYTER_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-jupyter
+                  key: accessKey
+            - name: JUPYTER_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-jupyter
+                  key: secretKey
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: rustfs-provision
+        - name: tmp
+          emptyDir: {}
