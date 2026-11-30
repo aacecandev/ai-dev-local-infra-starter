@@ -106,7 +106,9 @@ Expected: `-----BEGIN CERTIFICATE-----`, then `common name example.com not allow
 
 ## Admin access
 
-UI and API: `https://bao.ai.local.test` (through the Gateway, certificate from this PKI).
+UI and API: `https://bao.ai.local.test` (through the Gateway, certificate from this PKI). In the
+UI choose **Method: Username**. In Chrome, first follow "Chrome / Chromium" in
+[secrets.md](secrets.md) (secure DNS off, CA imported).
 
 There is no root token. Log in as `admin` (password in `.secrets/openbao-admin-password.sops`)
 with `userpass`, as in check 3. The `admin` policy can do everything, including creating new

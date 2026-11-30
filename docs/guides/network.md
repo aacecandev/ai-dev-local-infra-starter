@@ -128,6 +128,9 @@ curl https://bao.ai.local.test/v1/sys/health      # no -k needed after mise run 
 curl -I http://bao.ai.local.test/                   # 301 to https
 ```
 
+Browsers: Chrome and Firefox bypass systemd-resolved when secure DNS (DNS over HTTPS) is on, and
+keep their own certificate store. See "Chrome / Chromium" in [secrets.md](secrets.md).
+
 ## Check it
 
 ```bash
