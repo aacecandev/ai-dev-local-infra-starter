@@ -1,0 +1,22 @@
+---
+# REQ-008 / T-011 — cert-manager. Certificates come from the OpenBao PKI engine
+# through the Vault ClusterIssuer in platform-config/gateway.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cert-manager
+  namespace: cert-manager
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: cert-manager
+  interval: 30m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    crds:
+      enabled: true

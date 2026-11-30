@@ -104,4 +104,4 @@ All requirements use EARS syntax with brackets. Template:
   3. Plain HTTP requests are redirected to HTTPS or refused.
 - **Priority:** MVP
 - **Depends on:** REQ-002
-- **Tests:** _pending_
+- **Tests:** `tests/specs/req-008-secrets-init.sh`, `tests/specs/req-008-ca-trust.sh`, `tests/specs/req-008-tls-gateway.sh`; criteria 1 and 3 checked live (`docs/guides/network.md`); criterion 2 with Jupyter (T-018..T-021)

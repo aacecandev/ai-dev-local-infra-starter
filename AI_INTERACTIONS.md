@@ -61,3 +61,10 @@
 **Result:** ✅ REQ-009 criterion 3 met.
 **Spec Updated:** specs/tasks.md T-014, specs/requirements.md REQ-009 tests
 **Commit:** d0942f6
+
+## 2026-11-30 - T-011 cert-manager, OpenBao issuer and HTTPS Gateway
+**H:** Continue with T-011.
+**AI:** cert-manager v1.21.3 with a Vault `ClusterIssuer` on the OpenBao PKI (Kubernetes auth role `cert-manager` for ServiceAccount `openbao-issuer`), wildcard certificate `*.ai.local.test`, Cilium Gateway on 192.168.200.200 (HTTPS 443, HTTP 301 redirect), `bao.ai.local.test` route. Found live: the PKI role required a common name and cert-manager sends SAN-only requests; set `require_cn = false` and re-initialized OpenBao.
+**Result:** ✅ `curl https://bao.ai.local.test` verifies without `-k`; HTTP returns 301 to HTTPS; unknown hosts 404.
+**Spec Updated:** specs/tasks.md T-011, specs/requirements.md REQ-008 tests
+**Commit:** 213096b and the require_cn fix

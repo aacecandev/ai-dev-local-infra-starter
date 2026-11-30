@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - openbao
   - external-secrets
+  - cert-manager

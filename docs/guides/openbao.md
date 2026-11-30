@@ -58,8 +58,9 @@ On the first start the storage is empty. OpenBao:
 | `auth` | Enable `kubernetes` auth and point it at `https://kubernetes.default.svc`; enable `userpass` |
 | `admin` | Policy `admin` (everything, including `sudo`); user `admin` with the password from `BAO_ADMIN_PASSWORD` |
 | `external-secrets` | Policy `external-secrets` (read `secret/data/*`, list `secret/metadata/*`); Kubernetes auth role `external-secrets` for the ServiceAccount `external-secrets` in namespace `external-secrets` (token TTL 1 h) |
+| `cert-manager` | Policy `cert-manager` (update on `pki/sign/ai-local-test`); Kubernetes auth role `cert-manager` for the ServiceAccount `openbao-issuer` in namespace `cert-manager` (token TTL 10 min) |
 | `secrets` | KV v2 at `secret/` |
-| `pki` | PKI at `pki/` (max TTL 10 years); import `ca-bundle.pem` as issuer; role `ai-local-test` (only `ai.local.test` and its subdomains, wildcards allowed, EC P-256, max 90 days) |
+| `pki` | PKI at `pki/` (max TTL 10 years); import `ca-bundle.pem` as issuer; role `ai-local-test` (only `ai.local.test` and its subdomains, wildcards allowed, no common name required, EC P-256, max 90 days) |
 
 Self-initialization runs **only once**: with storage already initialized, OpenBao skips it. If
 a request fails, initialization stops there and OpenBao refuses to unseal that storage
@@ -104,6 +105,10 @@ diff <(openssl x509 -in /tmp/bao-ca.pem -noout -fingerprint -sha256) \
 Expected: `-----BEGIN CERTIFICATE-----`, then `common name example.com not allowed by this role`.
 
 ## Admin access
+
+UI and API: `https://bao.ai.local.test` (through the Gateway, certificate from this PKI). In the
+UI choose **Method: Username**. In Chrome, first follow "Chrome / Chromium" in
+[secrets.md](secrets.md) (secure DNS off, CA imported).
 
 There is no root token. Log in as `admin` (password in `.secrets/openbao-admin-password.sops`)
 with `userpass`, as in check 3. The `admin` policy can do everything, including creating new

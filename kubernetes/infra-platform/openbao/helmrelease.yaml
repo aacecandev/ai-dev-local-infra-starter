@@ -119,6 +119,31 @@ spec:
             }
           }
 
+          # cert-manager signs *.ai.local.test certificates (T-011).
+          initialize "cert-manager" {
+            request "policy" {
+              operation = "update"
+              path      = "sys/policies/acl/cert-manager"
+              data = {
+                policy = <<-EOP
+                  path "pki/sign/ai-local-test" {
+                    capabilities = ["update"]
+                  }
+                EOP
+              }
+            }
+            request "role" {
+              operation = "update"
+              path      = "auth/kubernetes/role/cert-manager"
+              data = {
+                bound_service_account_names      = ["openbao-issuer"]
+                bound_service_account_namespaces = ["cert-manager"]
+                token_policies                   = ["cert-manager"]
+                token_ttl                        = "10m"
+              }
+            }
+          }
+
           initialize "secrets" {
             request "enable-kv" {
               operation = "update"
@@ -157,6 +182,8 @@ spec:
                 allowed_domains  = ["ai.local.test"]
                 allow_subdomains = true
                 allow_wildcard_certificates = true
+                # cert-manager sends SAN-only requests (no common name).
+                require_cn       = false
                 key_type         = "ec"
                 key_bits         = 256
                 max_ttl          = "2160h"

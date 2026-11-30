@@ -80,6 +80,25 @@ mise run ca:untrust   # removes it (sudo)
 
 `curl`, `git`, Python and other tools that read the system store then accept the
 `*.ai.local.test` certificates without `-k`. The CA is name-constrained to `ai.local.test`, so
-it cannot vouch for any other domain. Firefox and Chrome keep their own store (NSS); import
-`.secrets/ca.crt` there by hand if you need it in the browser. Rerun `ca:trust` after
-regenerating the CA.
+it cannot vouch for any other domain. Rerun `ca:trust` after regenerating the CA.
+
+### Chrome / Chromium (Linux)
+
+Chrome needs two extra steps, otherwise `https://bao.ai.local.test` fails:
+
+1. **DNS.** Open `chrome://settings/security` and turn off **Use secure DNS**. With it on,
+   Chrome resolves names through its own DNS-over-HTTPS provider instead of systemd-resolved,
+   which does not know `ai.local.test` (`DNS_PROBE_FINISHED_NXDOMAIN`).
+2. **CA.** Chrome on Linux reads its own NSS store, not the system one. Import the CA
+   (`NET::ERR_CERT_AUTHORITY_INVALID` otherwise):
+
+   ```bash
+   certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "ai-dev-local CA (ai.local.test)" -i .secrets/ca.crt
+   certutil -d sql:$HOME/.pki/nssdb -L | grep ai-dev-local     # check
+   certutil -d sql:$HOME/.pki/nssdb -D -n "ai-dev-local CA (ai.local.test)"   # remove
+   ```
+
+   `certutil` comes from `libnss3-tools`. Restart Chrome completely (close every window).
+
+Firefox has the same two settings: **DNS over HTTPS** in Settings > Privacy & Security, and its
+own certificate store (Settings > Certificates > View Certificates > Authorities > Import).
