@@ -57,6 +57,7 @@ On the first start the storage is empty. OpenBao:
 |-------|----------|
 | `auth` | Enable `kubernetes` auth and point it at `https://kubernetes.default.svc`; enable `userpass` |
 | `admin` | Policy `admin` (everything, including `sudo`); user `admin` with the password from `BAO_ADMIN_PASSWORD` |
+| `external-secrets` | Policy `external-secrets` (read `secret/data/*`, list `secret/metadata/*`); Kubernetes auth role `external-secrets` for the ServiceAccount `external-secrets` in namespace `external-secrets` (token TTL 1 h) |
 | `secrets` | KV v2 at `secret/` |
 | `pki` | PKI at `pki/` (max TTL 10 years); import `ca-bundle.pem` as issuer; role `ai-local-test` (only `ai.local.test` and its subdomains, wildcards allowed, EC P-256, max 90 days) |
 
@@ -115,10 +116,52 @@ policies and roles.
 | `admin` password | `bao write auth/userpass/users/admin/password password=...` as `admin`, then update `openbao-admin-password.sops` so both match |
 | Static seal key | OpenBao supports rotation with `previous_key_id` / `previous_key` in the `seal "static"` block ([docs](https://openbao.org/docs/configuration/seal/static/)). Not automated here |
 | The `openbao-bootstrap` Secret in the cluster | `mise run tofu:apply`, then `mise exec -- talosctl upgrade-k8s --to 1.37.3`: Talos creates new inline manifests but only updates existing objects on `upgrade-k8s` |
-| Start over (lose every secret) | Delete the HelmRelease and the PVC `data-openbao-0`; the next start initializes again |
+| Add a policy or role | Add it to an `initialize` block in `kubernetes/infra-platform/openbao/helmrelease.yaml` and re-initialize (below). Self-init is the only place roles and policies live |
+| Start over (lose every secret) | Re-initialize (below) |
 
 Do not delete `openbao-unseal.key.sops` while the PVC exists: without that key the data cannot
 be unsealed.
+
+## Re-initialize
+
+Self-initialization only runs on empty storage, so a new `initialize` request needs a wipe.
+**Every secret stored in OpenBao is lost**; the unseal key, CA and admin password in
+`.secrets/` stay the same.
+
+```bash
+# 1. The new config must be live: merge it (Flux applies it), then check
+mise exec -- kubectl -n openbao get cm openbao-config -o yaml | grep '<new request path>'
+# 2. Wipe and start again
+mise exec -- kubectl -n openbao scale sts openbao --replicas=0
+mise exec -- kubectl -n openbao delete pvc data-openbao-0
+mise exec -- kubectl -n openbao scale sts openbao --replicas=1
+mise exec -- kubectl -n openbao exec openbao-0 -- bao status   # Initialized true, Sealed false
+# 3. Rewrite the KV secrets that consumers need
+```
+
+Consumers (External Secrets) reconnect by themselves; synced Kubernetes Secrets keep their last
+value until the KV entries are written again.
+
+## External Secrets
+
+The `ClusterSecretStore` `openbao` (`kubernetes/platform-config/external-secrets/`) lets any
+namespace sync KV entries into Kubernetes Secrets. ESO logs in with Kubernetes auth as its own
+ServiceAccount and can only read `secret/`:
+
+```yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: example
+spec:
+  secretStoreRef: {kind: ClusterSecretStore, name: openbao}
+  target: {name: example}
+  data:
+    - secretKey: password
+      remoteRef: {key: myapp, property: password}   # secret/myapp, field password
+```
+
+Write the entry as `admin`: `bao kv put secret/myapp password=...`.
 
 ## Troubleshooting
 
