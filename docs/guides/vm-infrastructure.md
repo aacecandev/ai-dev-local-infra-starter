@@ -16,7 +16,7 @@ sequenceDiagram
   L->>N: boot (maintenance mode, DHCP 192.168.200.10)
   T->>N: apply machine config
   T->>N: bootstrap etcd
-  N->>N: inline manifests: Gateway API CRDs, Cilium, Flux Operator, FluxInstance
+  N->>N: inline manifests: Gateway API CRDs, Cilium, OpenBao namespace + bootstrap Secret, Flux Operator, FluxInstance
   N->>G: Flux pulls kubernetes/flux/cluster
   T->>N: fetch kubeconfig, write .secrets/
 ```
@@ -88,7 +88,7 @@ The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machin
 |-------|------|------------|
 | `infra-base` | `kubernetes/infra-base` (Cilium LB IP pool `.200`-`.250`, L2 announcements; OpenEBS hostpath default StorageClass) | - |
 | `infra-gpu` | `kubernetes/infra-gpu` | `infra-base` |
-| `infra-platform` | `kubernetes/infra-platform` | `infra-base` |
+| `infra-platform` | `kubernetes/infra-platform` (OpenBao, see [openbao.md](openbao.md)) | `infra-base` |
 | `platform-config` | `kubernetes/platform-config` | `infra-platform` |
 | `apps` | `kubernetes/apps` | `platform-config` |
 

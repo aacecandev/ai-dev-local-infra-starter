@@ -66,7 +66,7 @@ flowchart LR
   vm --- talos
   talos -->|inline manifests, in order| crds["Gateway API CRDs"] --> cilium["Cilium<br/>(CNI, no kube-proxy)"] --> flux["Flux Operator<br/>+ FluxInstance"]
   flux -->|syncs kubernetes/flux/cluster| github[("GitHub")]
-  flux --> layers["infra-base -> infra-platform -> platform-config -> apps<br/>infra-gpu (optional)"]
+  flux --> layers["infra-base -> infra-platform (OpenBao) -> platform-config -> apps<br/>infra-gpu (optional)"]
 ```
 
 ```bash
@@ -85,6 +85,7 @@ mise exec -- flux get kustomizations
 | Remove | `mise run tofu:destroy` |
 
 Details, Flux layers and troubleshooting: [docs/guides/vm-infrastructure.md](docs/guides/vm-infrastructure.md).
+OpenBao (secrets and CA: auto-unseal, self-initialization, admin access): [docs/guides/openbao.md](docs/guides/openbao.md).
 
 ## Workflow
 1. Write an EARS requirement in `specs/requirements.md`

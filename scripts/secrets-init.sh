@@ -6,6 +6,7 @@
 #   $SECRETS_DIR/.sops.yaml     SOPS rules encrypting to that identity
 #   $SECRETS_DIR/ca.crt         local CA certificate (public, trusted by host and cluster)
 #   $SECRETS_DIR/ca.key.sops    local CA private key, SOPS-encrypted
+#   $SECRETS_DIR/openbao-*.sops OpenBao static unseal key and admin password, SOPS-encrypted
 set -euo pipefail
 
 SECRETS_DIR="${SECRETS_DIR:?SECRETS_DIR is not set (defined in mise.toml)}"
@@ -65,3 +66,25 @@ else
   mv "$tmp/ca.crt" "$SECRETS_DIR/ca.crt"
   log "local CA created: $SECRETS_DIR/ca.crt (key encrypted in ca.key.sops)"
 fi
+
+# 4. OpenBao secrets (REQ-009, T-013), SOPS-encrypted, created once:
+#    openbao-unseal.key.sops       32-byte static seal key (AES-256-GCM), base64 text so it can
+#                                  travel through OpenTofu into a Secret's `data` field unchanged
+#    openbao-admin-password.sops   password of the self-initialized `admin` userpass user
+new_secret() { # name generator-command...
+  local name="$1"; shift
+  if [[ -f "$SECRETS_DIR/$name" ]]; then
+    log "$name exists, keeping it"
+    return
+  fi
+  local dir
+  dir="$(mktemp -d)"
+  "$@" > "$dir/plain"
+  (cd "$SECRETS_DIR" && sops encrypt --input-type binary --output-type json \
+    --filename-override "$name" "$dir/plain" > "$dir/enc")
+  mv "$dir/enc" "$SECRETS_DIR/$name"
+  rm -rf "$dir"
+  log "$name created"
+}
+new_secret openbao-unseal.key.sops sh -c 'openssl rand 32 | base64 -w0'
+new_secret openbao-admin-password.sops sh -c 'openssl rand -base64 48 | tr -d "\n/+=" | cut -c1-40 | tr -d "\n"'

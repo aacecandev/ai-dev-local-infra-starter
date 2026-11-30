@@ -15,9 +15,9 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-008 | REQ-001 | mise task `dns:host`: systemd-resolved split DNS for `~ai.local.test` | T-004 | todo | |
 | T-009 | REQ-002 | Cilium (kube-proxy replacement, L2 announcements, Gateway API) + Gateway API CRDs as Talos inline manifests, rendered by OpenTofu (`helm_template`); runs before Flux, which needs a CNI | T-005 | done | |
 | T-010 | REQ-002 | infra-base: OpenEBS hostpath as default StorageClass | T-006 | done | |
-| T-011 | REQ-008 | infra-base: cert-manager, CA `ClusterIssuer` from SOPS secret, wildcard cert, HTTPS Gateway + HTTP redirect | T-009, T-002 | todo | |
+| T-011 | REQ-008, REQ-009 | cert-manager (infra-platform) + Vault `ClusterIssuer` on the OpenBao PKI, wildcard cert, HTTPS Gateway + HTTP redirect (platform-config) | T-013, T-014 | todo | |
 | T-012 | REQ-008 | mise task `ca:trust`: install local CA in host trust store | T-002 | todo | |
-| T-013 | REQ-003 | infra-platform: OpenBao (persistent) + auto-init/unseal from SOPS-encrypted key | T-010, T-011 | todo | |
+| T-013 | REQ-003, REQ-009 | infra-platform: OpenBao (persistent, static seal, self-init: Kubernetes auth, KV v2, PKI with the local CA, `ai-local-test` role, policies); `secrets:init` generates the unseal key; OpenTofu ships unseal key + CA as a Talos inline Secret | T-010, T-002 | in progress | |
 | T-014 | REQ-003 | infra-platform: External Secrets Operator + OpenBao `ClusterSecretStore` (Kubernetes auth) | T-013 | todo | |
 | T-015 | REQ-003 | infra-platform: CloudNativePG operator | T-010 | todo | |
 | T-016 | REQ-003 | infra-platform: RustFS + `data` bucket; credentials stored in OpenBao | T-014 | todo | |

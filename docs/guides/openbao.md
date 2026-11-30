@@ -1,0 +1,133 @@
+# OpenBao: unseal, self-initialization and CA
+
+OpenBao is the cluster's secrets store (KV v2) and certificate authority (PKI with the local CA)
+(REQ-009, T-013). It unseals itself on every start and configures itself on the first one, so no
+one runs `bao operator init` or `bao operator unseal`, and no root token exists.
+
+## Pieces
+
+| Piece | Where | Role |
+|-------|-------|------|
+| `.secrets/openbao-unseal.key.sops` | host, git-ignored | Static seal key: 32 random bytes, stored as base64, SOPS-encrypted |
+| `.secrets/openbao-admin-password.sops` | host, git-ignored | Password of the `admin` user, SOPS-encrypted, no trailing newline |
+| `.secrets/ca.crt` + `ca.key.sops` | host, git-ignored | Local CA, imported into the PKI engine |
+| `iac/openbao.tf` | OpenTofu | Decrypts the three secrets with SOPS and renders the `openbao` Namespace and the `openbao-bootstrap` Secret |
+| Talos inline manifests | machine config | Create the Namespace and the Secret in the cluster |
+| `kubernetes/infra-platform/openbao/` | Flux | HelmRelease: config with the `seal "static"` block and the `initialize` blocks |
+| PVC `data-openbao-0` | `openebs-hostpath` | Encrypted storage (`pebbledb`) |
+
+The `openbao-bootstrap` Secret is mounted read-only at `/openbao/bootstrap`:
+
+| Key | File in the pod | Used for |
+|-----|-----------------|----------|
+| `unseal.key` | `/openbao/bootstrap/unseal.key` | Static seal (32 raw bytes: Kubernetes decodes the base64) |
+| `ca-bundle.pem` | `/openbao/bootstrap/ca-bundle.pem` | CA certificate + private key, imported once |
+| `admin-password` | env `BAO_ADMIN_PASSWORD` | Password of `admin`, set once |
+
+## How the secrets reach the pod
+
+```mermaid
+sequenceDiagram
+  participant H as Host (.secrets/)
+  participant T as OpenTofu
+  participant N as Talos node
+  participant F as Flux
+  participant B as openbao-0
+  H->>H: mise run secrets:init (unseal key, admin password, CA)
+  T->>H: decrypt with SOPS (SOPS_AGE_KEY_FILE)
+  T->>N: machine config: Namespace openbao + Secret openbao-bootstrap
+  N->>N: create both as inline manifests
+  F->>B: HelmRelease: StatefulSet mounting the Secret
+```
+
+The age key never leaves the host. The decrypted values do end up in the Talos machine config
+and in the local OpenTofu state (`iac/terraform.tfstate`), both outside Git.
+
+## First start: initialization
+
+On the first start the storage is empty. OpenBao:
+
+1. Creates the barrier and encrypts it with the static seal key (`seal "static"`, key id
+   `bootstrap-1`). This is the "auto-unseal": the key that opens the barrier comes from the
+   mounted file, not from people typing unseal shares.
+2. Runs the `initialize` blocks in order, each request with an internal token that is revoked
+   at the end (no root token is ever returned):
+
+| Block | Requests |
+|-------|----------|
+| `auth` | Enable `kubernetes` auth and point it at `https://kubernetes.default.svc`; enable `userpass` |
+| `admin` | Policy `admin` (everything, including `sudo`); user `admin` with the password from `BAO_ADMIN_PASSWORD` |
+| `secrets` | KV v2 at `secret/` |
+| `pki` | PKI at `pki/` (max TTL 10 years); import `ca-bundle.pem` as issuer; role `ai-local-test` (only `ai.local.test` and its subdomains, wildcards allowed, EC P-256, max 90 days) |
+
+Self-initialization runs **only once**: with storage already initialized, OpenBao skips it. If
+a request fails, initialization stops there and OpenBao refuses to unseal that storage
+(`self-initialization failed: refusing to unseal`).
+
+## Every later start: auto-unseal
+
+When the pod restarts (deletion, node reboot, upgrade), the storage is already initialized:
+
+```mermaid
+flowchart LR
+  start["openbao-0 starts"] --> read["reads /openbao/bootstrap/unseal.key"]
+  read --> open["decrypts the barrier"]
+  open --> ready["Sealed false, Ready"]
+  start -. "skipped: storage already initialized" .-> init["initialize blocks"]
+```
+
+Nothing runs by hand: the readiness probe turns `Ready` once OpenBao is unsealed. Changing
+`BAO_ADMIN_PASSWORD` or `ca-bundle.pem` afterwards has **no effect**, because they are only read
+by the self-initialization.
+
+## Check it
+
+```bash
+# 1. Initialized and unsealed, also after a restart
+mise exec -- kubectl -n openbao exec openbao-0 -- bao status   # Initialized true, Sealed false
+mise exec -- kubectl -n openbao delete pod openbao-0           # then bao status again
+
+# 2. The PKI CA is the local CA (public endpoint)
+mise exec -- kubectl -n openbao exec openbao-0 -- wget -qO- http://127.0.0.1:8200/v1/pki/ca/pem > /tmp/bao-ca.pem
+diff <(openssl x509 -in /tmp/bao-ca.pem -noout -fingerprint -sha256) \
+     <(openssl x509 -in .secrets/ca.crt -noout -fingerprint -sha256) && echo EQUAL
+
+# 3. Issues for ai.local.test, refuses other names (password over stdin, not in the process list)
+(cd .secrets && sops decrypt --input-type json --output-type binary openbao-admin-password.sops) |
+  mise exec -- kubectl -n openbao exec -i openbao-0 -- sh -c '
+    read -r PW; bao login -method=userpass username=admin password="$PW" >/dev/null &&
+    bao write -field=certificate pki/issue/ai-local-test common_name=x.ai.local.test ttl=1h | head -1;
+    bao write pki/issue/ai-local-test common_name=example.com ttl=1h'
+```
+
+Expected: `-----BEGIN CERTIFICATE-----`, then `common name example.com not allowed by this role`.
+
+## Admin access
+
+There is no root token. Log in as `admin` (password in `.secrets/openbao-admin-password.sops`)
+with `userpass`, as in check 3. The `admin` policy can do everything, including creating new
+policies and roles.
+
+## Changing the secrets
+
+| Change | What to do |
+|--------|------------|
+| `admin` password | `bao write auth/userpass/users/admin/password password=...` as `admin`, then update `openbao-admin-password.sops` so both match |
+| Static seal key | OpenBao supports rotation with `previous_key_id` / `previous_key` in the `seal "static"` block ([docs](https://openbao.org/docs/configuration/seal/static/)). Not automated here |
+| The `openbao-bootstrap` Secret in the cluster | `mise run tofu:apply`, then `mise exec -- talosctl upgrade-k8s --to 1.37.3`: Talos creates new inline manifests but only updates existing objects on `upgrade-k8s` |
+| Start over (lose every secret) | Delete the HelmRelease and the PVC `data-openbao-0`; the next start initializes again |
+
+Do not delete `openbao-unseal.key.sops` while the PVC exists: without that key the data cannot
+be unsealed.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| `invalid username or password` for `admin` | Password stored with a trailing newline (fixed in `secrets:init`); OpenBao created the user with it | Log in inside the pod with `"$BAO_ADMIN_PASSWORD"` and reset the password, as in "Changing the secrets" |
+| Pod not `Ready`, log `refusing to unseal` | A self-initialization request failed on the first start | Read the first start's log (`kubectl logs --previous` or before deleting the pod), fix the config, then start over |
+| Pod stuck, `unseal.key` not found | The Secret is missing in the namespace | `mise run tofu:apply`; check `kubectl -n openbao get secret openbao-bootstrap` |
+
+To test changes to the `initialize` blocks without touching the cluster, run the same config in
+a throwaway `quay.io/openbao/openbao` container with dummy keys. Leave out `config-kubernetes`,
+which needs a ServiceAccount token.

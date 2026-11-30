@@ -2,6 +2,16 @@
 # Flux Operator and FluxInstance ride in the machine config after Cilium (Flux needs a CNI).
 
 mock_provider "libvirt" {}
+mock_provider "sops" {
+  mock_data "sops_file" {
+    defaults = { data = { data = "bW9jaw==" } }
+  }
+}
+
+# CI has no .secrets/: read the CA certificate from a fixture.
+variables {
+  secrets_dir = "tests/fixtures/.secrets"
+}
 mock_provider "talos" {}
 mock_provider "local" {}
 mock_provider "helm" {}
@@ -15,7 +25,7 @@ run "flux_after_cilium" {
   command = plan
 
   assert {
-    condition     = [for m in yamldecode(local.manifests_patch).cluster.inlineManifests : m.name] == ["gateway-api-crds", "cilium", "flux-operator", "flux-instance"]
+    condition     = [for m in yamldecode(local.manifests_patch).cluster.inlineManifests : m.name] == ["gateway-api-crds", "cilium", "openbao-namespace", "openbao-bootstrap", "flux-operator", "flux-instance"]
     error_message = "Flux Operator and FluxInstance must come after Cilium"
   }
   assert {

@@ -2,6 +2,16 @@
 # Plan-only tests with mocked providers: no libvirtd, no network access.
 
 mock_provider "libvirt" {}
+mock_provider "sops" {
+  mock_data "sops_file" {
+    defaults = { data = { data = "bW9jaw==" } }
+  }
+}
+
+# CI has no .secrets/: read the CA certificate from a fixture.
+variables {
+  secrets_dir = "tests/fixtures/.secrets"
+}
 mock_provider "local" {}
 mock_provider "helm" {}
 mock_provider "http" {
