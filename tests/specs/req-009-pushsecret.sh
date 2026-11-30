@@ -31,5 +31,6 @@ check_push() { # namespace secret remoteKey
   has "$ps" "deletionPolicy: None" "PushSecret $2 keeps the OpenBao entry when removed"
 }
 check_push gitea gitea-admin platform/gitea/admin apps
+check_push gitea gitea-db-app platform/gitea/db apps
 check_push rustfs rustfs-root platform/rustfs/root platform-config
 exit $fail

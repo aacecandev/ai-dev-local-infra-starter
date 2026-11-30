@@ -196,7 +196,8 @@ Gitea 1.27 (chart 12.7.0) runs in namespace `gitea` (`kubernetes/apps/gitea`) at
 `https://gitea.ai.local.test`:
 
 - Database: CloudNativePG `Cluster gitea-db` (2 GiB); Gitea reads the password from the
-  `gitea-db-app` Secret CNPG generates. No bundled PostgreSQL or Valkey: cache in memory,
+  `gitea-db-app` Secret CNPG generates (copied into OpenBao at `secret/platform/gitea/db`;
+  user `app` only, no PostgreSQL superuser). No bundled PostgreSQL or Valkey: cache in memory,
   sessions in the database, queues on disk (10 GiB repository volume).
 - Admin `gitea_admin`, password generated once in the cluster (Secret `gitea-admin`, copied into
   OpenBao at `secret/platform/gitea/admin`):
