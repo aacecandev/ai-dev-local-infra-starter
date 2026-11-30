@@ -1,0 +1,18 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-ai-local-test
+  namespace: gateway
+spec:
+  secretName: wildcard-ai-local-test-tls
+  dnsNames:
+    - "*.ai.local.test"
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  duration: 2160h # 90 days, the PKI role maximum
+  renewBefore: 360h
+  issuerRef:
+    kind: ClusterIssuer
+    name: openbao
