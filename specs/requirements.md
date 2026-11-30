@@ -61,7 +61,7 @@ All requirements use EARS syntax with brackets. Template:
   4. The unseal key and CA private key never appear in Git.
 - **Priority:** MVP
 - **Depends on:** REQ-002, REQ-008
-- **Tests:** _pending_
+- **Tests:** `tests/specs/req-008-secrets-init.sh`, `iac/tests/openbao.tftest.hcl`, `tests/specs/req-009-openbao.sh`, `tests/specs/req-003-external-secrets.sh`; live checks in `docs/guides/openbao.md`
 
 ### REQ-004: Jupyter access to RustFS data
 - **Pattern:** State-Driven

@@ -16,7 +16,8 @@ fi
 
 has "$out" "url: oci://ghcr.io/openbao/charts/openbao$" "chart from the OpenBao OCI registry"
 has "$out" "tag: 0.30.8$" "chart pinned to 0.30.8"
-hasnt "$out" "kind: Namespace" "namespace comes from Talos (iac/openbao.tf), not Flux"
+ns_openbao="$(awk 'BEGIN{RS="---"} /kind: Namespace\n/ && /\n  name: openbao\n/' <<<"$out")"
+if [[ -z "$ns_openbao" ]]; then ok "namespace openbao comes from Talos (iac/openbao.tf), not Flux"; else no "namespace openbao must not be created by Flux"; fi
 has "$out" 'current_key += "file:///openbao/bootstrap/unseal.key"' "static seal reads the bootstrap unseal key"
 has "$out" "secretName: openbao-bootstrap" "bootstrap Secret mounted"
 has "$out" 'path += "sys/auth/kubernetes"' "self-init enables Kubernetes auth"

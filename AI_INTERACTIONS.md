@@ -54,3 +54,10 @@
 **Result:** ✅ `mise run up` ends with an empty plan; CA trusted; `resolvectl query jupyter.ai.local.test` returns 192.168.200.200 in 1.7 ms.
 **Spec Updated:** specs/tasks.md T-007, T-008, T-012, T-013
 **Commit:** 7a5f95f, 5afca78, 40a9893, 7efcaeb, 67420f3
+
+## 2026-11-30 - T-014 External Secrets
+**H:** Continue with T-014; roles and policies only in the OpenBao self-init (re-initialize when adding one).
+**AI:** ESO 2.15.0 (restricted namespace) in infra-platform; self-init block `external-secrets` (read-only policy on `secret/`, Kubernetes auth role for the ESO ServiceAccount); `ClusterSecretStore openbao` in platform-config; re-initialize procedure in `docs/guides/openbao.md`. Live test with Flux `infra-platform`/`platform-config` suspended: OpenBao re-initialized, store `Ready`, an ExternalSecret synced a KV value, a ServiceAccount without role got 403.
+**Result:** ✅ REQ-009 criterion 3 met.
+**Spec Updated:** specs/tasks.md T-014, specs/requirements.md REQ-009 tests
+**Commit:** d0942f6
