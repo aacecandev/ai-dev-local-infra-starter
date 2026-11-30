@@ -19,7 +19,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-012 | REQ-008 | mise task `ca:trust`: install local CA in host trust store | T-002 | done | 7a5f95f |
 | T-013 | REQ-003, REQ-009 | infra-platform: OpenBao (persistent, static seal, self-init: Kubernetes auth, KV v2, PKI with the local CA, `ai-local-test` role, policies); `secrets:init` generates the unseal key; OpenTofu ships unseal key + CA as a Talos inline Secret | T-010, T-002 | done | baad649, 514192b, 2b63882, a303c06, 07babb7, 1e390bd (PR #4); REQ-009 criterion 3 verified in T-014 |
 | T-014 | REQ-003 | infra-platform: External Secrets Operator + OpenBao `ClusterSecretStore` (Kubernetes auth) | T-013 | done | d0942f6 |
-| T-015 | REQ-003 | infra-platform: CloudNativePG operator | T-010 | todo | |
+| T-015 | REQ-003 | infra-platform: CloudNativePG operator | T-010 | done | 6a6c9be |
 | T-016 | REQ-003 | infra-platform: RustFS + `data` bucket; credentials stored in OpenBao | T-014 | todo | |
 | T-017 | REQ-003 | apps: Gitea with CNPG Postgres; admin and Jupyter tokens stored in OpenBao | T-014, T-015 | todo | |
 | T-018 | REQ-003 | apps: single-user JupyterLab (Deployment, ServiceAccount, PVC, HTTPRoute, local CA mounted) | T-011 | todo | |

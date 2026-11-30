@@ -6,3 +6,4 @@ resources:
   - openbao
   - external-secrets
   - cert-manager
+  - cloudnative-pg

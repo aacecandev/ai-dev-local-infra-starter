@@ -92,7 +92,7 @@ The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machin
 |-------|------|------------|
 | `infra-base` | `kubernetes/infra-base` (Cilium LB IP pool `.200`-`.250`, L2 announcements; OpenEBS hostpath default StorageClass) | - |
 | `infra-gpu` | `kubernetes/infra-gpu` | `infra-base` |
-| `infra-platform` | `kubernetes/infra-platform` (OpenBao, see [openbao.md](openbao.md)) | `infra-base` |
+| `infra-platform` | `kubernetes/infra-platform` (OpenBao, see [openbao.md](openbao.md); External Secrets; cert-manager; CloudNativePG operator) | `infra-base` |
 | `platform-config` | `kubernetes/platform-config` | `infra-platform` |
 | `apps` | `kubernetes/apps` | `platform-config` |
 
@@ -147,3 +147,22 @@ StorageClass. Volumes are directories under `/var/mnt/openebs` on the node's sys
 EPHEMERAL partition), so they share the 100 GiB VM disk. Talos bind-mounts `/var/mnt` into the
 kubelet container, which hostpath volumes need. Reclaim policy `Delete`: deleting a claim deletes
 its data. Volumes are `WaitForFirstConsumer` and cannot be expanded.
+
+## Databases
+
+The CloudNativePG operator (`kubernetes/infra-platform/cloudnative-pg`, operator 1.30.2) runs in
+`cnpg-system`. An app gets PostgreSQL by declaring a `Cluster` in its own namespace; the data
+goes to `openebs-hostpath`:
+
+```yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: db
+spec:
+  instances: 1
+  storage:
+    size: 1Gi
+```
+
+CloudNativePG creates the `db-app` Secret (user, password, URI) and the `db-rw` Service.
