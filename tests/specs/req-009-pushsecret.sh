@@ -16,6 +16,7 @@ ip="$(mise exec -- kubectl kustomize kubernetes/infra-platform)"
 pol="$(awk '/sys\/policies\/acl\/external-secrets/{p=1} p{print} p&&/^ *EOP$/{exit}' <<<"$ip")"
 has "$pol" 'path "secret/data/platform/\*"' "policy has a platform/ write path"
 has "$(grep -A2 'path "secret/data/platform/\*"' <<<"$pol")" '"create", "update"' "platform/ is writable (create, update)"
+has "$(grep -A2 'path "secret/metadata/platform/\*"' <<<"$pol")" '"create", "update"' "platform/ metadata is writable (ESO marks entries it manages)"
 has "$(grep -A2 'path "secret/data/\*"' <<<"$pol")" 'capabilities = \["read"\]' "everything else stays read-only"
 hasnt "$pol" '"delete"|"sudo"' "no delete or sudo for ESO"
 

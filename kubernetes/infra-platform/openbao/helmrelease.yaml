@@ -109,6 +109,10 @@ spec:
                   path "secret/data/platform/*" {
                     capabilities = ["create", "update", "read"]
                   }
+                  # ESO also writes custom metadata (managed-by) on what it pushes.
+                  path "secret/metadata/platform/*" {
+                    capabilities = ["create", "update", "read"]
+                  }
                 EOP
               }
             }
