@@ -37,3 +37,8 @@ output "kubeconfig_path" {
 output "talosconfig_path" {
   value = local_sensitive_file.talosconfig.filename
 }
+
+output "kubernetes_version" {
+  description = "Kubernetes version (talosctl upgrade-k8s target in mise run up)."
+  value       = var.kubernetes_version
+}

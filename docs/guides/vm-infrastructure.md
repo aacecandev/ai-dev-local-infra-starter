@@ -42,6 +42,9 @@ Every default is a variable in `iac/variables.tf`.
 
 ## Usage
 
+`mise run up` runs everything below in order and checks that the final plan is empty. The
+steps:
+
 ```bash
 mise run tofu:init
 mise run tofu:plan

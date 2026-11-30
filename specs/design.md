@@ -1,7 +1,7 @@
 # Design
 
 ## Overview
-A single command (`mise run up`, T-007; today `mise run tofu:apply`) provisions a local Kubernetes environment for AI development: one QEMU/KVM VM running Talos Linux v1.14.7 with Kubernetes v1.37.3, created by OpenTofu, then configured declaratively by Flux from this GitHub repository.
+A single command (`mise run up`) provisions a local Kubernetes environment for AI development: one QEMU/KVM VM running Talos Linux v1.14.7 with Kubernetes v1.37.3, created by OpenTofu, then configured declaratively by Flux from this GitHub repository.
 
 Scope: local, single-user, single-node (MVP). Out of scope: multi-node, multi-user, production hardening.
 

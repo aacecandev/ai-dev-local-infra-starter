@@ -17,6 +17,15 @@ CA_DOMAIN = "ai.local.test"
 KUBECONFIG = "{{config_root}}/.secrets/kubeconfig"
 TALOSCONFIG = "{{config_root}}/.secrets/talosconfig"
 
+# One command for the whole environment (REQ-001, T-007). Extra args go to tofu.
+[tasks.up]
+description = "Create or update everything: secrets, VM, Talos, Cilium, OpenBao bootstrap, Flux, host DNS; checks the plan ends empty"
+run = "scripts/up.sh"
+
+[tasks.down]
+description = "Delete the VM, volumes, pool and network (asks for confirmation; .secrets/ is kept)"
+run = "scripts/down.sh"
+
 [tasks."secrets:init"]
 description = "Create project age key, SOPS rules and local CA in .secrets/ (idempotent)"
 run = "scripts/secrets-init.sh"
