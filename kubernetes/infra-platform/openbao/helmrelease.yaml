@@ -182,6 +182,8 @@ spec:
                 allowed_domains  = ["ai.local.test"]
                 allow_subdomains = true
                 allow_wildcard_certificates = true
+                # cert-manager sends SAN-only requests (no common name).
+                require_cn       = false
                 key_type         = "ec"
                 key_bits         = 256
                 max_ttl          = "2160h"

@@ -27,6 +27,7 @@ has "$out" 'path += "pki/issuers/import/bundle"' "self-init imports the local CA
 has "$out" 'path += "/openbao/bootstrap/ca-bundle.pem"' "CA bundle read from the mounted file"
 has "$out" 'path += "pki/roles/ai-local-test"' "PKI role for ai.local.test"
 has "$out" 'allowed_domains += \["ai.local.test"\]' "PKI role limited to ai.local.test"
+has "$out" 'require_cn += false' "PKI role accepts SAN-only requests (cert-manager sends no CN)"
 has "$out" 'env_var += "BAO_ADMIN_PASSWORD"' "admin password from the environment"
 has "$out" "envName: BAO_ADMIN_PASSWORD" "admin password injected from the Secret"
 has "$out" "storageClass: openebs-hostpath" "data on the default StorageClass"
