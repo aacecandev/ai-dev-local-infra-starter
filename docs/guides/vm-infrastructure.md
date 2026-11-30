@@ -166,3 +166,25 @@ spec:
 ```
 
 CloudNativePG creates the `db-app` Secret (user, password, URI) and the `db-rw` Service.
+
+## Object storage (RustFS)
+
+RustFS 1.0.7 runs single-node in namespace `rustfs` (`kubernetes/platform-config/rustfs`), with
+20 GiB of data on `openebs-hostpath`.
+
+| URL | What |
+|-----|------|
+| `https://s3.ai.local.test` | S3 API (path-style, region `us-east-1`) |
+| `https://rustfs.ai.local.test` | Web console (redirects to `/rustfs/console/`) |
+
+The root credentials are generated once in the cluster by an External Secrets `Password`
+generator (Secret `rustfs-root`, never rotated by surprise: `refreshPolicy: CreatedOnce`):
+
+```bash
+mise exec -- kubectl -n rustfs get secret rustfs-root -o jsonpath='{.data.RUSTFS_ACCESS_KEY}' | base64 -d; echo
+mise exec -- kubectl -n rustfs get secret rustfs-root -o jsonpath='{.data.RUSTFS_SECRET_KEY}' | base64 -d; echo
+```
+
+No buckets, users or access keys are created yet: how to declare them is still open (T-016).
+RustFS sits in `platform-config`, not `infra-platform`, because its Secret comes from an
+External Secrets generator whose CRDs `infra-platform` installs.
