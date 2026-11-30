@@ -1,0 +1,22 @@
+---
+# REQ-003 / T-014 — External Secrets Operator. The release name makes the
+# ServiceAccount `external-secrets`, which the OpenBao role of the same name
+# trusts (openbao/helmrelease.yaml, self-init).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: external-secrets
+  namespace: external-secrets
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: external-secrets
+  interval: 30m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    installCRDs: true

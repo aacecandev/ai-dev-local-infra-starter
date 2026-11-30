@@ -89,6 +89,36 @@ spec:
             }
           }
 
+          # Read-only access to secret/ for External Secrets (T-014). Roles and
+          # policies only exist here: adding one means re-initializing OpenBao
+          # (docs/guides/openbao.md).
+          initialize "external-secrets" {
+            request "policy" {
+              operation = "update"
+              path      = "sys/policies/acl/external-secrets"
+              data = {
+                policy = <<-EOP
+                  path "secret/data/*" {
+                    capabilities = ["read"]
+                  }
+                  path "secret/metadata/*" {
+                    capabilities = ["read", "list"]
+                  }
+                EOP
+              }
+            }
+            request "role" {
+              operation = "update"
+              path      = "auth/kubernetes/role/external-secrets"
+              data = {
+                bound_service_account_names      = ["external-secrets"]
+                bound_service_account_namespaces = ["external-secrets"]
+                token_policies                   = ["external-secrets"]
+                token_ttl                        = "1h"
+              }
+            }
+          }
+
           initialize "secrets" {
             request "enable-kv" {
               operation = "update"
