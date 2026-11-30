@@ -75,6 +75,7 @@ mise run tofu:init
 mise run tofu:apply                 # VM + Talos + Cilium + Flux (~5 min the first time)
 mise exec -- kubectl get nodes      # ai-dev-node Ready
 mise exec -- flux get kustomizations
+mise run dns:host                   # host resolves *.ai.local.test (sudo)
 ```
 
 | Item | Value |

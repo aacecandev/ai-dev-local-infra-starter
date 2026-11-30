@@ -12,7 +12,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-005 | REQ-001 | OpenTofu talos: machine config (CNI none, single node schedulable), bootstrap, write kubeconfig/talosconfig | T-004 | done | |
 | T-006 | REQ-001 | Flux Operator + `FluxInstance` as Talos inline manifests after Cilium, syncing `kubernetes/flux/cluster` from the public GitHub repository; layered Kustomizations with `dependsOn` skeleton | T-009 | done | |
 | T-007 | REQ-001 | mise tasks `up` / `down` orchestrating T-002 → `gpu:status` check (if GPU) → T-004..T-006; idempotency check (empty plan on rerun) | T-006 | todo | |
-| T-008 | REQ-001 | mise task `dns:host`: systemd-resolved split DNS for `~ai.local.test` | T-004 | todo | |
+| T-008 | REQ-001 | mise task `dns:host`: systemd-resolved split DNS for `~ai.local.test` | T-004 | done | |
 | T-009 | REQ-002 | Cilium (kube-proxy replacement, L2 announcements, Gateway API) + Gateway API CRDs as Talos inline manifests, rendered by OpenTofu (`helm_template`); runs before Flux, which needs a CNI | T-005 | done | |
 | T-010 | REQ-002 | infra-base: OpenEBS hostpath as default StorageClass | T-006 | done | |
 | T-011 | REQ-008, REQ-009 | cert-manager (infra-platform) + Vault `ClusterIssuer` on the OpenBao PKI, wildcard cert, HTTPS Gateway + HTTP redirect (platform-config) | T-013, T-014 | todo | |

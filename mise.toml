@@ -21,6 +21,19 @@ TALOSCONFIG = "{{config_root}}/.secrets/talosconfig"
 description = "Create project age key, SOPS rules and local CA in .secrets/ (idempotent)"
 run = "scripts/secrets-init.sh"
 
+# Host split DNS for *.ai.local.test via the libvirt dnsmasq (REQ-002, T-008); setup/remove need sudo.
+[tasks."dns:host"]
+description = "Send *.ai.local.test lookups from the host to the libvirt dnsmasq (systemd-resolved, sudo)"
+run = "scripts/dns-host.sh setup"
+
+[tasks."dns:status"]
+description = "Show whether the host split DNS for *.ai.local.test is configured (read-only)"
+run = "scripts/dns-host.sh status"
+
+[tasks."dns:remove"]
+description = "Revert the host split DNS on the libvirt bridge (sudo)"
+run = "scripts/dns-host.sh remove"
+
 # Local CA in the host trust store (REQ-008, T-012). Debian/Ubuntu; trust/untrust need sudo.
 [tasks."ca:status"]
 description = "Show whether the host trusts the local CA (read-only)"

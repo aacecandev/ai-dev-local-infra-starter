@@ -123,6 +123,19 @@ blocked QEMU from reading the backing image. Check with
 go there, not to the kernel log). The VM disk uses a file source for this reason: virt-aa-helper
 only grants access to the backing image of file-type disks.
 
+## Host DNS
+
+```bash
+mise run dns:host     # resolvectl on the libvirt bridge: ~ai.local.test -> 192.168.200.1 (sudo)
+mise run dns:status   # read-only
+mise run dns:remove   # revert the bridge (sudo)
+resolvectl query jupyter.ai.local.test   # 192.168.200.200
+```
+
+Only `*.ai.local.test` goes to the libvirt dnsmasq; the bridge is not a default route, so other
+names keep using your normal resolvers. The setting lives on the bridge link and is lost when
+the libvirt network is recreated or the host reboots: rerun `dns:host`.
+
 ## Storage
 
 `openebs-hostpath` (OpenEBS LocalPV 4.6.2, `kubernetes/infra-base/openebs`) is the default
