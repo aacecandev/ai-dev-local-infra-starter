@@ -1,0 +1,21 @@
+---
+# REQ-003 / T-015 — CloudNativePG operator (1.30.2). Databases are `Cluster`
+# objects next to the app that uses them (Gitea, T-017), on openebs-hostpath.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cloudnative-pg
+  namespace: cnpg-system
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: cloudnative-pg
+  interval: 30m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    replicaCount: 1
