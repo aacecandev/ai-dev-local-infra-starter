@@ -75,3 +75,10 @@
 **Result:** ✅ operator Running; a 1-instance `Cluster` reached healthy in 31 s on openebs-hostpath under the restricted profile (PostgreSQL 18.7); test namespace removed.
 **Spec Updated:** specs/tasks.md T-015
 **Commit:** 6a6c9be
+
+## 2026-11-30 - T-016 RustFS (install only)
+**H:** Can buckets + access keys be declarative? Only install RustFS for now, no buckets. Does the RustFS OpenBao doc help?
+**AI:** Research: RustFS has a MinIO-compatible admin API (users, canned policies, service accounts) and works with `mc`; its chart only takes root credentials; options are a Flux-managed `mc` Job or the `aminueza/minio` OpenTofu provider. The RustFS OpenBao doc covers SSE-KMS (Transit) only, not IAM, and requires HTTPS to OpenBao. Installed RustFS 1.0.7 standalone in platform-config with root credentials from an ESO Password generator, routes `s3.`/`rustfs.ai.local.test` (console `/` redirects to `/rustfs/console/`).
+**Result:** ✅ pod Running, PVCs Bound; signed ListBuckets returns an empty list; console 200; HTTP 301.
+**Spec Updated:** specs/tasks.md T-016 (in progress)
+**Commit:** 29b8950 and the console redirect
