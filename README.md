@@ -91,6 +91,7 @@ inline manifests (`talosctl upgrade-k8s`) when Talos reports changes, and fails 
 
 Details, Flux layers and troubleshooting: [docs/guides/vm-infrastructure.md](docs/guides/vm-infrastructure.md).
 OpenBao (secrets and CA: auto-unseal, self-initialization, admin access): [docs/guides/openbao.md](docs/guides/openbao.md).
+Network (address plan, ports, host and in-cluster DNS, Cilium): [docs/guides/network.md](docs/guides/network.md).
 
 ## Workflow
 1. Write an EARS requirement in `specs/requirements.md`

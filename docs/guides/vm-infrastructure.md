@@ -32,7 +32,8 @@ sequenceDiagram
 | Talos image | Image Factory `metal-amd64.qcow2`, Talos `v1.14.7`, extension `qemu-guest-agent` |
 | VM `ai-dev-node` | 8 vCPU (host-passthrough), 24 GiB RAM, 100 GiB qcow2 disk on the base image |
 
-Addresses `.200`-`.250` stay outside DHCP for the Cilium LoadBalancer pool (T-009).
+Addresses `.200`-`.250` stay outside DHCP for the Cilium LoadBalancer pool (T-023). Full
+address plan, ports and DNS flows: [network.md](network.md).
 Every default is a variable in `iac/variables.tf`.
 
 ## Requirements
