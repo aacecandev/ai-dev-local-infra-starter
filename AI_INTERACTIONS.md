@@ -68,3 +68,10 @@
 **Result:** ✅ `curl https://bao.ai.local.test` verifies without `-k`; HTTP returns 301 to HTTPS; unknown hosts 404.
 **Spec Updated:** specs/tasks.md T-011, specs/requirements.md REQ-008 tests
 **Commit:** 213096b and the require_cn fix
+
+## 2026-11-30 - T-015 CloudNativePG operator
+**H:** Continue (after T-011 merged).
+**AI:** CloudNativePG chart 0.29.2 (operator 1.30.2) in infra-platform, namespace `cnpg-system` (restricted); usage in `docs/guides/vm-infrastructure.md`.
+**Result:** ✅ operator Running; a 1-instance `Cluster` reached healthy in 31 s on openebs-hostpath under the restricted profile (PostgreSQL 18.7); test namespace removed.
+**Spec Updated:** specs/tasks.md T-015
+**Commit:** 6a6c9be
