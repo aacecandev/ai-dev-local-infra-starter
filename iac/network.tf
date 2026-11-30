@@ -17,7 +17,12 @@ resource "libvirt_network" "this" {
   # No `domain` block: it would hand out var.domain as the DHCP search domain,
   # and with the wildcard below every external name would resolve to the Gateway.
   dnsmasq_options = {
-    option = [{ value = "address=/${var.domain}/${local.gateway_ip}" }]
+    option = [
+      { value = "address=/${var.domain}/${local.gateway_ip}" },
+      # Answer every query for the domain here: AAAA gets an empty answer instead of being
+      # forwarded upstream, where it times out.
+      { value = "local=/${var.domain}/" },
+    ]
   }
 
   ips = [{

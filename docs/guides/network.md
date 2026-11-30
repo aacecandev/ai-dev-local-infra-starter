@@ -12,7 +12,7 @@ flowchart TB
     resolved["systemd-resolved<br/>~ai.local.test -> 192.168.200.1"]
     tools["browser, curl, git, kubectl"]
     subgraph br["libvirt network ai-dev (bridge virbr2, NAT)"]
-      dnsmasq["dnsmasq 192.168.200.1<br/>DHCP .100-.199, fixed lease .10<br/>*.ai.local.test -> .200"]
+      dnsmasq["dnsmasq 192.168.200.1<br/>DHCP .100-.199, fixed lease .10<br/>*.ai.local.test -> .200 (answered locally)"]
     end
   end
   subgraph vm["VM ai-dev-node (enp1s0, 192.168.200.10)"]
@@ -89,6 +89,11 @@ flowchart LR
 Pods resolve `*.ai.local.test` to the Gateway too, so in-cluster clients (Jupyter, Gitea) use
 the same HTTPS URLs as the host.
 
+**Every `ai.local.test` query is answered locally** (`local=/ai.local.test/`). The wildcard only
+defines an IPv4 address; without `local=`, dnsmasq forwarded the AAAA query upstream, where it
+timed out, and systemd-resolved waited about 6 seconds per lookup. Now AAAA gets an immediate
+empty answer.
+
 **No DHCP search domain.** The libvirt network has no `<domain>` block on purpose. With it,
 dnsmasq handed out `ai.local.test` as search domain; pods use `ndots:5`, so `github.com` was
 first tried as `github.com.ai.local.test`, matched the wildcard and went to the Gateway (Flux
@@ -108,7 +113,7 @@ could not reach GitHub). A test in `iac/tests/vm.tftest.hcl` keeps the block out
 
 ```bash
 mise run dns:status                                   # configured (~ai.local.test on virbr2)
-resolvectl query jupyter.ai.local.test                # 192.168.200.200
+resolvectl query jupyter.ai.local.test                # 192.168.200.200, well under a second
 dig +short @192.168.200.1 github.com                  # a public IP, not .200
 virsh -c qemu:///system net-dhcp-leases ai-dev        # 192.168.200.10 for the node
 mise exec -- kubectl -n kube-system exec ds/cilium -- cilium-dbg status | grep -E 'KubeProxy|Routing'

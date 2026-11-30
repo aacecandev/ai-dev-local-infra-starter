@@ -52,6 +52,12 @@ run "default_network_and_vm_without_gpu" {
     error_message = "dnsmasq must resolve *.ai.local.test to the gateway IP"
   }
   assert {
+    # Without it dnsmasq forwards AAAA queries for the domain upstream and they time out
+    # (systemd-resolved then waits ~6 s per lookup).
+    condition     = contains([for o in libvirt_network.this.dnsmasq_options.option : o.value], "local=/ai.local.test/")
+    error_message = "dnsmasq must answer every ai.local.test query locally"
+  }
+  assert {
     condition     = libvirt_network.this.ips[0].dhcp.hosts[0].ip == "192.168.200.10"
     error_message = "node must get a fixed DHCP lease"
   }
