@@ -1,0 +1,152 @@
+---
+# REQ-006 / T-017 — Creates the Gitea user `jupyter` (not an admin) and an API
+# token for git over HTTPS, stored in Secret gitea-jupyter-token. Idempotent: a
+# stored token that still works is kept; otherwise the token is recreated.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gitea-provision
+  namespace: gitea
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gitea-provision
+  namespace: gitea
+rules:
+  - apiGroups: [""]
+    resources:
+      - secrets
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources:
+      - secrets
+    resourceNames: ["gitea-jupyter-token"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gitea-provision
+  namespace: gitea
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gitea-provision
+subjects:
+  - kind: ServiceAccount
+    name: gitea-provision
+    namespace: gitea
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitea-provision
+  namespace: gitea
+data:
+  provision.sh: |
+    set -eu
+    G="http://gitea-http.gitea.svc:3000"
+    K8S="https://kubernetes.default.svc"
+    SA=/var/run/secrets/kubernetes.io/serviceaccount
+    SECRET_URL="$K8S/api/v1/namespaces/gitea/secrets/gitea-jupyter-token"
+
+    gitea() { # method path auth [json] -> prints status, body in /tmp/resp
+      curl -sS -o /tmp/resp -w '%{http_code}' -X "$1" -u "$3" \
+        -H 'Content-Type: application/json' ${4:+--data "$4"} "$G$2"
+    }
+    kube() { # method url [json]
+      curl -sS -o /tmp/kresp -w '%{http_code}' -X "$1" --cacert "$SA/ca.crt" \
+        -H "Authorization: Bearer $(cat "$SA/token")" -H 'Content-Type: application/json' \
+        ${3:+--data "$3"} "$2"
+    }
+
+    i=0
+    until curl -sf -o /dev/null "$G/api/v1/version"; do
+      i=$((i+1)); [ "$i" -lt 60 ] || { echo "Gitea not reachable"; exit 1; }; sleep 5
+    done
+
+    # 1. User jupyter (password from gitea-jupyter), never an admin.
+    USER_JSON="{\"username\":\"jupyter\",\"email\":\"jupyter@ai.local.test\",\"password\":\"$JUPYTER_PASSWORD\",\"must_change_password\":false,\"admin\":false}"
+    code=$(gitea POST /api/v1/admin/users "$ADMIN_USER:$ADMIN_PASSWORD" "$USER_JSON")
+    case "$code" in
+      201) echo "user jupyter created" ;;
+      422) code=$(gitea PATCH /api/v1/admin/users/jupyter "$ADMIN_USER:$ADMIN_PASSWORD" \
+             "{\"login_name\":\"jupyter\",\"source_id\":0,\"password\":\"$JUPYTER_PASSWORD\",\"must_change_password\":false,\"admin\":false}")
+           [ "$code" = 200 ] || { echo "update user: $code"; cat /tmp/resp; exit 1; }
+           echo "user jupyter exists, password and role reconciled" ;;
+      *) echo "create user: $code"; cat /tmp/resp; exit 1 ;;
+    esac
+
+    # 2. Keep a stored token that still works.
+    stored=""
+    if [ "$(kube GET "$SECRET_URL")" = 200 ]; then
+      stored=$(sed -n 's/.*"token": *"\([^"]*\)".*/\1/p' /tmp/kresp | base64 -d)
+      if [ -n "$stored" ] && [ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: token $stored" "$G/api/v1/user")" = 200 ]; then
+        echo "stored token still valid, nothing to do"; exit 0
+      fi
+    fi
+
+    # 3. (Re)create the token; Gitea only shows it once.
+    gitea DELETE /api/v1/users/jupyter/tokens/jupyter "jupyter:$JUPYTER_PASSWORD" >/dev/null || true
+    code=$(gitea POST /api/v1/users/jupyter/tokens "jupyter:$JUPYTER_PASSWORD" \
+      '{"name":"jupyter","scopes":["write:repository","read:user"]}')
+    [ "$code" = 201 ] || { echo "create token: $code"; cat /tmp/resp; exit 1; }
+    token=$(sed -n 's/.*"sha1": *"\([^"]*\)".*/\1/p' /tmp/resp)
+    [ -n "$token" ] || { echo "no token in response"; exit 1; }
+
+    BODY="{\"apiVersion\":\"v1\",\"kind\":\"Secret\",\"metadata\":{\"name\":\"gitea-jupyter-token\",\"namespace\":\"gitea\"},\"type\":\"Opaque\",\"stringData\":{\"username\":\"jupyter\",\"token\":\"$token\"}}"
+    if [ "$(kube GET "$SECRET_URL")" = 200 ]; then code=$(kube PUT "$SECRET_URL" "$BODY")
+    else code=$(kube POST "$K8S/api/v1/namespaces/gitea/secrets" "$BODY"); fi
+    case "$code" in 200|201) echo "token stored in gitea-jupyter-token" ;; *) echo "store token: $code"; cat /tmp/kresp; exit 1 ;; esac
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gitea-provision
+  namespace: gitea
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      serviceAccountName: gitea-provision
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: provision
+          image: curlimages/curl:8.23.0
+          command: ["sh", "/scripts/provision.sh"]
+          env:
+            - name: ADMIN_USER
+              valueFrom:
+                secretKeyRef: {name: gitea-admin, key: username}
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: gitea-admin, key: password}
+            - name: JUPYTER_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: gitea-jupyter, key: password}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: gitea-provision
+        - name: tmp
+          emptyDir: {}
