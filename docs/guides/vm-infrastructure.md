@@ -188,3 +188,22 @@ mise exec -- kubectl -n rustfs get secret rustfs-root -o jsonpath='{.data.RUSTFS
 No buckets, users or access keys are created yet: how to declare them is still open (T-016).
 RustFS sits in `platform-config`, not `infra-platform`, because its Secret comes from an
 External Secrets generator whose CRDs `infra-platform` installs.
+
+## Git hosting (Gitea)
+
+Gitea 1.27 (chart 12.7.0) runs in namespace `gitea` (`kubernetes/apps/gitea`) at
+`https://gitea.ai.local.test`:
+
+- Database: CloudNativePG `Cluster gitea-db` (2 GiB); Gitea reads the password from the
+  `gitea-db-app` Secret CNPG generates. No bundled PostgreSQL or Valkey: cache in memory,
+  sessions in the database, queues on disk (10 GiB repository volume).
+- Admin `gitea_admin`, password generated once in the cluster (Secret `gitea-admin`):
+
+  ```bash
+  mise exec -- kubectl -n gitea get secret gitea-admin -o jsonpath='{.data.password}' | base64 -d; echo
+  ```
+
+- Git over HTTPS only (SSH is disabled; the Gateway serves HTTP/HTTPS). Self-registration is off.
+
+Admin and Jupyter tokens in OpenBao are not created yet (T-017, same open question as the RustFS
+bucket in T-016: who writes into OpenBao).

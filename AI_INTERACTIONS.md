@@ -82,3 +82,10 @@
 **Result:** ✅ pod Running, PVCs Bound; signed ListBuckets returns an empty list; console 200; HTTP 301.
 **Spec Updated:** specs/tasks.md T-016 (in progress)
 **Commit:** 29b8950 and the console redirect
+
+## 2026-11-30 - T-017 Gitea
+**H:** Continue with T-017.
+**AI:** Gitea chart 12.7.0 (1.27.0) in apps, namespace `gitea` (restricted): CNPG `Cluster gitea-db`, bundled PostgreSQL/Valkey disabled, admin password from an ESO Password generator, SSH disabled, `gitea.ai.local.test` route. Token creation in OpenBao postponed (same open question as the RustFS bucket).
+**Result:** ✅ web 200 over verified TLS; admin API login; 116 tables in the CNPG database; repo create, clone/push and delete over HTTPS from the host.
+**Spec Updated:** specs/tasks.md T-017 (in progress)
+**Commit:** 0ec1559

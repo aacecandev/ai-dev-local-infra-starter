@@ -21,7 +21,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-014 | REQ-003 | infra-platform: External Secrets Operator + OpenBao `ClusterSecretStore` (Kubernetes auth) | T-013 | done | d0942f6 |
 | T-015 | REQ-003 | infra-platform: CloudNativePG operator | T-010 | done | 6a6c9be |
 | T-016 | REQ-003 | platform-config: RustFS (installed: standalone, generated root credentials, `s3.`/`rustfs.ai.local.test`); pending: declarative `data` bucket + access keys/policy (approach to decide: `mc` Job vs `aminueza/minio` provider) with credentials in OpenBao | T-014 | in progress | 29b8950 |
-| T-017 | REQ-003 | apps: Gitea with CNPG Postgres; admin and Jupyter tokens stored in OpenBao | T-014, T-015 | todo | |
+| T-017 | REQ-003 | apps: Gitea with CNPG Postgres (installed: `gitea.ai.local.test`, generated admin credentials); pending: admin and Jupyter tokens stored in OpenBao (same writer question as T-016) | T-014, T-015 | in progress | 0ec1559 |
 | T-018 | REQ-003 | apps: single-user JupyterLab (Deployment, ServiceAccount, PVC, HTTPRoute, local CA mounted) | T-011 | todo | |
 | T-019 | REQ-004 | Jupyter ↔ RustFS: ExternalSecret with S3 credentials as env | T-016, T-018 | todo | |
 | T-020 | REQ-005 | Jupyter ↔ OpenBao: Kubernetes auth role + policy scoped to Jupyter path | T-013, T-018 | todo | |
