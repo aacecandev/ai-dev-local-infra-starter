@@ -57,7 +57,7 @@ On the first start the storage is empty. OpenBao:
 |-------|----------|
 | `auth` | Enable `kubernetes` auth and point it at `https://kubernetes.default.svc`; enable `userpass` |
 | `admin` | Policy `admin` (everything, including `sudo`); user `admin` with the password from `BAO_ADMIN_PASSWORD` |
-| `external-secrets` | Policy `external-secrets` (read `secret/data/*`, list `secret/metadata/*`); Kubernetes auth role `external-secrets` for the ServiceAccount `external-secrets` in namespace `external-secrets` (token TTL 1 h) |
+| `external-secrets` | Policy `external-secrets` (read `secret/data/*`, list `secret/metadata/*`; create/update only under `secret/data/platform/*` and `secret/metadata/platform/*`); Kubernetes auth role `external-secrets` for the ServiceAccount `external-secrets` in namespace `external-secrets` (token TTL 1 h) |
 | `cert-manager` | Policy `cert-manager` (update on `pki/sign/ai-local-test`); Kubernetes auth role `cert-manager` for the ServiceAccount `openbao-issuer` in namespace `cert-manager` (token TTL 10 min) |
 | `secrets` | KV v2 at `secret/` |
 | `pki` | PKI at `pki/` (max TTL 10 years); import `ca-bundle.pem` as issuer; role `ai-local-test` (only `ai.local.test` and its subdomains, wildcards allowed, no common name required, EC P-256, max 90 days) |
@@ -167,6 +167,24 @@ spec:
 ```
 
 Write the entry as `admin`: `bao kv put secret/myapp password=...`.
+
+## Credentials written by the platform
+
+Credentials generated in the cluster are copied into OpenBao with a `PushSecret`, under
+`secret/platform/` (the only path External Secrets can write):
+
+| Kubernetes Secret | OpenBao entry |
+|-------------------|---------------|
+| `gitea/gitea-admin` (`username`, `password`) | `secret/platform/gitea/admin` |
+| `gitea/gitea-db-app` (CloudNativePG: `username`, `password`, `dbname`, `host`, `uri`, ...) | `secret/platform/gitea/db` |
+| `rustfs/rustfs-root` (`RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`) | `secret/platform/rustfs/root` |
+
+`updatePolicy: IfNotExists` never overwrites an entry that already exists, and
+`deletionPolicy: None` keeps the entry when the `PushSecret` is removed. ESO also writes custom
+metadata (`managed-by: external-secrets`), which is why its policy covers
+`secret/metadata/platform/*` too. After a re-initialization the entries are written again
+within the `PushSecret` refresh interval (1 h), or at once with
+`kubectl -n <ns> annotate pushsecret <name> force-sync=$(date +%s) --overwrite`.
 
 ## Troubleshooting
 

@@ -89,7 +89,7 @@ spec:
             }
           }
 
-          # Read-only access to secret/ for External Secrets (T-014). Roles and
+          # External Secrets: read secret/, write only secret/platform/ (T-014, T-016, T-017). Roles and
           # policies only exist here: adding one means re-initializing OpenBao
           # (docs/guides/openbao.md).
           initialize "external-secrets" {
@@ -103,6 +103,15 @@ spec:
                   }
                   path "secret/metadata/*" {
                     capabilities = ["read", "list"]
+                  }
+                  # PushSecret: generated credentials (Gitea admin, RustFS root,
+                  # tokens) are written here; nothing outside platform/.
+                  path "secret/data/platform/*" {
+                    capabilities = ["create", "update", "read"]
+                  }
+                  # ESO also writes custom metadata (managed-by) on what it pushes.
+                  path "secret/metadata/platform/*" {
+                    capabilities = ["create", "update", "read"]
                   }
                 EOP
               }

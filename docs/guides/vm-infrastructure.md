@@ -178,13 +178,34 @@ RustFS 1.0.7 runs single-node in namespace `rustfs` (`kubernetes/platform-config
 | `https://rustfs.ai.local.test` | Web console (redirects to `/rustfs/console/`) |
 
 The root credentials are generated once in the cluster by an External Secrets `Password`
-generator (Secret `rustfs-root`, never rotated by surprise: `refreshPolicy: CreatedOnce`):
+generator (Secret `rustfs-root`, never rotated by surprise: `refreshPolicy: CreatedOnce`) and
+copied into OpenBao at `secret/platform/rustfs/root`:
 
 ```bash
 mise exec -- kubectl -n rustfs get secret rustfs-root -o jsonpath='{.data.RUSTFS_ACCESS_KEY}' | base64 -d; echo
 mise exec -- kubectl -n rustfs get secret rustfs-root -o jsonpath='{.data.RUSTFS_SECRET_KEY}' | base64 -d; echo
 ```
 
-No buckets, users or access keys are created yet: how to declare them is still open (T-016).
+No buckets, users or access keys are created yet (T-016).
 RustFS sits in `platform-config`, not `infra-platform`, because its Secret comes from an
 External Secrets generator whose CRDs `infra-platform` installs.
+
+## Git hosting (Gitea)
+
+Gitea 1.27 (chart 12.7.0) runs in namespace `gitea` (`kubernetes/apps/gitea`) at
+`https://gitea.ai.local.test`:
+
+- Database: CloudNativePG `Cluster gitea-db` (2 GiB); Gitea reads the password from the
+  `gitea-db-app` Secret CNPG generates (copied into OpenBao at `secret/platform/gitea/db`;
+  user `app` only, no PostgreSQL superuser). No bundled PostgreSQL or Valkey: cache in memory,
+  sessions in the database, queues on disk (10 GiB repository volume).
+- Admin `gitea_admin`, password generated once in the cluster (Secret `gitea-admin`, copied into
+  OpenBao at `secret/platform/gitea/admin`):
+
+  ```bash
+  mise exec -- kubectl -n gitea get secret gitea-admin -o jsonpath='{.data.password}' | base64 -d; echo
+  ```
+
+- Git over HTTPS only (SSH is disabled; the Gateway serves HTTP/HTTPS). Self-registration is off.
+
+Gitea API tokens (admin, Jupyter) are not created yet (T-017).

@@ -1,0 +1,74 @@
+---
+# REQ-003 / T-017 — Gitea 1.27 on the CloudNativePG database gitea-db. No
+# bundled PostgreSQL or Valkey: cache in memory, sessions and queues in the DB.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: gitea
+  namespace: gitea
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: gitea
+  interval: 30m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    valkey-cluster:
+      enabled: false
+    valkey:
+      enabled: false
+    postgresql-ha:
+      enabled: false
+    postgresql:
+      enabled: false
+    persistence:
+      size: 10Gi
+      storageClass: openebs-hostpath
+    gitea:
+      admin:
+        existingSecret: gitea-admin
+        email: gitea_admin@ai.local.test
+      config:
+        server:
+          ROOT_URL: https://gitea.ai.local.test
+          DOMAIN: gitea.ai.local.test
+          DISABLE_SSH: true
+          START_SSH_SERVER: false
+        database:
+          DB_TYPE: postgres
+          HOST: gitea-db-rw:5432
+          NAME: app
+          USER: app
+        cache:
+          ADAPTER: memory
+        session:
+          PROVIDER: db
+        queue:
+          TYPE: level
+        service:
+          DISABLE_REGISTRATION: true
+      additionalConfigFromEnvs:
+        - name: GITEA__DATABASE__PASSWD
+          valueFrom:
+            secretKeyRef:
+              name: gitea-db-app
+              key: password
+    # Pod Security "restricted".
+    podSecurityContext:
+      fsGroup: 1000
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
