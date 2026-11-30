@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2034,SC2329  # assertions are single-quoted on purpose and evaluated by t()
+# REQ-001 / T-007 — Spec: specs/requirements.md#REQ-001 (single command, no manual steps)
+# Runs up.sh/down.sh with fake tofu/talosctl/kubectl and helper scripts: touches nothing real.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+repo="$PWD"
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/scripts"
+fake() { printf '#!/usr/bin/env bash\necho "%s $*" >> "$LOG"\n%s\n' "$1" "${2:-}" > "$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
+fake tofu 'case "$1" in
+  plan) exit "${PLAN_EXIT:-0}" ;;
+  output) echo 1.37.3 ;;
+esac'
+fake talosctl '[[ " $* " == *" --dry-run "* ]] && printf " < %s\n" "${DRYRUN:-unchanged Service/x}"; exit 0'
+fake kubectl
+for s in secrets-init dns-host gpu-vfio; do
+  printf '#!/usr/bin/env bash\necho "%s $*" >> "$LOG"\n[[ "%s" == gpu-vfio ]] && printf "%%s\\n" "${GPU_STATUS:-}"\nexit 0\n' "$s" "$s" > "$tmp/scripts/$s.sh"
+  chmod +x "$tmp/scripts/$s.sh"
+done
+export LOG="$tmp/log" PATH="$tmp/bin:$PATH" UP_SCRIPTS_DIR="$tmp/scripts" UP_IAC_DIR="$tmp"
+run() { : > "$LOG"; (cd "$tmp" && "$repo/scripts/$1" "${@:2}") > "$tmp/out" 2>&1; }
+fail=0
+t() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+order() { grep -oE '^(secrets-init|gpu-vfio|tofu init|tofu apply|talosctl upgrade-k8s|kubectl wait|dns-host setup|tofu plan)' "$LOG" | tr '\n' ',' ; }
+
+unset TF_VAR_gpu_pci_addresses
+run up.sh && rc=0 || rc=$?
+t "up succeeds"                         '[[ $rc == 0 ]]'
+t "up runs the steps in order"          '[[ $(order) == "secrets-init,tofu init,tofu apply,talosctl upgrade-k8s,kubectl wait,dns-host setup,tofu plan," ]]'
+t "apply needs no confirmation"         'grep -q "^tofu apply.*-auto-approve" "$LOG"'
+t "no GPU check without GPU"            '! grep -q "^gpu-vfio" "$LOG"'
+t "manifest sync skipped when unchanged" '[[ $(grep -c "^talosctl upgrade-k8s" "$LOG") == 1 ]]'
+
+DRYRUN="configured FluxInstance/flux-system/flux" run up.sh || true
+t "manifest sync runs when Talos reports changes" '[[ $(grep -c "^talosctl upgrade-k8s" "$LOG") == 2 ]] && grep -q "^talosctl upgrade-k8s --to 1.37.3$" "$LOG"'
+
+PLAN_EXIT=2 run up.sh && rc=0 || rc=$?
+t "non-empty plan after apply fails up"  '[[ $rc != 0 ]] && grep -q "not idempotent" "$tmp/out"'
+
+export TF_VAR_gpu_pci_addresses='["0000:01:00.0"]'
+GPU_STATUS=$'01:00.0 VGA\n\tKernel driver in use: nvidia' run up.sh && rc=0 || rc=$?
+t "GPU not on vfio-pci stops up before tofu" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "gpu:bind" "$tmp/out"'
+GPU_STATUS=$'01:00.0 VGA\n\tKernel driver in use: vfio-pci\n01:00.1 Audio\n\tKernel driver in use: vfio-pci' run up.sh && rc=0 || rc=$?
+t "GPU on vfio-pci lets up continue"     '[[ $rc == 0 ]] && grep -q "^tofu apply" "$LOG"'
+unset TF_VAR_gpu_pci_addresses
+
+run down.sh || true
+t "down destroys with confirmation"      'grep -q "^tofu destroy" "$LOG" && ! grep -q "^tofu destroy.*-auto-approve" "$LOG"'
+run down.sh -auto-approve || true
+t "down passes extra args to tofu"       'grep -q "^tofu destroy.*-auto-approve" "$LOG"'
+exit $fail

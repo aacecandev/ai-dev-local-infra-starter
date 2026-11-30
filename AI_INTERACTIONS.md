@@ -11,7 +11,7 @@
 **AI:** Added `iac/` (libvirt NAT network with dnsmasq wildcard for `ai.local.test`, storage pool, Talos Image Factory qcow2 base volume, VM with optional GPU hostdevs) and mocked `tofu test`. Switched the GPU extension to NVIDIA open kernel modules (Blackwell support).
 **Result:** ✅ fmt/validate/test green; real `tofu plan` shows 6 resources. Not applied yet.
 **Spec Updated:** specs/design.md (GPU extensions, VM network decision), specs/tasks.md T-004
-**Commit:** see git log
+**Commit:** 84711e2
 
 ## 2026-11-29 - T-005 Talos machine config and bootstrap
 **H:** Continue with T-005.
@@ -46,4 +46,11 @@
 **AI:** `kubernetes/infra-base/openebs`: privileged namespace, OCIRepository (chart 4.6.2) and HelmRelease with LocalPV hostpath only, default class `openebs-hostpath`, basePath `/var/mnt/openebs`, reclaim `Delete`. Talos 1.14 has no `kubelet.extraMounts` in the new documents; `/var/mnt` is already bind-mounted into the kubelet (checked in its mountinfo), so no machine config change.
 **Result:** ✅ HelmRelease Ready; test PVC bound, data survived a pod restart, PV and directory removed on delete.
 **Spec Updated:** specs/tasks.md T-010
-**Commit:** see git log
+**Commit:** 97947cf
+
+## 2026-11-30 - T-012, T-008, T-007 host integration
+**H:** Earlier tasks were still todo: do T-012, T-008 and T-007 in that order; add network docs and diagrams.
+**AI:** `ca:trust`/`ca:untrust`/`ca:status` (system trust store), `dns:host`/`dns:status`/`dns:remove` (resolvectl split DNS on the libvirt bridge), `mise run up`/`down` (secrets, GPU vfio check, tofu apply, Talos manifest sync only when needed, node Ready, host DNS, empty-plan check), `docs/guides/network.md`. Found on the host: every lookup took ~6 s because dnsmasq forwarded AAAA for the wildcard domain upstream; fixed with `local=/ai.local.test/`.
+**Result:** ✅ `mise run up` ends with an empty plan; CA trusted; `resolvectl query jupyter.ai.local.test` returns 192.168.200.200 in 1.7 ms.
+**Spec Updated:** specs/tasks.md T-007, T-008, T-012, T-013
+**Commit:** 7a5f95f, 5afca78, 40a9893, 7efcaeb, 67420f3

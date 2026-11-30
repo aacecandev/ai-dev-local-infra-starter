@@ -1,0 +1,15 @@
+---
+# Install once per clone: mise run pre-commit:install (tools pinned in mise.toml).
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (scan staged changes for secrets)
+        entry: gitleaks git --staged --redact --verbose
+        language: system
+        pass_filenames: false
+
+  - repo: https://github.com/renovatebot/pre-commit-hooks
+    rev: 44.263.5
+    hooks:
+      - id: renovate-config-validator

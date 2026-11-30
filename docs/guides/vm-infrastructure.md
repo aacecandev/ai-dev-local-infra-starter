@@ -32,7 +32,8 @@ sequenceDiagram
 | Talos image | Image Factory `metal-amd64.qcow2`, Talos `v1.14.7`, extension `qemu-guest-agent` |
 | VM `ai-dev-node` | 8 vCPU (host-passthrough), 24 GiB RAM, 100 GiB qcow2 disk on the base image |
 
-Addresses `.200`-`.250` stay outside DHCP for the Cilium LoadBalancer pool (T-009).
+Addresses `.200`-`.250` stay outside DHCP for the Cilium LoadBalancer pool (T-023). Full
+address plan, ports and DNS flows: [network.md](network.md).
 Every default is a variable in `iac/variables.tf`.
 
 ## Requirements
@@ -41,6 +42,9 @@ Every default is a variable in `iac/variables.tf`.
 - Network access to `factory.talos.dev`.
 
 ## Usage
+
+`mise run up` runs everything below in order and checks that the final plan is empty. The
+steps:
 
 ```bash
 mise run tofu:init
@@ -122,6 +126,19 @@ blocked QEMU from reading the backing image. Check with
 `sudo grep 'apparmor="DENIED"' /var/log/audit/audit.log | grep ai-dev` (with auditd the denials
 go there, not to the kernel log). The VM disk uses a file source for this reason: virt-aa-helper
 only grants access to the backing image of file-type disks.
+
+## Host DNS
+
+```bash
+mise run dns:host     # resolvectl on the libvirt bridge: ~ai.local.test -> 192.168.200.1 (sudo)
+mise run dns:status   # read-only
+mise run dns:remove   # revert the bridge (sudo)
+resolvectl query jupyter.ai.local.test   # 192.168.200.200
+```
+
+Only `*.ai.local.test` goes to the libvirt dnsmasq; the bridge is not a default route, so other
+names keep using your normal resolvers. The setting lives on the bridge link and is lost when
+the libvirt network is recreated or the host reboots: rerun `dns:host`.
 
 ## Storage
 

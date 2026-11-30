@@ -10,7 +10,7 @@ Gives the VM exclusive use of an NVIDIA GPU via VFIO. Optional: the environment 
 While bound to `vfio-pci`, the GPU is **not available to the host** (no display output, no CUDA on the host). Unbind to use it on the host again when you are not using the AI environment.
 
 ```
-gpu:bind  ──reboot──►  GPU on vfio-pci  ──►  mise run tofu:apply -- -var 'gpu_pci_addresses=[...]' (OpenTofu attaches it to the VM)
+gpu:bind  ──reboot──►  GPU on vfio-pci  ──►  TF_VAR_gpu_pci_addresses='[...]' mise run up (checks vfio-pci, OpenTofu attaches the GPU)
 gpu:unbind ─reboot──►  GPU on nvidia    ──►  host desktop / CUDA
 ```
 

@@ -18,4 +18,6 @@ check flux2    "$(v flux2)"    "$(run flux --version)"
 check sops     "$(v sops)"     "$(run sops --version)"
 check age      "$(v age)"      "$(run age --version)"
 check helm     "$(v helm)"     "$(run helm version --short)"
+check gitleaks "$(v gitleaks)" "$(run gitleaks version)"
+check pre-commit "$(v pre-commit)" "$(run pre-commit --version)"
 exit $fail

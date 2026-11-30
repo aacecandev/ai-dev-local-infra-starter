@@ -28,7 +28,7 @@ override_data {
 }
 override_data {
   target = data.sops_file.ca_key
-  values = { data = { data = "-----BEGIN PRIVATE KEY-----\nKEY\n-----END PRIVATE KEY-----\n" } }
+  values = { data = { data = "fake-ca-key-for-tests\n" } }
 }
 override_data {
   target = data.sops_file.openbao_admin_password
@@ -56,7 +56,7 @@ run "openbao_bootstrap_secret" {
     error_message = "unseal key goes unchanged into data"
   }
   assert {
-    condition     = local.openbao_bootstrap.stringData["ca-bundle.pem"] == "CERT\n-----BEGIN PRIVATE KEY-----\nKEY\n-----END PRIVATE KEY-----\n"
+    condition     = local.openbao_bootstrap.stringData["ca-bundle.pem"] == "CERT\nfake-ca-key-for-tests\n"
     error_message = "CA bundle is the certificate followed by its private key"
   }
   assert {

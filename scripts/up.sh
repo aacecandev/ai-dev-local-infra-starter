@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# REQ-001 / T-007 — One command from nothing to a running cluster (mise run up).
+# Idempotent: rerun it after any change; it ends by checking that OpenTofu has nothing left to do.
+#   1. secrets:init                    project secrets in .secrets/ (kept if present)
+#   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci
+#   3. tofu init + apply               VM, Talos, Cilium, OpenBao bootstrap, Flux
+#   4. talosctl upgrade-k8s            only when Talos reports inline manifest changes
+#                                      (a config apply creates new objects but never updates them)
+#   5. wait for the node to be Ready
+#   6. dns:host                        host resolves *.ai.local.test (sudo)
+#   7. tofu plan                       must be empty
+# Extra arguments go to tofu apply/plan, e.g. -var flux_ref=refs/heads/<branch>.
+# GPU: export TF_VAR_gpu_pci_addresses='["0000:01:00.0","0000:01:00.1"]' after mise run gpu:bind.
+#
+# Test overrides: UP_SCRIPTS_DIR, UP_IAC_DIR.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPTS="${UP_SCRIPTS_DIR:-$root/scripts}"
+IAC="${UP_IAC_DIR:-$root/iac}"
+
+step() { printf '\n[up] %s\n' "$1"; }
+
+step "1/7 project secrets"
+"$SCRIPTS/secrets-init.sh"
+
+gpu="${TF_VAR_gpu_pci_addresses:-}"
+if [[ -n "$gpu" && "$gpu" != "[]" ]]; then
+  step "2/7 GPU bound to vfio-pci"
+  status="$("$SCRIPTS/gpu-vfio.sh" status)"
+  drivers="$(sed -nE 's/.*Kernel driver in use: *//p' <<<"$status" | sort -u)"
+  if [[ "$drivers" != "vfio-pci" ]]; then
+    printf '%s\n' "$status" >&2
+    echo "GPU is not bound to vfio-pci: run 'mise run gpu:bind', reboot, then 'mise run up'" >&2
+    exit 1
+  fi
+else
+  step "2/7 GPU: disabled (TF_VAR_gpu_pci_addresses not set)"
+fi
+
+cd "$IAC"
+step "3/7 OpenTofu"
+tofu init -input=false
+tofu apply -input=false -auto-approve "$@"
+
+step "4/7 Talos inline manifests"
+k8s="$(tofu output -raw kubernetes_version)"
+if talosctl upgrade-k8s --to "$k8s" --dry-run 2>&1 | grep -E '^ <' | grep -qv 'unchanged'; then
+  talosctl upgrade-k8s --to "$k8s"
+else
+  echo "in sync"
+fi
+
+step "5/7 node Ready"
+kubectl wait --for=condition=Ready node --all --timeout=10m
+
+step "6/7 host DNS"
+"$SCRIPTS/dns-host.sh" setup
+
+step "7/7 idempotency"
+rc=0
+tofu plan -input=false -detailed-exitcode "$@" >/dev/null || rc=$?
+if [[ $rc -ne 0 ]]; then
+  echo "not idempotent: 'tofu plan' after apply exited $rc (2 = pending changes); run 'mise run tofu:plan'" >&2
+  exit 1
+fi
+echo "plan is empty"
+printf '\n[up] done: mise exec -- kubectl get nodes; mise exec -- flux get kustomizations\n'

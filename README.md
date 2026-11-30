@@ -33,7 +33,7 @@ The GPU is either for the host **or** for the VM, never both. Reserve it before 
 
 ```bash
 mise run gpu:status   # read-only: which driver holds the GPU
-mise run gpu:bind     # reserve for vfio-pci (sudo), then reboot, then create the VM with the GPU
+mise run gpu:bind     # reserve for vfio-pci (sudo), then reboot, then: TF_VAR_gpu_pci_addresses=... mise run up
 mise run gpu:unbind   # give back to the host drivers (sudo), then reboot
 ```
 
@@ -44,7 +44,9 @@ Prerequisite: mise and the project tools, installed per user (no sudo). See [doc
 
 ```bash
 mise trust && mise install
+mise run pre-commit:install   # git hooks: gitleaks on staged changes, renovate config validator
 mise run secrets:init    # project age key + local CA, see docs/guides/secrets.md
+mise run ca:trust        # trust the local CA on the host (sudo)
 ./scripts/run.sh setup   # install dependencies for detected stacks
 ./scripts/run.sh test    # run all tests
 ./scripts/run.sh help    # list commands
@@ -70,22 +72,27 @@ flowchart LR
 ```
 
 ```bash
-mise run tofu:init
-mise run tofu:apply                 # VM + Talos + Cilium + Flux (~5 min the first time)
+mise run up                         # secrets, VM, Talos, Cilium, OpenBao bootstrap, Flux, host DNS (~5 min the first time; sudo for DNS)
 mise exec -- kubectl get nodes      # ai-dev-node Ready
 mise exec -- flux get kustomizations
+mise run down                       # delete the VM (asks for confirmation)
 ```
+
+`mise run up` is idempotent: rerun it after any change. It also syncs Cilium/Flux/OpenBao
+inline manifests (`talosctl upgrade-k8s`) when Talos reports changes, and fails if
+`tofu plan` is not empty at the end. The `tofu:*` tasks remain for single steps.
 
 | Item | Value |
 |------|-------|
 | Node | `ai-dev-node`, `192.168.200.10`, 8 vCPU, 24 GiB RAM, 100 GiB disk |
 | Network | libvirt NAT `192.168.200.0/24`; `*.ai.local.test` resolves to the Gateway IP `192.168.200.200` |
 | Credentials | `.secrets/kubeconfig`, `.secrets/talosconfig` (exported by mise as `KUBECONFIG`, `TALOSCONFIG`) |
-| GPU | `mise run tofu:apply -- -var 'gpu_pci_addresses=["0000:01:00.0","0000:01:00.1"]'` after `gpu:bind` |
-| Remove | `mise run tofu:destroy` |
+| GPU | `TF_VAR_gpu_pci_addresses='["0000:01:00.0","0000:01:00.1"]' mise run up` after `gpu:bind` and a reboot |
+| Remove | `mise run down` |
 
 Details, Flux layers and troubleshooting: [docs/guides/vm-infrastructure.md](docs/guides/vm-infrastructure.md).
 OpenBao (secrets and CA: auto-unseal, self-initialization, admin access): [docs/guides/openbao.md](docs/guides/openbao.md).
+Network (address plan, ports, host and in-cluster DNS, Cilium): [docs/guides/network.md](docs/guides/network.md).
 
 ## Workflow
 1. Write an EARS requirement in `specs/requirements.md`

@@ -1,5 +1,8 @@
 # Toolchain for REQ-001 (T-001). Talos/Kubernetes clients match the pinned cluster versions.
 [tools]
+# Git hooks (.pre-commit-config.yaml)
+gitleaks = "8.28.0"
+pre-commit = "4.7.0"
 opentofu = "1.13.10"
 talosctl = "1.14.7"
 kubectl = "1.37.3"
@@ -17,9 +20,48 @@ CA_DOMAIN = "ai.local.test"
 KUBECONFIG = "{{config_root}}/.secrets/kubeconfig"
 TALOSCONFIG = "{{config_root}}/.secrets/talosconfig"
 
+# One command for the whole environment (REQ-001, T-007). Extra args go to tofu.
+[tasks.up]
+description = "Create or update everything: secrets, VM, Talos, Cilium, OpenBao bootstrap, Flux, host DNS; checks the plan ends empty"
+run = "scripts/up.sh"
+
+[tasks.down]
+description = "Delete the VM, volumes, pool and network (asks for confirmation; .secrets/ is kept)"
+run = "scripts/down.sh"
+
+[tasks."pre-commit:install"]
+description = "Install the git pre-commit hooks (gitleaks, renovate config validator)"
+run = "pre-commit install"
+
 [tasks."secrets:init"]
 description = "Create project age key, SOPS rules and local CA in .secrets/ (idempotent)"
 run = "scripts/secrets-init.sh"
+
+# Host split DNS for *.ai.local.test via the libvirt dnsmasq (REQ-002, T-008); setup/remove need sudo.
+[tasks."dns:host"]
+description = "Send *.ai.local.test lookups from the host to the libvirt dnsmasq (systemd-resolved, sudo)"
+run = "scripts/dns-host.sh setup"
+
+[tasks."dns:status"]
+description = "Show whether the host split DNS for *.ai.local.test is configured (read-only)"
+run = "scripts/dns-host.sh status"
+
+[tasks."dns:remove"]
+description = "Revert the host split DNS on the libvirt bridge (sudo)"
+run = "scripts/dns-host.sh remove"
+
+# Local CA in the host trust store (REQ-008, T-012). Debian/Ubuntu; trust/untrust need sudo.
+[tasks."ca:status"]
+description = "Show whether the host trusts the local CA (read-only)"
+run = "scripts/ca-trust.sh status"
+
+[tasks."ca:trust"]
+description = "Install the local CA (.secrets/ca.crt) in the host trust store (sudo)"
+run = "scripts/ca-trust.sh trust"
+
+[tasks."ca:untrust"]
+description = "Remove the local CA from the host trust store (sudo)"
+run = "scripts/ca-trust.sh untrust"
 
 # Optional GPU passthrough (REQ-007, T-003). Linux + initramfs-tools only; bind/unbind need sudo and a reboot.
 [tasks."gpu:status"]
