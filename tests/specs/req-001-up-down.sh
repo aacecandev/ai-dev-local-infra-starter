@@ -11,9 +11,14 @@ mkdir -p "$tmp/bin" "$tmp/scripts"
 fake() { printf '#!/usr/bin/env bash\necho "%s $*" >> "$LOG"\n%s\n' "$1" "${2:-}" > "$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
 fake tofu 'case "$1" in
   plan) exit "${PLAN_EXIT:-0}" ;;
-  output) echo 1.37.3 ;;
+  output) [[ -n "${OUTPUT_FAIL:-}" ]] && { echo "Error acquiring the state lock" >&2; exit 1; }
+    if [[ $* == *-json* ]]; then [[ -n "${STATE_GPU:-}" ]] && echo "{\"gpu_enabled\":{\"value\":$STATE_GPU}}" || echo "{}"
+    elif [[ $* == *gpu_enabled* ]]; then [[ -n "${STATE_GPU:-}" ]] || exit 1; echo "$STATE_GPU"
+    else echo 1.37.3; fi ;;
 esac'
-fake talosctl '[[ " $* " == *" --dry-run "* && -n "${DRYRUN_FAIL:-}" ]] && { echo "rpc error: unavailable" >&2; exit 1; }
+fake talosctl '[[ $1 == service && $2 == ext-nvidia-persistenced && $3 == restart && -n "${CDI_FIXED_BY_RESTART:-}" ]] && echo Finished > "$LOG.cdi"
+[[ $1 == service && $2 == ext-nvidia-cdi-gen ]] && { echo "STATE    $(cat "$LOG.cdi" 2>/dev/null || echo "${CDI_STATE:-Finished}")"; exit 0; }
+[[ " $* " == *" --dry-run "* && -n "${DRYRUN_FAIL:-}" ]] && { echo "rpc error: unavailable" >&2; exit 1; }
 [[ " $* " == *" --dry-run "* ]] && { printf " < %s\n" "${DRYRUN:-unchanged Service/x}"; for _ in $(seq "${DRYRUN_TAIL:-0}"); do echo " < unchanged ConfigMap/kube-system/x"; done; }; exit 0'
 fake kubectl 'if [[ $1 == get && $2 == crd ]]; then
   n=$(( $(cat "$LOG.kcrd" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$LOG.kcrd"
@@ -28,7 +33,7 @@ for s in secrets-init dns-host gpu-vfio; do
   chmod +x "$tmp/scripts/$s.sh"
 done
 export UP_POLL_SECONDS=0 LOG="$tmp/log" PATH="$tmp/bin:$PATH" UP_SCRIPTS_DIR="$tmp/scripts" UP_IAC_DIR="$tmp"
-run() { : > "$LOG"; rm -f "$LOG.kget" "$LOG.kcrd"; (cd "$tmp" && "$repo/scripts/$1" "${@:2}") > "$tmp/out" 2>&1; }
+run() { : > "$LOG"; rm -f "$LOG.kget" "$LOG.kcrd" "$LOG.cdi"; (cd "$tmp" && "$repo/scripts/$1" "${@:2}") > "$tmp/out" 2>&1; }
 fail=0
 t() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 order() { grep -oE '^(secrets-init|gpu-vfio|tofu init|tofu apply|talosctl upgrade-k8s|kubectl wait|dns-host setup|tofu plan)' "$LOG" | tr '\n' ',' ; }
@@ -76,6 +81,31 @@ GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
 t "GPU on vfio-pci lets up continue"     '[[ $rc == 0 ]] && grep -q "^tofu apply" "$LOG"'
 unset TF_VAR_ovmf_dir
 unset TF_VAR_gpu_pci_addresses
+
+# Switching GPU mode changes the Talos image: OpenTofu would delete the base image the running
+# VM disk is backed by. up must refuse before tofu apply.
+STATE_GPU=true run up.sh && rc=0 || rc=$?
+t "up refuses to drop the GPU from an existing cluster" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "mise run down" "$tmp/out"'
+export TF_VAR_gpu_pci_addresses='["0000:01:00.0"]' TF_VAR_ovmf_dir="$tmp/ovmf"
+STATE_GPU=false GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
+t "up refuses to add a GPU to an existing cluster" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "mise run down" "$tmp/out"'
+STATE_GPU=true GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
+t "same GPU mode as the cluster continues"     '[[ $rc == 0 ]] && grep -q "^tofu apply" "$LOG"'
+# First boot only: ext-nvidia-persistenced starts before the NVIDIA module finishes loading and
+# never creates /run/nvidia-persistenced, so ext-nvidia-cdi-gen retries forever.
+STATE_GPU=true CDI_STATE=Waiting CDI_FIXED_BY_RESTART=1 UP_NODE_TIMEOUT_POLLS=3 GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
+t "up restarts nvidia-persistenced when cdi-gen is stuck" '[[ $rc == 0 ]] && grep -q "^talosctl service ext-nvidia-persistenced restart" "$LOG"'
+STATE_GPU=true CDI_STATE=Finished GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
+t "no restart when cdi-gen finished"            '[[ $rc == 0 ]] && ! grep -q "ext-nvidia-persistenced restart" "$LOG"'
+STATE_GPU=true CDI_STATE=Waiting UP_NODE_TIMEOUT_POLLS=3 GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
+t "up fails when cdi-gen never finishes"        '[[ $rc != 0 ]] && grep -q "ext-nvidia-cdi-gen did not finish" "$tmp/out"'
+unset TF_VAR_gpu_pci_addresses TF_VAR_ovmf_dir
+run up.sh && rc=0 || rc=$?
+t "no NVIDIA service checks without GPU"         '! grep -q "^talosctl service" "$LOG"'
+OUTPUT_FAIL=1 run up.sh && rc=0 || rc=$?
+t "unreadable OpenTofu state stops up before apply" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "state lock" "$tmp/out"'
+STATE_GPU=false run up.sh && rc=0 || rc=$?
+t "same non-GPU mode continues"                 '[[ $rc == 0 ]] && grep -q "^tofu apply" "$LOG"'
 
 run down.sh || true
 t "down destroys with confirmation"      'grep -q "^tofu destroy" "$LOG" && ! grep -q "^tofu destroy.*-auto-approve" "$LOG"'

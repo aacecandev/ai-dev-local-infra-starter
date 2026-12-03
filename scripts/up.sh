@@ -2,9 +2,10 @@
 # REQ-001 / T-007 — One command from nothing to a running cluster (mise run up).
 # Idempotent: rerun it after any change; it ends by checking that OpenTofu has nothing left to do.
 #   1. secrets:init                    project secrets in .secrets/ (kept if present)
-#   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci; OVMF present
+#   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci; OVMF present;
+#                                      GPU mode must match the existing cluster
 #   3. tofu init + apply               VM, Talos, Cilium, OpenBao bootstrap, Flux
-#   4. wait for the node to be Ready
+#   4. wait for the node to be Ready (GPU: NVIDIA CDI spec generated)
 #   5. talosctl upgrade-k8s            only when Talos reports inline manifest changes
 #                                      (a config apply creates new objects but never updates them)
 #   6. dns:host                        host resolves *.ai.local.test (sudo)
@@ -43,6 +44,25 @@ else
   step "2/7 GPU: disabled (TF_VAR_gpu_pci_addresses not set)"
 fi
 
+# GPU mode selects the Talos image (NVIDIA extensions). Switching it on an existing cluster makes
+# OpenTofu delete the base image the running VM disk is backed by, and then fail: the VM would not
+# boot again. Only a new cluster can change mode.
+want=false
+[[ -n "$gpu" && "$gpu" != "[]" ]] && want=true
+# Fail closed: an unreadable state (lock, backend error) must not look like "no cluster".
+if ! outputs="$(cd "$IAC" && tofu output -json 2>&1)"; then
+  printf '%s\n' "$outputs" >&2
+  echo "cannot read the OpenTofu state to check the GPU mode" >&2
+  exit 1
+fi
+have=""
+[[ "$outputs" == *'"gpu_enabled"'* ]] && have="$(cd "$IAC" && tofu output -raw gpu_enabled)"
+if [[ -n "$have" && "$have" != "$want" ]]; then
+  echo "the cluster was created with gpu_enabled=$have, this run asks for $want." >&2
+  echo "GPU mode cannot change on an existing cluster: run 'mise run down', then 'mise run up' in the new mode (cluster data is lost)." >&2
+  exit 1
+fi
+
 cd "$IAC"
 step "3/7 OpenTofu"
 tofu init -input=false
@@ -65,13 +85,32 @@ node_registered() { [[ -n "$(kubectl get nodes -o name 2>/dev/null)" ]]; }
 poll "node never registered with the API server" node_registered
 kubectl wait --for=condition=Ready node --all --timeout=10m
 
+# GPU, first boot only: Talos loads the NVIDIA module while applying the config, and
+# ext-nvidia-persistenced can start before the module is ready. It then never creates
+# /run/nvidia-persistenced and ext-nvidia-cdi-gen retries forever. One restart fixes it.
+cdi_finished() { talosctl service ext-nvidia-cdi-gen 2>/dev/null | awk '$1 == "STATE" && $2 == "Finished" {f = 1} END {exit !f}'; }
+cdi_settled() {
+  local polls="${UP_NODE_TIMEOUT_POLLS:-120}"
+  until cdi_finished; do
+    polls=$((polls - 1))
+    (( polls > 0 )) || return 1
+    sleep "${UP_POLL_SECONDS:-5}"
+  done
+}
+if [[ "$want" == true ]] && ! cdi_settled; then
+  echo "ext-nvidia-cdi-gen is stuck: restarting ext-nvidia-persistenced"
+  talosctl service ext-nvidia-persistenced restart
+  cdi_settled || { echo "ext-nvidia-cdi-gen did not finish: check 'talosctl logs ext-nvidia-persistenced'" >&2; exit 1; }
+fi
+
 step "5/7 Talos inline manifests"
 k8s="$(tofu output -raw kubernetes_version)"
 # No grep -q in a pipeline: with pipefail, closing the pipe early kills the writer with
 # SIGPIPE and a pending change looked like "in sync". awk reads the whole dry-run.
 # Runs after the node is Ready: the dry-run needs the API server, and the Flux CRDs for the
 # inline Flux objects (the Flux Operator installs them shortly after the bootstrap).
-poll "Flux CRDs never appeared" kubectl get crd kustomizations.kustomize.toolkit.fluxcd.io -o name
+flux_crds() { kubectl get crd kustomizations.kustomize.toolkit.fluxcd.io -o name >/dev/null 2>&1; }
+poll "Flux CRDs never appeared" flux_crds
 if ! dryrun="$(talosctl upgrade-k8s --to "$k8s" --dry-run 2>&1)"; then
   printf '%s\n' "$dryrun" | tail -5 >&2
   echo "talosctl upgrade-k8s --dry-run failed" >&2
