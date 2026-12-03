@@ -25,6 +25,11 @@ run "control_plane_config_without_gpu" {
   command = plan
 
   assert {
+    condition     = !contains(keys(local.base_patch_docs[2].labels), "nvidia.com/gpu.present")
+    error_message = "no GPU label without GPU"
+  }
+
+  assert {
     condition     = data.talos_machine_configuration.this.cluster_endpoint == "https://192.168.200.10:6443"
     error_message = "cluster endpoint must be the node IP"
   }
@@ -91,5 +96,10 @@ run "gpu_loads_nvidia_modules" {
   assert {
     condition     = toset([for m in yamldecode(local.gpu_patch).machine.kernel.modules : m.name]) == toset(["nvidia", "nvidia_uvm", "nvidia_drm", "nvidia_modeset"])
     error_message = "GPU patch must load the NVIDIA kernel modules"
+  }
+  assert {
+    # The nvidia-device-plugin DaemonSet only runs on nodes with this label (or NFD labels).
+    condition     = local.base_patch_docs[2].labels["nvidia.com/gpu.present"] == "true"
+    error_message = "GPU node must carry nvidia.com/gpu.present=true"
   }
 }
