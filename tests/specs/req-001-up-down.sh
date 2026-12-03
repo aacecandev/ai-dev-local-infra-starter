@@ -13,7 +13,7 @@ fake tofu 'case "$1" in
   plan) exit "${PLAN_EXIT:-0}" ;;
   output) echo 1.37.3 ;;
 esac'
-fake talosctl '[[ " $* " == *" --dry-run "* ]] && printf " < %s\n" "${DRYRUN:-unchanged Service/x}"; exit 0'
+fake talosctl '[[ " $* " == *" --dry-run "* ]] && { printf " < %s\n" "${DRYRUN:-unchanged Service/x}"; for _ in $(seq "${DRYRUN_TAIL:-0}"); do echo " < unchanged ConfigMap/kube-system/x"; done; }; exit 0'
 fake kubectl 'if [[ $1 == get ]]; then
   n=$(( $(cat "$LOG.kget" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$LOG.kget"
   (( n > ${KUBE_DOWN_POLLS:-0} )) || { echo "connection refused" >&2; exit 1; }
@@ -44,6 +44,11 @@ t "up gives up when the node never registers" '[[ $rc != 0 ]] && ! grep -q "^kub
 
 DRYRUN="configured FluxInstance/flux-system/flux" run up.sh || true
 t "manifest sync runs when Talos reports changes" '[[ $(grep -c "^talosctl upgrade-k8s" "$LOG") == 2 ]] && grep -q "^talosctl upgrade-k8s --to 1.37.3$" "$LOG"'
+
+# Real dry-runs print hundreds of lines after the first change: grep -q stops reading early and,
+# under pipefail, the SIGPIPE of the writer must not turn a change into "in sync".
+DRYRUN="configured FluxInstance/flux-system/flux" DRYRUN_TAIL=20000 run up.sh || true
+t "manifest sync runs when the change is followed by a long dry-run" '[[ $(grep -c "^talosctl upgrade-k8s" "$LOG") == 2 ]]'
 
 PLAN_EXIT=2 run up.sh && rc=0 || rc=$?
 t "non-empty plan after apply fails up"  '[[ $rc != 0 ]] && grep -q "not idempotent" "$tmp/out"'

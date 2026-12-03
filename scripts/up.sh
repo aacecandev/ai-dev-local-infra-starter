@@ -50,7 +50,10 @@ tofu apply -input=false -auto-approve "$@"
 
 step "4/7 Talos inline manifests"
 k8s="$(tofu output -raw kubernetes_version)"
-if talosctl upgrade-k8s --to "$k8s" --dry-run 2>&1 | grep -E '^ <' | grep -qv 'unchanged'; then
+# No grep -q in a pipeline: with pipefail, closing the pipe early kills the writer with
+# SIGPIPE and a pending change looked like "in sync". awk reads the whole dry-run.
+dryrun="$(talosctl upgrade-k8s --to "$k8s" --dry-run 2>&1)"
+if awk '/^ </ && !/unchanged/ {found = 1} END {exit !found}' <<<"$dryrun"; then
   talosctl upgrade-k8s --to "$k8s"
 else
   echo "in sync"
