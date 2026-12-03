@@ -2,7 +2,7 @@
 # REQ-001 / T-007 — One command from nothing to a running cluster (mise run up).
 # Idempotent: rerun it after any change; it ends by checking that OpenTofu has nothing left to do.
 #   1. secrets:init                    project secrets in .secrets/ (kept if present)
-#   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci
+#   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci; OVMF present
 #   3. tofu init + apply               VM, Talos, Cilium, OpenBao bootstrap, Flux
 #   4. talosctl upgrade-k8s            only when Talos reports inline manifest changes
 #                                      (a config apply creates new objects but never updates them)
@@ -12,7 +12,7 @@
 # Extra arguments go to tofu apply/plan, e.g. -var flux_ref=refs/heads/<branch>.
 # GPU: export TF_VAR_gpu_pci_addresses='["0000:01:00.0","0000:01:00.1"]' after mise run gpu:bind.
 #
-# Test overrides: UP_SCRIPTS_DIR, UP_IAC_DIR.
+# Test overrides: UP_SCRIPTS_DIR, UP_IAC_DIR, UP_POLL_SECONDS, UP_NODE_TIMEOUT_POLLS.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,6 +34,11 @@ if [[ -n "$gpu" && "$gpu" != "[]" ]]; then
     echo "GPU is not bound to vfio-pci: run 'mise run gpu:bind', reboot, then 'mise run up'" >&2
     exit 1
   fi
+  # With a GPU the VM boots with UEFI (OVMF); SeaBIOS cannot map the GPU's large BAR.
+  ovmf="${TF_VAR_ovmf_dir:-/usr/share/OVMF}"
+  for f in OVMF_CODE_4M.fd OVMF_VARS_4M.fd; do
+    [[ -f "$ovmf/$f" ]] || { echo "missing $ovmf/$f: install the ovmf package (sudo apt install ovmf)" >&2; exit 1; }
+  done
 else
   step "2/7 GPU: disabled (TF_VAR_gpu_pci_addresses not set)"
 fi
@@ -52,6 +57,14 @@ else
 fi
 
 step "5/7 node Ready"
+# Right after the bootstrap the API server is not up yet and the node is not registered:
+# kubectl wait fails at once in both cases, so poll first (up to 10 min by default).
+polls="${UP_NODE_TIMEOUT_POLLS:-120}"
+until [[ -n "$(kubectl get nodes -o name 2>/dev/null)" ]]; do
+  polls=$((polls - 1))
+  (( polls > 0 )) || { echo "node never registered with the API server" >&2; exit 1; }
+  sleep "${UP_POLL_SECONDS:-5}"
+done
 kubectl wait --for=condition=Ready node --all --timeout=10m
 
 step "6/7 host DNS"

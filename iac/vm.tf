@@ -72,6 +72,16 @@ resource "libvirt_domain" "node" {
     type_arch    = "x86_64"
     type_machine = "q35"
     boot_devices = [{ dev = "hd" }]
+
+    # With a GPU, boot with UEFI (OVMF): SeaBIOS cannot map the large 64-bit BAR of modern
+    # GPUs (16 GiB on an RTX 5080) and the VM hangs before Talos starts.
+    loader          = local.gpu_enabled ? "${var.ovmf_dir}/OVMF_CODE_4M.fd" : null
+    loader_type     = local.gpu_enabled ? "pflash" : null
+    loader_readonly = local.gpu_enabled ? "yes" : null
+    nv_ram = local.gpu_enabled ? {
+      nv_ram   = "/var/lib/libvirt/qemu/nvram/${var.name}-node_VARS.fd"
+      template = "${var.ovmf_dir}/OVMF_VARS_4M.fd"
+    } : null
   }
 
   features = {

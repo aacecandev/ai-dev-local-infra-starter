@@ -90,9 +90,10 @@ All requirements use EARS syntax with brackets. Template:
 - **Acceptance Criteria:**
   1. Documented mise tasks bind and unbind the GPU (`gpu:bind`, `gpu:unbind`) and report its state (`gpu:status`).
   2. Inside the cluster, the GPU is visible to a test pod.
+  3. When a GPU is attached, the VM boots with UEFI (OVMF) and `mise run up` checks that OVMF is installed before creating it. (added 2026-12-03)
 - **Priority:** MVP
 - **Notes:** Documentation for the task lives in docs/guides/.
-- **Tests:** _pending_
+- **Tests:** `tests/specs/req-007-gpu-vfio.sh`, `iac/tests/vm.tftest.hcl` (`gpu_enabled`), `tests/specs/req-001-up-down.sh` (GPU checks)
 
 ### REQ-008: TLS for all endpoints
 - **Pattern:** Ubiquitous

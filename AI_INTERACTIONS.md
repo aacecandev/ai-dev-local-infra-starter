@@ -103,3 +103,10 @@
 **Result:** ✅ UI 403 without token, 200 with it over verified TLS; clone/commit/push to Gitea from the pod with TLS verification on.
 **Spec Updated:** specs/tasks.md T-017, T-018, T-021 done; T-019 postponed with T-016
 **Commit:** 78214b1, d00fbac, e964d73 (bucket commit 4b4bd41 reverted)
+
+## 2026-12-03 - T-025 GPU VM boot with UEFI; up waits for the API
+**H:** `mise run up` with the GPU failed: Talos unreachable on :50000, then `kubectl wait` refused on :6443.
+**AI:** Found no DHCP lease and a QEMU `vfio_container_dma_map` error on the 16 GiB BAR; a manual OVMF boot got a lease in 20 s. The VM now boots with OVMF when a GPU is attached, `up` checks OVMF and polls until the node registers. Tests first (tofu test, up/down spec), docs in gpu-passthrough.md.
+**Result:** ✅ tofu test 11/11, `./scripts/run.sh test` green; live node registered with the GPU attached.
+**Spec Updated:** REQ-007 (criterion 3, tests), design decision, T-025
+**Commit:** see PR

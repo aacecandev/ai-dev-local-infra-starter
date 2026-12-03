@@ -14,13 +14,17 @@ fake tofu 'case "$1" in
   output) echo 1.37.3 ;;
 esac'
 fake talosctl '[[ " $* " == *" --dry-run "* ]] && printf " < %s\n" "${DRYRUN:-unchanged Service/x}"; exit 0'
-fake kubectl
+fake kubectl 'if [[ $1 == get ]]; then
+  n=$(( $(cat "$LOG.kget" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$LOG.kget"
+  (( n > ${KUBE_DOWN_POLLS:-0} )) || { echo "connection refused" >&2; exit 1; }
+  echo node/ai-dev-node
+fi'
 for s in secrets-init dns-host gpu-vfio; do
   printf '#!/usr/bin/env bash\necho "%s $*" >> "$LOG"\n[[ "%s" == gpu-vfio ]] && printf "%%s\\n" "${GPU_STATUS:-}"\nexit 0\n' "$s" "$s" > "$tmp/scripts/$s.sh"
   chmod +x "$tmp/scripts/$s.sh"
 done
-export LOG="$tmp/log" PATH="$tmp/bin:$PATH" UP_SCRIPTS_DIR="$tmp/scripts" UP_IAC_DIR="$tmp"
-run() { : > "$LOG"; (cd "$tmp" && "$repo/scripts/$1" "${@:2}") > "$tmp/out" 2>&1; }
+export UP_POLL_SECONDS=0 LOG="$tmp/log" PATH="$tmp/bin:$PATH" UP_SCRIPTS_DIR="$tmp/scripts" UP_IAC_DIR="$tmp"
+run() { : > "$LOG"; rm -f "$LOG.kget"; (cd "$tmp" && "$repo/scripts/$1" "${@:2}") > "$tmp/out" 2>&1; }
 fail=0
 t() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 order() { grep -oE '^(secrets-init|gpu-vfio|tofu init|tofu apply|talosctl upgrade-k8s|kubectl wait|dns-host setup|tofu plan)' "$LOG" | tr '\n' ',' ; }
@@ -33,6 +37,11 @@ t "apply needs no confirmation"         'grep -q "^tofu apply.*-auto-approve" "$
 t "no GPU check without GPU"            '! grep -q "^gpu-vfio" "$LOG"'
 t "manifest sync skipped when unchanged" '[[ $(grep -c "^talosctl upgrade-k8s" "$LOG") == 1 ]]'
 
+KUBE_DOWN_POLLS=3 run up.sh && rc=0 || rc=$?
+t "up waits for the API and the node to register before kubectl wait" '[[ $rc == 0 ]] && [[ $(grep -c "^kubectl get" "$LOG") == 4 ]] && grep -q "^kubectl wait" "$LOG"'
+KUBE_DOWN_POLLS=1000 UP_NODE_TIMEOUT_POLLS=5 run up.sh && rc=0 || rc=$?
+t "up gives up when the node never registers" '[[ $rc != 0 ]] && ! grep -q "^kubectl wait" "$LOG" && grep -q "never registered" "$tmp/out"'
+
 DRYRUN="configured FluxInstance/flux-system/flux" run up.sh || true
 t "manifest sync runs when Talos reports changes" '[[ $(grep -c "^talosctl upgrade-k8s" "$LOG") == 2 ]] && grep -q "^talosctl upgrade-k8s --to 1.37.3$" "$LOG"'
 
@@ -42,8 +51,15 @@ t "non-empty plan after apply fails up"  '[[ $rc != 0 ]] && grep -q "not idempot
 export TF_VAR_gpu_pci_addresses='["0000:01:00.0"]'
 GPU_STATUS=$'01:00.0 VGA\n\tKernel driver in use: nvidia' run up.sh && rc=0 || rc=$?
 t "GPU not on vfio-pci stops up before tofu" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "gpu:bind" "$tmp/out"'
-GPU_STATUS=$'01:00.0 VGA\n\tKernel driver in use: vfio-pci\n01:00.1 Audio\n\tKernel driver in use: vfio-pci' run up.sh && rc=0 || rc=$?
+VFIO=$'01:00.0 VGA\n\tKernel driver in use: vfio-pci\n01:00.1 Audio\n\tKernel driver in use: vfio-pci'
+export TF_VAR_ovmf_dir="$tmp/no-ovmf"
+GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
+t "GPU without OVMF stops up before tofu" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "ovmf" "$tmp/out"'
+mkdir -p "$tmp/ovmf" && touch "$tmp/ovmf/OVMF_CODE_4M.fd" "$tmp/ovmf/OVMF_VARS_4M.fd"
+export TF_VAR_ovmf_dir="$tmp/ovmf"
+GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
 t "GPU on vfio-pci lets up continue"     '[[ $rc == 0 ]] && grep -q "^tofu apply" "$LOG"'
+unset TF_VAR_ovmf_dir
 unset TF_VAR_gpu_pci_addresses
 
 run down.sh || true

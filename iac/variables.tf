@@ -93,6 +93,12 @@ variable "gpu_pci_addresses" {
   }
 }
 
+variable "ovmf_dir" {
+  description = "Host directory with the OVMF UEFI firmware (Debian/Ubuntu package ovmf), used when a GPU is passed through (REQ-007)."
+  type        = string
+  default     = "/usr/share/OVMF"
+}
+
 variable "flux_repository_url" {
   description = "Public Git repository Flux syncs (REQ-001)."
   type        = string
