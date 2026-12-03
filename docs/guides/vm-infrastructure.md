@@ -85,13 +85,14 @@ The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machin
 
 ## Flux layers
 
-`kubernetes/flux/cluster/layers.yaml` declares one Flux `Kustomization` per layer. Each one has
+`kubernetes/flux/cluster/layers.yaml` declares one Flux `Kustomization` per layer, except
+`infra-gpu`, which OpenTofu adds only in GPU mode (`iac/flux.tf`). Each one has
 `wait: true`, so a layer reconciles only after the one it `dependsOn` is healthy:
 
 | Layer | Path | Depends on |
 |-------|------|------------|
 | `infra-base` | `kubernetes/infra-base` (Cilium LB IP pool `.200`-`.250`, L2 announcements; OpenEBS hostpath default StorageClass) | - |
-| `infra-gpu` | `kubernetes/infra-gpu` | `infra-base` |
+| `infra-gpu` | `kubernetes/infra-gpu` (GPU mode only: NVIDIA device plugin, time slicing, see [gpu-passthrough.md](gpu-passthrough.md)) | `infra-base` |
 | `infra-platform` | `kubernetes/infra-platform` (OpenBao, see [openbao.md](openbao.md); External Secrets; cert-manager; CloudNativePG operator) | `infra-base` |
 | `platform-config` | `kubernetes/platform-config` | `infra-platform` |
 | `apps` | `kubernetes/apps` | `platform-config` |

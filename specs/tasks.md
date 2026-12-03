@@ -26,7 +26,8 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-019 | REQ-004 | Jupyter ↔ RustFS: ExternalSecret with S3 credentials as env | T-016, T-018 | todo | postponed with the RustFS bucket (T-016) |
 | T-020 | REQ-005 | Jupyter ↔ OpenBao: Kubernetes auth role + policy scoped to Jupyter path | T-013, T-018 | todo | |
 | T-021 | REQ-006 | Jupyter ↔ Gitea: ExternalSecret with token + git credential helper | T-017, T-018 | done | d00fbac (token via credential helper) |
-| T-022 | REQ-007 | [opt-in] infra-gpu: NVIDIA device plugin with time slicing; Jupyter requests `nvidia.com/gpu` when enabled | T-004, T-018 | todo | |
+| T-022 | REQ-007 | [opt-in] infra-gpu: NVIDIA device plugin with time slicing; layer declared by OpenTofu only in GPU mode | T-004 | done | e76e594, ffde7d4, 8d3e1c8, 2298a55 (PR #13) |
 | T-023 | REQ-002 | infra-base: Cilium `CiliumLoadBalancerIPPool` (`.200`-`.250` of the libvirt network) and `CiliumL2AnnouncementPolicy` (need Cilium CRDs, so after T-009) | T-006, T-009 | done | 29abc01 (PR #2) |
 | T-024 | REQ-002 | [research] Expandable volumes: evaluate OpenEBS LVM LocalPV on a second VM disk (how to create the volume group on Talos 1.14 without LVM tools, chart `lvm-localpv`, `allowVolumeExpansion`); compare with XFS quotas on `openebs-hostpath`. Output: recommendation in `specs/design.md` | T-010 | todo | |
 | T-025 | REQ-007, REQ-001 | GPU VM boots with UEFI (OVMF) instead of SeaBIOS (large GPU BAR); `up` checks OVMF and waits for the API server and node registration before `kubectl wait` | T-004, T-007 | done | 39f2326, 9841981 |
+| T-026 | REQ-007, REQ-003 | [opt-in] JupyterLab requests `nvidia.com/gpu` with the `nvidia` RuntimeClass in GPU mode | T-022, T-018 | todo | |

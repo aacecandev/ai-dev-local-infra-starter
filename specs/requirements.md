@@ -93,7 +93,8 @@ All requirements use EARS syntax with brackets. Template:
   3. When a GPU is attached, the VM boots with UEFI (OVMF) and `mise run up` checks that OVMF is installed before creating it. (added 2026-12-03)
 - **Priority:** MVP
 - **Notes:** Documentation for the task lives in docs/guides/.
-- **Tests:** `tests/specs/req-007-gpu-vfio.sh`, `iac/tests/vm.tftest.hcl` (`gpu_enabled`), `tests/specs/req-001-up-down.sh` (GPU checks)
+  4. Where the GPU is enabled, the system shall [advertise it as `gpu_time_slices` time-sliced `nvidia.com/gpu` units (default 4)]; without a GPU no GPU component is installed. (added 2026-12-04)
+- **Tests:** `tests/specs/req-007-gpu-vfio.sh`, `tests/specs/req-007-infra-gpu.sh`, `iac/tests/vm.tftest.hcl` (`gpu_enabled`), `iac/tests/flux.tftest.hcl` (`gpu_layer_only_with_gpu`), `iac/tests/talos.tftest.hcl` (GPU label), `tests/specs/req-001-up-down.sh` (GPU checks)
 
 ### REQ-008: TLS for all endpoints
 - **Pattern:** Ubiquitous
