@@ -96,3 +96,10 @@
 **Result:** ✅ both PushSecrets Ready; values match the Kubernetes Secrets (hash); as the ESO identity, writing `secret/platform/...` is allowed and `secret/other/...` is denied.
 **Spec Updated:** specs/design.md, specs/tasks.md T-016, T-017
 **Commit:** 4baef05, cfd89e1
+
+## 2026-11-30 - T-017 token, T-018 JupyterLab, T-021 git
+**H:** T-018 with access to Gitea (git pull/push) and RustFS; later: stop creating the bucket, just deploy JupyterLab.
+**AI:** Gitea provisioning Job (user `jupyter`, API token in a Secret, copied to OpenBao); JupyterLab with the token from OpenBao via ExternalSecret and a git credential helper, local CA in the trust bundle. The RustFS bucket Job was built and worked (admin API via curl SigV4) but was reverted on request, together with the S3 wiring. Fixed live: `enableServiceLinks: false` (the `jupyter` Service injected JUPYTER_PORT=tcp://..., which crashed Jupyter).
+**Result:** ✅ UI 403 without token, 200 with it over verified TLS; clone/commit/push to Gitea from the pod with TLS verification on.
+**Spec Updated:** specs/tasks.md T-017, T-018, T-021 done; T-019 postponed with T-016
+**Commit:** 78214b1, d00fbac, e964d73 (bucket commit 4b4bd41 reverted)

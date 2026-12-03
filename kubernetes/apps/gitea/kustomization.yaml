@@ -9,3 +9,5 @@ resources:
   - helmrelease.yaml
   - httproute.yaml
   - pushsecret.yaml
+  - jupyter-credentials.yaml
+  - gitea-provision.yaml
