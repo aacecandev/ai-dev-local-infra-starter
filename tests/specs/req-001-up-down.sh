@@ -13,8 +13,12 @@ fake tofu 'case "$1" in
   plan) exit "${PLAN_EXIT:-0}" ;;
   output) echo 1.37.3 ;;
 esac'
-fake talosctl '[[ " $* " == *" --dry-run "* ]] && { printf " < %s\n" "${DRYRUN:-unchanged Service/x}"; for _ in $(seq "${DRYRUN_TAIL:-0}"); do echo " < unchanged ConfigMap/kube-system/x"; done; }; exit 0'
-fake kubectl 'if [[ $1 == get ]]; then
+fake talosctl '[[ " $* " == *" --dry-run "* && -n "${DRYRUN_FAIL:-}" ]] && { echo "rpc error: unavailable" >&2; exit 1; }
+[[ " $* " == *" --dry-run "* ]] && { printf " < %s\n" "${DRYRUN:-unchanged Service/x}"; for _ in $(seq "${DRYRUN_TAIL:-0}"); do echo " < unchanged ConfigMap/kube-system/x"; done; }; exit 0'
+fake kubectl 'if [[ $1 == get && $2 == crd ]]; then
+  n=$(( $(cat "$LOG.kcrd" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$LOG.kcrd"
+  (( n > ${CRD_MISSING_POLLS:-0} )) || exit 1
+elif [[ $1 == get ]]; then
   n=$(( $(cat "$LOG.kget" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$LOG.kget"
   (( n > ${KUBE_DOWN_POLLS:-0} )) || { echo "connection refused" >&2; exit 1; }
   echo node/ai-dev-node
@@ -24,7 +28,7 @@ for s in secrets-init dns-host gpu-vfio; do
   chmod +x "$tmp/scripts/$s.sh"
 done
 export UP_POLL_SECONDS=0 LOG="$tmp/log" PATH="$tmp/bin:$PATH" UP_SCRIPTS_DIR="$tmp/scripts" UP_IAC_DIR="$tmp"
-run() { : > "$LOG"; rm -f "$LOG.kget"; (cd "$tmp" && "$repo/scripts/$1" "${@:2}") > "$tmp/out" 2>&1; }
+run() { : > "$LOG"; rm -f "$LOG.kget" "$LOG.kcrd"; (cd "$tmp" && "$repo/scripts/$1" "${@:2}") > "$tmp/out" 2>&1; }
 fail=0
 t() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 order() { grep -oE '^(secrets-init|gpu-vfio|tofu init|tofu apply|talosctl upgrade-k8s|kubectl wait|dns-host setup|tofu plan)' "$LOG" | tr '\n' ',' ; }
@@ -32,13 +36,13 @@ order() { grep -oE '^(secrets-init|gpu-vfio|tofu init|tofu apply|talosctl upgrad
 unset TF_VAR_gpu_pci_addresses
 run up.sh && rc=0 || rc=$?
 t "up succeeds"                         '[[ $rc == 0 ]]'
-t "up runs the steps in order"          '[[ $(order) == "secrets-init,tofu init,tofu apply,talosctl upgrade-k8s,kubectl wait,dns-host setup,tofu plan," ]]'
+t "up runs the steps in order"          '[[ $(order) == "secrets-init,tofu init,tofu apply,kubectl wait,talosctl upgrade-k8s,dns-host setup,tofu plan," ]]'
 t "apply needs no confirmation"         'grep -q "^tofu apply.*-auto-approve" "$LOG"'
 t "no GPU check without GPU"            '! grep -q "^gpu-vfio" "$LOG"'
 t "manifest sync skipped when unchanged" '[[ $(grep -c "^talosctl upgrade-k8s" "$LOG") == 1 ]]'
 
 KUBE_DOWN_POLLS=3 run up.sh && rc=0 || rc=$?
-t "up waits for the API and the node to register before kubectl wait" '[[ $rc == 0 ]] && [[ $(grep -c "^kubectl get" "$LOG") == 4 ]] && grep -q "^kubectl wait" "$LOG"'
+t "up waits for the API and the node to register before kubectl wait" '[[ $rc == 0 ]] && [[ $(grep -c "^kubectl get nodes" "$LOG") == 4 ]] && grep -q "^kubectl wait" "$LOG"'
 KUBE_DOWN_POLLS=1000 UP_NODE_TIMEOUT_POLLS=5 run up.sh && rc=0 || rc=$?
 t "up gives up when the node never registers" '[[ $rc != 0 ]] && ! grep -q "^kubectl wait" "$LOG" && grep -q "never registered" "$tmp/out"'
 
@@ -49,6 +53,12 @@ t "manifest sync runs when Talos reports changes" '[[ $(grep -c "^talosctl upgra
 # under pipefail, the SIGPIPE of the writer must not turn a change into "in sync".
 DRYRUN="configured FluxInstance/flux-system/flux" DRYRUN_TAIL=20000 run up.sh || true
 t "manifest sync runs when the change is followed by a long dry-run" '[[ $(grep -c "^talosctl upgrade-k8s" "$LOG") == 2 ]]'
+
+CRD_MISSING_POLLS=3 run up.sh && rc=0 || rc=$?
+t "up waits for the Flux CRDs before the manifest dry-run" '[[ $rc == 0 ]] && [[ $(grep -c "^kubectl get crd" "$LOG") == 4 ]] && [[ $(grep -n "^kubectl get crd" "$LOG" | tail -1 | cut -d: -f1) -lt $(grep -n "^talosctl upgrade-k8s" "$LOG" | head -1 | cut -d: -f1) ]]'
+
+DRYRUN_FAIL=1 run up.sh && rc=0 || rc=$?
+t "failing dry-run stops up with a message" '[[ $rc != 0 ]] && grep -q "talosctl upgrade-k8s --dry-run failed" "$tmp/out" && grep -q "rpc error" "$tmp/out"'
 
 PLAN_EXIT=2 run up.sh && rc=0 || rc=$?
 t "non-empty plan after apply fails up"  '[[ $rc != 0 ]] && grep -q "not idempotent" "$tmp/out"'

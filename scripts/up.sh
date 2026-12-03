@@ -4,9 +4,9 @@
 #   1. secrets:init                    project secrets in .secrets/ (kept if present)
 #   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci; OVMF present
 #   3. tofu init + apply               VM, Talos, Cilium, OpenBao bootstrap, Flux
-#   4. talosctl upgrade-k8s            only when Talos reports inline manifest changes
+#   4. wait for the node to be Ready
+#   5. talosctl upgrade-k8s            only when Talos reports inline manifest changes
 #                                      (a config apply creates new objects but never updates them)
-#   5. wait for the node to be Ready
 #   6. dns:host                        host resolves *.ai.local.test (sudo)
 #   7. tofu plan                       must be empty
 # Extra arguments go to tofu apply/plan, e.g. -var flux_ref=refs/heads/<branch>.
@@ -48,27 +48,40 @@ step "3/7 OpenTofu"
 tofu init -input=false
 tofu apply -input=false -auto-approve "$@"
 
-step "4/7 Talos inline manifests"
+step "4/7 node Ready"
+# Right after the bootstrap the API server is not up yet and the node is not registered:
+# kubectl wait fails at once in both cases, so poll first (up to 10 min by default).
+# poll <error message> <command...>: retry every UP_POLL_SECONDS, give up after UP_NODE_TIMEOUT_POLLS.
+poll() {
+  local msg="$1" polls="${UP_NODE_TIMEOUT_POLLS:-120}"
+  shift
+  until "$@"; do
+    polls=$((polls - 1))
+    (( polls > 0 )) || { echo "$msg" >&2; exit 1; }
+    sleep "${UP_POLL_SECONDS:-5}"
+  done
+}
+node_registered() { [[ -n "$(kubectl get nodes -o name 2>/dev/null)" ]]; }
+poll "node never registered with the API server" node_registered
+kubectl wait --for=condition=Ready node --all --timeout=10m
+
+step "5/7 Talos inline manifests"
 k8s="$(tofu output -raw kubernetes_version)"
 # No grep -q in a pipeline: with pipefail, closing the pipe early kills the writer with
 # SIGPIPE and a pending change looked like "in sync". awk reads the whole dry-run.
-dryrun="$(talosctl upgrade-k8s --to "$k8s" --dry-run 2>&1)"
+# Runs after the node is Ready: the dry-run needs the API server, and the Flux CRDs for the
+# inline Flux objects (the Flux Operator installs them shortly after the bootstrap).
+poll "Flux CRDs never appeared" kubectl get crd kustomizations.kustomize.toolkit.fluxcd.io -o name
+if ! dryrun="$(talosctl upgrade-k8s --to "$k8s" --dry-run 2>&1)"; then
+  printf '%s\n' "$dryrun" | tail -5 >&2
+  echo "talosctl upgrade-k8s --dry-run failed" >&2
+  exit 1
+fi
 if awk '/^ </ && !/unchanged/ {found = 1} END {exit !found}' <<<"$dryrun"; then
   talosctl upgrade-k8s --to "$k8s"
 else
   echo "in sync"
 fi
-
-step "5/7 node Ready"
-# Right after the bootstrap the API server is not up yet and the node is not registered:
-# kubectl wait fails at once in both cases, so poll first (up to 10 min by default).
-polls="${UP_NODE_TIMEOUT_POLLS:-120}"
-until [[ -n "$(kubectl get nodes -o name 2>/dev/null)" ]]; do
-  polls=$((polls - 1))
-  (( polls > 0 )) || { echo "node never registered with the API server" >&2; exit 1; }
-  sleep "${UP_POLL_SECONDS:-5}"
-done
-kubectl wait --for=condition=Ready node --all --timeout=10m
 
 step "6/7 host DNS"
 "$SCRIPTS/dns-host.sh" setup
