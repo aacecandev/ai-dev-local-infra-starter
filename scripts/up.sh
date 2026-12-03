@@ -49,7 +49,15 @@ fi
 # boot again. Only a new cluster can change mode.
 want=false
 [[ -n "$gpu" && "$gpu" != "[]" ]] && want=true
-if have="$(cd "$IAC" && tofu output -raw gpu_enabled 2>/dev/null)" && [[ "$have" != "$want" ]]; then
+# Fail closed: an unreadable state (lock, backend error) must not look like "no cluster".
+if ! outputs="$(cd "$IAC" && tofu output -json 2>&1)"; then
+  printf '%s\n' "$outputs" >&2
+  echo "cannot read the OpenTofu state to check the GPU mode" >&2
+  exit 1
+fi
+have=""
+[[ "$outputs" == *'"gpu_enabled"'* ]] && have="$(cd "$IAC" && tofu output -raw gpu_enabled)"
+if [[ -n "$have" && "$have" != "$want" ]]; then
   echo "the cluster was created with gpu_enabled=$have, this run asks for $want." >&2
   echo "GPU mode cannot change on an existing cluster: run 'mise run down', then 'mise run up' in the new mode (cluster data is lost)." >&2
   exit 1
