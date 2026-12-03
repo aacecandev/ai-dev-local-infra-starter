@@ -18,4 +18,7 @@ t "chart from the NVIDIA Helm repository"         'doc HelmRepository nvidia-dev
 t "chart version pinned"                          'doc HelmRelease nvidia-device-plugin | grep -qE "version: [0-9]+\.[0-9]+\.[0-9]+$"'
 t "plugin runs with the nvidia RuntimeClass"      'doc HelmRelease nvidia-device-plugin | grep -q "runtimeClassName: nvidia"'
 t "plugin reads the time slicing ConfigMap"       'doc HelmRelease nvidia-device-plugin | grep -q "name: device-plugin-config"'
+# The config-manager sidecar only reloads on node label changes: the pod template must change
+# with GPU_REPLICAS so a new gpu_time_slices restarts the plugin.
+t "plugin pods restart when GPU_REPLICAS changes" 'doc HelmRelease nvidia-device-plugin | grep -q "gpu-time-slices: replicas-\${GPU_REPLICAS}$"'
 exit $fail

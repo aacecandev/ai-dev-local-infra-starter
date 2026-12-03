@@ -18,3 +18,7 @@ spec:
     config:
       name: device-plugin-config
       default: default
+    # The config-manager sidecar does not reload on ConfigMap changes: changing the pod
+    # template restarts the plugin when gpu_time_slices changes.
+    podAnnotations:
+      gpu-time-slices: replicas-${GPU_REPLICAS}
