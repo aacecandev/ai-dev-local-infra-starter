@@ -109,7 +109,8 @@ k8s="$(tofu output -raw kubernetes_version)"
 # SIGPIPE and a pending change looked like "in sync". awk reads the whole dry-run.
 # Runs after the node is Ready: the dry-run needs the API server, and the Flux CRDs for the
 # inline Flux objects (the Flux Operator installs them shortly after the bootstrap).
-poll "Flux CRDs never appeared" kubectl get crd kustomizations.kustomize.toolkit.fluxcd.io -o name
+flux_crds() { kubectl get crd kustomizations.kustomize.toolkit.fluxcd.io -o name >/dev/null 2>&1; }
+poll "Flux CRDs never appeared" flux_crds
 if ! dryrun="$(talosctl upgrade-k8s --to "$k8s" --dry-run 2>&1)"; then
   printf '%s\n' "$dryrun" | tail -5 >&2
   echo "talosctl upgrade-k8s --dry-run failed" >&2
