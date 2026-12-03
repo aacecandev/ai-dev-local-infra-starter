@@ -12,7 +12,7 @@
 # Extra arguments go to tofu apply/plan, e.g. -var flux_ref=refs/heads/<branch>.
 # GPU: export TF_VAR_gpu_pci_addresses='["0000:01:00.0","0000:01:00.1"]' after mise run gpu:bind.
 #
-# Test overrides: UP_SCRIPTS_DIR, UP_IAC_DIR.
+# Test overrides: UP_SCRIPTS_DIR, UP_IAC_DIR, UP_POLL_SECONDS, UP_NODE_TIMEOUT_POLLS.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -57,6 +57,14 @@ else
 fi
 
 step "5/7 node Ready"
+# Right after the bootstrap the API server is not up yet and the node is not registered:
+# kubectl wait fails at once in both cases, so poll first (up to 10 min by default).
+polls="${UP_NODE_TIMEOUT_POLLS:-120}"
+until [[ -n "$(kubectl get nodes -o name 2>/dev/null)" ]]; do
+  polls=$((polls - 1))
+  (( polls > 0 )) || { echo "node never registered with the API server" >&2; exit 1; }
+  sleep "${UP_POLL_SECONDS:-5}"
+done
 kubectl wait --for=condition=Ready node --all --timeout=10m
 
 step "6/7 host DNS"
