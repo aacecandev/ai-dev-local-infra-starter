@@ -74,6 +74,10 @@ run "default_network_and_vm_without_gpu" {
     error_message = "no hostdev without GPU"
   }
   assert {
+    condition     = libvirt_domain.node.os.loader == null
+    error_message = "without GPU the VM keeps the default BIOS boot"
+  }
+  assert {
     condition     = !strcontains(talos_image_factory_schematic.this.schematic, "nvidia")
     error_message = "no NVIDIA extensions without GPU"
   }
@@ -97,6 +101,12 @@ run "gpu_enabled" {
   assert {
     condition     = libvirt_domain.node.devices.hostdevs[1].subsys_pci.source.address.bus == 1 && libvirt_domain.node.devices.hostdevs[1].subsys_pci.source.address.function == 1
     error_message = "PCI address must be parsed into bus/slot/function"
+  }
+  assert {
+    # SeaBIOS cannot map the large 64-bit BAR of modern GPUs (16 GiB on an RTX 5080): the VM
+    # hangs before Talos starts and never asks for a DHCP lease.
+    condition     = libvirt_domain.node.os.loader == "/usr/share/OVMF/OVMF_CODE_4M.fd" && libvirt_domain.node.os.loader_type == "pflash" && libvirt_domain.node.os.nv_ram.template == "/usr/share/OVMF/OVMF_VARS_4M.fd"
+    error_message = "with GPU the VM must boot with UEFI (OVMF)"
   }
   assert {
     condition     = strcontains(talos_image_factory_schematic.this.schematic, "siderolabs/nvidia-open-gpu-kernel-modules-production") && strcontains(talos_image_factory_schematic.this.schematic, "siderolabs/nvidia-container-toolkit-production")

@@ -2,7 +2,7 @@
 # REQ-001 / T-007 — One command from nothing to a running cluster (mise run up).
 # Idempotent: rerun it after any change; it ends by checking that OpenTofu has nothing left to do.
 #   1. secrets:init                    project secrets in .secrets/ (kept if present)
-#   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci
+#   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci; OVMF present
 #   3. tofu init + apply               VM, Talos, Cilium, OpenBao bootstrap, Flux
 #   4. talosctl upgrade-k8s            only when Talos reports inline manifest changes
 #                                      (a config apply creates new objects but never updates them)
@@ -34,6 +34,11 @@ if [[ -n "$gpu" && "$gpu" != "[]" ]]; then
     echo "GPU is not bound to vfio-pci: run 'mise run gpu:bind', reboot, then 'mise run up'" >&2
     exit 1
   fi
+  # With a GPU the VM boots with UEFI (OVMF); SeaBIOS cannot map the GPU's large BAR.
+  ovmf="${TF_VAR_ovmf_dir:-/usr/share/OVMF}"
+  for f in OVMF_CODE_4M.fd OVMF_VARS_4M.fd; do
+    [[ -f "$ovmf/$f" ]] || { echo "missing $ovmf/$f: install the ovmf package (sudo apt install ovmf)" >&2; exit 1; }
+  done
 else
   step "2/7 GPU: disabled (TF_VAR_gpu_pci_addresses not set)"
 fi

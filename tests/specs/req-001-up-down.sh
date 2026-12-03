@@ -42,8 +42,15 @@ t "non-empty plan after apply fails up"  '[[ $rc != 0 ]] && grep -q "not idempot
 export TF_VAR_gpu_pci_addresses='["0000:01:00.0"]'
 GPU_STATUS=$'01:00.0 VGA\n\tKernel driver in use: nvidia' run up.sh && rc=0 || rc=$?
 t "GPU not on vfio-pci stops up before tofu" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "gpu:bind" "$tmp/out"'
-GPU_STATUS=$'01:00.0 VGA\n\tKernel driver in use: vfio-pci\n01:00.1 Audio\n\tKernel driver in use: vfio-pci' run up.sh && rc=0 || rc=$?
+VFIO=$'01:00.0 VGA\n\tKernel driver in use: vfio-pci\n01:00.1 Audio\n\tKernel driver in use: vfio-pci'
+export TF_VAR_ovmf_dir="$tmp/no-ovmf"
+GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
+t "GPU without OVMF stops up before tofu" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "ovmf" "$tmp/out"'
+mkdir -p "$tmp/ovmf" && touch "$tmp/ovmf/OVMF_CODE_4M.fd" "$tmp/ovmf/OVMF_VARS_4M.fd"
+export TF_VAR_ovmf_dir="$tmp/ovmf"
+GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
 t "GPU on vfio-pci lets up continue"     '[[ $rc == 0 ]] && grep -q "^tofu apply" "$LOG"'
+unset TF_VAR_ovmf_dir
 unset TF_VAR_gpu_pci_addresses
 
 run down.sh || true

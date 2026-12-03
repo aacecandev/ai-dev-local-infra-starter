@@ -26,7 +26,8 @@ Module load order cannot keep `nvidia` off the GPU (udev loads `nvidia_drm` earl
    - AMD: `amd_iommu=on iommu=pt`
 
    then `sudo update-grub && sudo reboot`.
-3. **A second display adapter for the host** (e.g. the CPU's integrated graphics) if the NVIDIA GPU drives your monitors: after binding, the host cannot use it.
+3. The `ovmf` package (`sudo apt install ovmf`): with a GPU the VM boots with UEFI.
+4. **A second display adapter for the host** (e.g. the CPU's integrated graphics) if the NVIDIA GPU drives your monitors: after binding, the host cannot use it.
 
 ## Commands
 
@@ -39,6 +40,31 @@ Module load order cannot keep `nvidia` off the GPU (udev loads `nvidia_drm` earl
 `bind` uses the first NVIDIA GPU found. For a specific slot: `scripts/gpu-vfio.sh bind 01:00`.
 
 Both commands are idempotent. They use the same markers as the `bind-gpu-vfio` / `unbind-gpu-vfio` zsh functions from the author's dotfiles, so either tool can undo the other.
+
+## Create the cluster with the GPU
+
+Pass **every function of the GPU slot** (`lspci -D | grep -i nvidia`): the GPU and its HDMI
+audio share an IOMMU group and must go together.
+
+```bash
+TF_VAR_gpu_pci_addresses='["0000:01:00.0","0000:01:00.1"]' mise run up
+```
+
+`up` first checks that every function is on `vfio-pci` and that OVMF is installed. With a GPU,
+OpenTofu attaches one `hostdev` per function and boots the VM with **UEFI (OVMF)**: SeaBIOS cannot
+map the large 64-bit BAR of modern GPUs (16 GiB on an RTX 5080), so the VM hangs before Talos
+starts and `up` fails with `dial tcp 192.168.200.10:50000: connect: no route to host`.
+
+The variable is not stored anywhere: export it in every `mise run up` (or `tofu:apply`). Running
+without it plans to detach the GPU.
+
+Check that the VM has it:
+
+```bash
+virsh -c qemu:///system dumpxml ai-dev-node | grep -cE "<hostdev"   # one per function
+```
+
+Pods cannot request the GPU yet: that needs the NVIDIA device plugin (T-022).
 
 ## Verify
 
@@ -57,6 +83,7 @@ After `gpu:unbind` and reboot, the driver is `nvidia` (and `snd_hda_intel` for t
 - **`IOMMU is not active`**: see Prerequisites 1–2.
 - **Driver still `nvidia` after reboot**: check `lsinitramfs /boot/initrd.img-$(uname -r) | grep vfio_override`; if missing, rerun `gpu:bind`.
 - **Black screen after bind**: the GPU was the host's only display. Boot with the integrated GPU (BIOS setting) or `gpu:unbind` from a TTY/SSH session.
+- **`up` times out with `no route to host` on port 50000, GPU attached**: the VM did not boot (no DHCP lease in `virsh -c qemu:///system net-dhcp-leases ai-dev`). Check that the domain boots with OVMF (`dumpxml | grep loader`).
 - **IOMMU group has other devices**: all devices of the group must be passed through together; `bind` prints the group members.
 
 ## Tests
