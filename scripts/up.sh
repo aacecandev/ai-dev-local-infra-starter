@@ -5,7 +5,7 @@
 #   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci; OVMF present;
 #                                      GPU mode must match the existing cluster
 #   3. tofu init + apply               VM, Talos, Cilium, OpenBao bootstrap, Flux
-#   4. wait for the node to be Ready
+#   4. wait for the node to be Ready (GPU: NVIDIA CDI spec generated)
 #   5. talosctl upgrade-k8s            only when Talos reports inline manifest changes
 #                                      (a config apply creates new objects but never updates them)
 #   6. dns:host                        host resolves *.ai.local.test (sudo)
@@ -84,6 +84,24 @@ poll() {
 node_registered() { [[ -n "$(kubectl get nodes -o name 2>/dev/null)" ]]; }
 poll "node never registered with the API server" node_registered
 kubectl wait --for=condition=Ready node --all --timeout=10m
+
+# GPU, first boot only: Talos loads the NVIDIA module while applying the config, and
+# ext-nvidia-persistenced can start before the module is ready. It then never creates
+# /run/nvidia-persistenced and ext-nvidia-cdi-gen retries forever. One restart fixes it.
+cdi_finished() { talosctl service ext-nvidia-cdi-gen 2>/dev/null | awk '$1 == "STATE" && $2 == "Finished" {f = 1} END {exit !f}'; }
+cdi_settled() {
+  local polls="${UP_NODE_TIMEOUT_POLLS:-120}"
+  until cdi_finished; do
+    polls=$((polls - 1))
+    (( polls > 0 )) || return 1
+    sleep "${UP_POLL_SECONDS:-5}"
+  done
+}
+if [[ "$want" == true ]] && ! cdi_settled; then
+  echo "ext-nvidia-cdi-gen is stuck: restarting ext-nvidia-persistenced"
+  talosctl service ext-nvidia-persistenced restart
+  cdi_settled || { echo "ext-nvidia-cdi-gen did not finish: check 'talosctl logs ext-nvidia-persistenced'" >&2; exit 1; }
+fi
 
 step "5/7 Talos inline manifests"
 k8s="$(tofu output -raw kubernetes_version)"
