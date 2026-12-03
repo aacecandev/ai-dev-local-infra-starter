@@ -55,8 +55,18 @@ OpenTofu attaches one `hostdev` per function and boots the VM with **UEFI (OVMF)
 map the large 64-bit BAR of modern GPUs (16 GiB on an RTX 5080), so the VM hangs before Talos
 starts and `up` fails with `dial tcp 192.168.200.10:50000: connect: no route to host`.
 
-The variable is not stored anywhere: export it in every `mise run up` (or `tofu:apply`). Running
-without it plans to detach the GPU.
+The variable is not stored anywhere: export it in every `mise run up` (or `tofu:apply`).
+
+**GPU mode is fixed when the cluster is created.** It selects the Talos image (with or without the
+NVIDIA extensions). Switching it on an existing cluster would make OpenTofu delete the base image
+the running VM disk is backed by, and the VM would not boot again. `up` refuses:
+
+```
+the cluster was created with gpu_enabled=true, this run asks for false.
+GPU mode cannot change on an existing cluster: run 'mise run down', then 'mise run up' in the new mode (cluster data is lost).
+```
+
+To switch: `mise run down`, then `mise run up` with or without `TF_VAR_gpu_pci_addresses`.
 
 Check that the VM has it:
 

@@ -11,7 +11,7 @@ mkdir -p "$tmp/bin" "$tmp/scripts"
 fake() { printf '#!/usr/bin/env bash\necho "%s $*" >> "$LOG"\n%s\n' "$1" "${2:-}" > "$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
 fake tofu 'case "$1" in
   plan) exit "${PLAN_EXIT:-0}" ;;
-  output) echo 1.37.3 ;;
+  output) if [[ $* == *gpu_enabled* ]]; then [[ -n "${STATE_GPU:-}" ]] || exit 1; echo "$STATE_GPU"; else echo 1.37.3; fi ;;
 esac'
 fake talosctl '[[ " $* " == *" --dry-run "* && -n "${DRYRUN_FAIL:-}" ]] && { echo "rpc error: unavailable" >&2; exit 1; }
 [[ " $* " == *" --dry-run "* ]] && { printf " < %s\n" "${DRYRUN:-unchanged Service/x}"; for _ in $(seq "${DRYRUN_TAIL:-0}"); do echo " < unchanged ConfigMap/kube-system/x"; done; }; exit 0'
@@ -76,6 +76,19 @@ GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
 t "GPU on vfio-pci lets up continue"     '[[ $rc == 0 ]] && grep -q "^tofu apply" "$LOG"'
 unset TF_VAR_ovmf_dir
 unset TF_VAR_gpu_pci_addresses
+
+# Switching GPU mode changes the Talos image: OpenTofu would delete the base image the running
+# VM disk is backed by. up must refuse before tofu apply.
+STATE_GPU=true run up.sh && rc=0 || rc=$?
+t "up refuses to drop the GPU from an existing cluster" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "mise run down" "$tmp/out"'
+export TF_VAR_gpu_pci_addresses='["0000:01:00.0"]' TF_VAR_ovmf_dir="$tmp/ovmf"
+STATE_GPU=false GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
+t "up refuses to add a GPU to an existing cluster" '[[ $rc != 0 ]] && ! grep -q "^tofu apply" "$LOG" && grep -q "mise run down" "$tmp/out"'
+STATE_GPU=true GPU_STATUS="$VFIO" run up.sh && rc=0 || rc=$?
+t "same GPU mode as the cluster continues"     '[[ $rc == 0 ]] && grep -q "^tofu apply" "$LOG"'
+unset TF_VAR_gpu_pci_addresses TF_VAR_ovmf_dir
+STATE_GPU=false run up.sh && rc=0 || rc=$?
+t "same non-GPU mode continues"                 '[[ $rc == 0 ]] && grep -q "^tofu apply" "$LOG"'
 
 run down.sh || true
 t "down destroys with confirmation"      'grep -q "^tofu destroy" "$LOG" && ! grep -q "^tofu destroy.*-auto-approve" "$LOG"'

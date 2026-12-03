@@ -2,7 +2,8 @@
 # REQ-001 / T-007 — One command from nothing to a running cluster (mise run up).
 # Idempotent: rerun it after any change; it ends by checking that OpenTofu has nothing left to do.
 #   1. secrets:init                    project secrets in .secrets/ (kept if present)
-#   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci; OVMF present
+#   2. gpu check (only with a GPU)     every function must already be bound to vfio-pci; OVMF present;
+#                                      GPU mode must match the existing cluster
 #   3. tofu init + apply               VM, Talos, Cilium, OpenBao bootstrap, Flux
 #   4. wait for the node to be Ready
 #   5. talosctl upgrade-k8s            only when Talos reports inline manifest changes
@@ -41,6 +42,17 @@ if [[ -n "$gpu" && "$gpu" != "[]" ]]; then
   done
 else
   step "2/7 GPU: disabled (TF_VAR_gpu_pci_addresses not set)"
+fi
+
+# GPU mode selects the Talos image (NVIDIA extensions). Switching it on an existing cluster makes
+# OpenTofu delete the base image the running VM disk is backed by, and then fail: the VM would not
+# boot again. Only a new cluster can change mode.
+want=false
+[[ -n "$gpu" && "$gpu" != "[]" ]] && want=true
+if have="$(cd "$IAC" && tofu output -raw gpu_enabled 2>/dev/null)" && [[ "$have" != "$want" ]]; then
+  echo "the cluster was created with gpu_enabled=$have, this run asks for $want." >&2
+  echo "GPU mode cannot change on an existing cluster: run 'mise run down', then 'mise run up' in the new mode (cluster data is lost)." >&2
+  exit 1
 fi
 
 cd "$IAC"
