@@ -1,0 +1,16 @@
+---
+# One physical GPU is advertised as GPU_REPLICAS nvidia.com/gpu. Pods take turns on the
+# GPU and share its memory with no isolation.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: device-plugin-config
+  namespace: nvidia-device-plugin
+data:
+  default: |
+    version: v1
+    sharing:
+      timeSlicing:
+        resources:
+          - name: nvidia.com/gpu
+            replicas: ${GPU_REPLICAS}

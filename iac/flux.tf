@@ -24,10 +24,32 @@ locals {
 
   # Talos applies inline manifests in order and retries a failing one, so the
   # FluxInstance goes through once the operator has created its CRD.
-  flux_manifests = [
+  # REQ-007 / T-022 — The infra-gpu layer only exists in GPU mode, so it is declared here
+  # instead of kubernetes/flux/cluster/layers.yaml. Its content (device plugin, time
+  # slicing) lives in kubernetes/infra-gpu; GPU_REPLICAS is substituted by Flux.
+  flux_gpu_layer = {
+    apiVersion = "kustomize.toolkit.fluxcd.io/v1"
+    kind       = "Kustomization"
+    metadata   = { name = "infra-gpu", namespace = "flux-system" }
+    spec = {
+      dependsOn     = [{ name = "infra-base" }]
+      interval      = "30m"
+      retryInterval = "1m"
+      timeout       = "10m"
+      path          = "./kubernetes/infra-gpu"
+      prune         = true
+      wait          = true
+      sourceRef     = { kind = "GitRepository", name = "flux-system" }
+      postBuild     = { substitute = { GPU_REPLICAS = tostring(var.gpu_time_slices) } }
+    }
+  }
+
+  flux_manifests = concat([
     { name = "flux-operator", contents = data.http.flux_operator.response_body },
     { name = "flux-instance", contents = yamlencode(local.flux_instance) },
-  ]
+    ], local.gpu_enabled ? [
+    { name = "flux-infra-gpu", contents = yamlencode(local.flux_gpu_layer) },
+  ] : [])
 }
 
 # Namespace flux-system, the operator CRDs, RBAC and deployment.

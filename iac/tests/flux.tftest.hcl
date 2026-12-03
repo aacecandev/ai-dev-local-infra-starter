@@ -64,3 +64,50 @@ run "rejects_short_ref" {
 
   expect_failures = [var.flux_ref]
 }
+
+# REQ-007 / T-022 — The infra-gpu layer exists only in GPU mode: OpenTofu adds its Flux
+# Kustomization as an inline manifest after the FluxInstance.
+run "gpu_layer_only_with_gpu" {
+  command = plan
+
+  variables {
+    gpu_pci_addresses = ["0000:01:00.0", "0000:01:00.1"]
+  }
+
+  assert {
+    condition     = [for m in yamldecode(local.manifests_patch).cluster.inlineManifests : m.name] == ["gateway-api-crds", "cilium", "openbao-namespace", "openbao-bootstrap", "flux-operator", "flux-instance", "flux-infra-gpu"]
+    error_message = "with a GPU the infra-gpu Kustomization comes after the FluxInstance"
+  }
+  assert {
+    condition     = yamldecode(local.flux_manifests[2].contents).spec.path == "./kubernetes/infra-gpu" && yamldecode(local.flux_manifests[2].contents).spec.dependsOn == [{ name = "infra-base" }] && yamldecode(local.flux_manifests[2].contents).spec.sourceRef == { kind = "GitRepository", name = "flux-system" } && yamldecode(local.flux_manifests[2].contents).spec.wait
+    error_message = "infra-gpu syncs kubernetes/infra-gpu after infra-base and waits for health"
+  }
+  assert {
+    condition     = yamldecode(local.flux_manifests[2].contents).spec.postBuild.substitute == { GPU_REPLICAS = "4" }
+    error_message = "time slicing defaults to 4 replicas, passed to Flux as GPU_REPLICAS"
+  }
+}
+
+run "gpu_time_slices_override" {
+  command = plan
+
+  variables {
+    gpu_pci_addresses = ["0000:01:00.0"]
+    gpu_time_slices   = 2
+  }
+
+  assert {
+    condition     = yamldecode(local.flux_manifests[2].contents).spec.postBuild.substitute.GPU_REPLICAS == "2"
+    error_message = "gpu_time_slices sets GPU_REPLICAS"
+  }
+}
+
+run "rejects_zero_time_slices" {
+  command = plan
+
+  variables {
+    gpu_time_slices = 0
+  }
+
+  expect_failures = [var.gpu_time_slices]
+}

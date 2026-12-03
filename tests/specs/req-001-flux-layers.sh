@@ -12,7 +12,7 @@ build() { mise exec -- kubectl kustomize "$1" 2>&1; }
 if out="$(build kubernetes/flux/cluster)"; then ok "kubernetes/flux/cluster builds"; else no "kubernetes/flux/cluster: $out"; fi
 
 # layer:path:dependsOn
-for spec in infra-base:: infra-gpu::infra-base infra-platform::infra-base \
+for spec in infra-base:: infra-platform::infra-base \
             platform-config::infra-platform apps::platform-config; do
   IFS=: read -r name _ dep <<<"$spec"
   doc="$(awk -v n="  name: $name" 'BEGIN{RS="---"} index($0, n"\n") {print}' <<<"$out")"
@@ -26,4 +26,6 @@ for spec in infra-base:: infra-gpu::infra-base infra-platform::infra-base \
   fi
   if build "kubernetes/$name" >/dev/null; then ok "kubernetes/$name builds"; else no "kubernetes/$name does not build"; fi
 done
+# infra-gpu is opt-in: OpenTofu adds its Kustomization only in GPU mode (iac/flux.tf, REQ-007).
+if ! grep -q "name: infra-gpu$" <<<"$out"; then ok "infra-gpu is not declared in Git"; else no "infra-gpu must come from OpenTofu, not layers.yaml"; fi
 exit $fail

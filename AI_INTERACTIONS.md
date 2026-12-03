@@ -110,3 +110,10 @@
 **Result:** ✅ tofu test 11/11, `./scripts/run.sh test` green; live node registered with the GPU attached.
 **Spec Updated:** REQ-007 (criterion 3, tests), design decision, T-025
 **Commit:** see PR
+
+## 2026-12-04 - T-022 NVIDIA device plugin with time slicing
+**H:** GPU mode should install the GPU stack; asked for the device plugin through Flux, time slicing configurable, tested live before docs.
+**AI:** OpenTofu adds the `infra-gpu` Kustomization only in GPU mode (`gpu_time_slices` -> `GPU_REPLICAS`); `kubernetes/infra-gpu` has the RuntimeClass, time-slicing ConfigMap and device plugin HelmRelease; Talos labels the node. Live tests found and fixed: `up` skipped inline manifest updates (grep -q + pipefail), the plugin ignored ConfigMap changes, and `up` synced manifests before the API and Flux CRDs existed.
+**Result:** ✅ node advertises `nvidia.com/gpu: 4`, then 2 after changing `gpu_time_slices`; `nvidia-smi` in a pod sees the RTX 5080. tofu test 14/14, spec tests green.
+**Spec Updated:** REQ-007 (criterion 4, tests), design decision, T-022 done, T-026 added
+**Commit:** e76e594, ffde7d4, 8d3e1c8, 2298a55

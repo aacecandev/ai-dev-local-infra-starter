@@ -64,7 +64,45 @@ Check that the VM has it:
 virsh -c qemu:///system dumpxml ai-dev-node | grep -cE "<hostdev"   # one per function
 ```
 
-Pods cannot request the GPU yet: that needs the NVIDIA device plugin (T-022).
+## Use the GPU from pods
+
+In GPU mode OpenTofu adds the Flux layer `infra-gpu` (`iac/flux.tf`); without a GPU it does not
+exist. The layer (`kubernetes/infra-gpu/`) installs:
+
+| Object | Role |
+|--------|------|
+| `RuntimeClass nvidia` | Runs containers with the NVIDIA runtime from the Talos `nvidia-container-toolkit` extension |
+| `HelmRelease nvidia-device-plugin` | Advertises the GPU to Kubernetes as `nvidia.com/gpu` |
+| `ConfigMap device-plugin-config` | Time slicing: one physical GPU is advertised as `gpu_time_slices` units |
+
+Talos labels the node `nvidia.com/gpu.present=true`; the plugin DaemonSet only runs on labelled
+nodes.
+
+A pod requests one unit and uses the `nvidia` RuntimeClass:
+
+```yaml
+spec:
+  runtimeClassName: nvidia
+  containers:
+    - name: cuda
+      image: nvcr.io/nvidia/cuda:12.9.1-base-ubuntu24.04
+      command: [nvidia-smi]
+      resources:
+        limits:
+          nvidia.com/gpu: 1
+```
+
+**Time slicing** (`gpu_time_slices`, default 4): up to that many pods use the GPU at once,
+taking turns. They **share the 16 GiB of GPU memory with no isolation**: one pod can exhaust it
+for the others. Change it with:
+
+```bash
+TF_VAR_gpu_pci_addresses='[...]' TF_VAR_gpu_time_slices=2 mise run up
+mise exec -- kubectl get node ai-dev-node -o jsonpath='{.status.allocatable.nvidia\.com/gpu}'   # 2
+```
+
+`up` updates the Flux Kustomization (`talosctl upgrade-k8s`), and the plugin restarts with the new
+value (its pods carry the annotation `gpu-time-slices: replicas-<n>`).
 
 ## Verify
 
@@ -86,6 +124,9 @@ After `gpu:unbind` and reboot, the driver is `nvidia` (and `snd_hda_intel` for t
 - **`up` times out with `no route to host` on port 50000, GPU attached**: the VM did not boot (no DHCP lease in `virsh -c qemu:///system net-dhcp-leases ai-dev`). Check that the domain boots with OVMF (`dumpxml | grep loader`).
 - **IOMMU group has other devices**: all devices of the group must be passed through together; `bind` prints the group members.
 
+- **`nvidia.com/gpu` missing on the node**: `mise exec -- kubectl get node ai-dev-node -L nvidia.com/gpu.present` must show `true`, and `mise exec -- kubectl -n nvidia-device-plugin get pods` must be `Running`.
+- **First `up` after upgrading from a version where `infra-gpu` lived in `layers.yaml`** fails with `timeout waiting for: [Kustomization/flux-system/infra-gpu status: 'NotFound']`: Flux removed its own copy. Run `up` again; Talos creates the Kustomization.
+
 ## Tests
 
-`./tests/specs/req-007-gpu-vfio.sh` runs bind/unbind/status against a fake sysroot (it never touches `/etc` or the initramfs).
+`./tests/specs/req-007-infra-gpu.sh` checks the `infra-gpu` layer; `iac/tests/flux.tftest.hcl` and `iac/tests/talos.tftest.hcl` check that the layer and the node label only exist in GPU mode. `./tests/specs/req-007-gpu-vfio.sh` runs bind/unbind/status against a fake sysroot (it never touches `/etc` or the initramfs).

@@ -1,0 +1,8 @@
+---
+# The device plugin mounts host paths (kubelet device-plugins socket): privileged.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nvidia-device-plugin
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

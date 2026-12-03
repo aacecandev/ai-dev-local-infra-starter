@@ -1,5 +1,11 @@
 ---
-# Flux layer infra-gpu (specs/design.md). Add resources as the tasks land.
+# REQ-007 / T-022 — Flux layer infra-gpu, only in GPU mode: OpenTofu declares its
+# Kustomization (iac/flux.tf) and substitutes GPU_REPLICAS (variable gpu_time_slices).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+resources:
+  - runtimeclass.yaml
+  - namespace.yaml
+  - time-slicing.yaml
+  - helmrepository.yaml
+  - helmrelease.yaml

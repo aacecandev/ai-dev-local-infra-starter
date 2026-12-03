@@ -93,6 +93,17 @@ variable "gpu_pci_addresses" {
   }
 }
 
+variable "gpu_time_slices" {
+  description = "Time-slicing replicas of the GPU: how many pods can request nvidia.com/gpu at once. They share the GPU memory with no isolation (REQ-007)."
+  type        = number
+  default     = 4
+
+  validation {
+    condition     = var.gpu_time_slices >= 1 && floor(var.gpu_time_slices) == var.gpu_time_slices
+    error_message = "gpu_time_slices must be a whole number, at least 1."
+  }
+}
+
 variable "ovmf_dir" {
   description = "Host directory with the OVMF UEFI firmware (Debian/Ubuntu package ovmf), used when a GPU is passed through (REQ-007)."
   type        = string

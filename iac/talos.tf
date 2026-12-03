@@ -15,7 +15,11 @@ locals {
       apiVersion = "v1alpha1"
       kind       = "KubeNodeConfig"
       taints     = { "node-role.kubernetes.io/control-plane" = { "$patch" = "delete" } }
-      labels     = { "node.kubernetes.io/exclude-from-external-load-balancers" = { "$patch" = "delete" } }
+      # nvidia.com/gpu.present: the NVIDIA device plugin DaemonSet only runs on labelled nodes (REQ-007).
+      labels = merge(
+        { "node.kubernetes.io/exclude-from-external-load-balancers" = { "$patch" = "delete" } },
+        local.gpu_enabled ? { "nvidia.com/gpu.present" = "true" } : {},
+      )
     },
   ]
   base_patch = join("---\n", [for d in local.base_patch_docs : yamlencode(d)])

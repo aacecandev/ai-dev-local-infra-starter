@@ -1,0 +1,24 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nvidia-device-plugin
+  namespace: nvidia-device-plugin
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: nvidia-device-plugin
+      version: 0.20.2
+      sourceRef:
+        kind: HelmRepository
+        name: nvidia-device-plugin
+  values:
+    runtimeClassName: nvidia
+    config:
+      name: device-plugin-config
+      default: default
+    # The config-manager sidecar does not reload on ConfigMap changes: changing the pod
+    # template restarts the plugin when gpu_time_slices changes.
+    podAnnotations:
+      gpu-time-slices: replicas-${GPU_REPLICAS}
