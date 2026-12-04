@@ -38,6 +38,26 @@ mise exec -- kubectl -n prefect exec deploy/prefect-worker -- \
   prefect deployment run titanic-synthetic/titanic-synthetic --param num_rows=2000 --param seed=42
 ```
 
+### Reproduce a run
+
+Every `titanic-synthetic` run logs its seed, for example
+`Wrote s3://datasets/titanic/synthetic/titanic_synthetic_20261204T172751123456Z.csv (seed 463246438, SDV quality score 0.703)`.
+Run it again with `--param seed=463246438` (and the same `num_rows`) to get the same rows. Without
+`seed`, a new random one is drawn and the rows differ.
+
+## Read the data from JupyterLab
+
+The RustFS user `jupyter` has the same `datasets-rw` policy, so a notebook reads both files with
+the S3 client it already has (see "Notebooks" in [vm-infrastructure.md](vm-infrastructure.md)):
+
+```python
+import pandas as pd
+
+real = pd.read_csv(s3.get_object(Bucket="datasets", Key="titanic/titanic.csv")["Body"])
+keys = [o["Key"] for o in s3.list_objects_v2(Bucket="datasets", Prefix="titanic/synthetic/")["Contents"]]
+synthetic = pd.read_csv(s3.get_object(Bucket="datasets", Key=sorted(keys)[-1])["Body"])
+```
+
 ## Change a flow
 
 Edit `flows/titanic.py`, run its tests, and push:

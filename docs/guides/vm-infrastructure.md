@@ -188,6 +188,7 @@ The Tenant also provisions, declaratively:
 | Bucket `datasets` | Data for notebooks |
 | Policy `datasets-rw` | List, read, write and delete in `datasets` only (ConfigMap `rustfs-datasets-rw`) |
 | User `jupyter` | Access key `jupyter-datasets`, policy `datasets-rw`; it cannot create or see other buckets |
+| User `prefect` | Access key `prefect-datasets`, policy `datasets-rw`; the Prefect worker (REQ-011) |
 
 Credentials are generated in OpenBao by the tofu-controller module `rustfs`
 (`kubernetes/platform-config/rustfs/tofu`, see "Platform credentials" in [openbao.md](openbao.md))
@@ -197,6 +198,7 @@ and read into the cluster by ExternalSecrets:
 |-------------------|----------|---------|
 | `rustfs-admin` | Tenant admin (`credsSecret`, access key `rustfs-admin`) | `secret/platform/rustfs/admin` |
 | `rustfs-jupyter` | User `jupyter` | `secret/platform/rustfs/jupyter` |
+| `rustfs-prefect` | User `prefect` | `secret/platform/rustfs/prefect` |
 
 ```bash
 mise exec -- kubectl -n rustfs get secret rustfs-admin -o jsonpath='{.data.accesskey}' | base64 -d; echo
@@ -296,3 +298,10 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
 
   Both images come from [Jupyter Docker Stacks](https://jupyter-docker-stacks.readthedocs.io/en/latest/using/selecting.html); the tags are the variables `jupyter_image` and `jupyter_gpu_image` in `iac/variables.tf`. Check it from a terminal in
   JupyterLab with `nvidia-smi -L`. See [gpu-passthrough.md](gpu-passthrough.md).
+
+## Flows (Prefect)
+
+Prefect runs in namespace `prefect` (`kubernetes/apps/prefect`), UI at
+`https://prefect.ai.local.test` (user and password: `bao kv get secret/platform/prefect/admin`).
+After `up` it loads `s3://datasets/titanic/titanic.csv`; `titanic-synthetic` generates SDV
+synthetic copies on demand (`num_rows`, `seed`). See [prefect.md](prefect.md).
