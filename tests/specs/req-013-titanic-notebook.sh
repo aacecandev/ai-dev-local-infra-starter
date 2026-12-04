@@ -8,6 +8,7 @@ fail=0
 ok() { echo "ok   $1"; }
 no() { echo "FAIL $1"; fail=1; }
 has() { if grep -qE -- "$2" <<<"$1"; then ok "$3"; else no "$3"; fi; }
+hasnt() { if grep -qE -- "$2" <<<"$1"; then no "$3"; else ok "$3"; fi; }
 doc() { awk -v k="kind: $1" -v n="  name: $2" 'BEGIN{RS="---"} index($0, "\n" k "\n") && index($0, "\n" n "\n")' <<<"$out"; }
 
 nb=kubernetes/apps/jupyter/notebooks
@@ -15,7 +16,12 @@ out="$(mise exec -- kubectl kustomize kubernetes/apps)"
 dep="$(doc Deployment jupyter)"
 
 # --- criterion 1: in the home after up, never overwritten -----------------------------------
-has "$(grep -A6 "name: seed-notebooks" -B6 <<<"$dep" | tr -s " \n" " ")" "cp -n /notebooks/titanic.ipynb /notebooks/titanic_model.py /home/jovyan/titanic/" "init container copies without overwriting"
+seed="$(grep -A6 "name: seed-notebooks" -B6 <<<"$dep" | tr -s " \n" " ")"
+# shellcheck disable=SC2016 # literal $f, as written in the manifest
+if grep -qF '[ -e /home/jovyan/titanic/$f ] || cp /notebooks/$f /home/jovyan/titanic/$f' <<<"$seed"; then
+  ok "init container copies only missing files"
+else no "init container copies only missing files"; fi
+hasnt "$seed" "cp -n" "no cp -n (its exit status differs between coreutils versions)"
 has "$dep" "name: jupyter-notebooks-[a-z0-9]+$" "notebooks ConfigMap mounted (hash-suffixed)"
 cm="$(awk 'BEGIN{RS="---"} /kind: ConfigMap/ && /name: jupyter-notebooks-/' <<<"$out")"
 has "$cm" "titanic.ipynb:" "ConfigMap carries the notebook"
