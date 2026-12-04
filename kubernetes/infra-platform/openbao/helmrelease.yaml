@@ -179,6 +179,32 @@ spec:
             }
           }
 
+          # REQ-011 / T-036: the Prefect worker (ServiceAccount prefect-worker) reads only the S3
+          # keys of the RustFS user prefect, with hvac at flow run time.
+          initialize "prefect" {
+            request "policy" {
+              operation = "update"
+              path      = "sys/policies/acl/prefect"
+              data = {
+                policy = <<-EOP
+                  path "secret/data/platform/rustfs/prefect" {
+                    capabilities = ["read"]
+                  }
+                EOP
+              }
+            }
+            request "role" {
+              operation = "update"
+              path      = "auth/kubernetes/role/prefect"
+              data = {
+                bound_service_account_names      = ["prefect-worker"]
+                bound_service_account_namespaces = ["prefect"]
+                token_policies                   = ["prefect"]
+                token_ttl                        = "1h"
+              }
+            }
+          }
+
           # REQ-010 / T-027: tofu-controller runners (ServiceAccount tf-runner in flux-system, where
           # every Terraform object lives)
           # write generated credentials under secret/platform/. They cannot delete, touch OpenBao
