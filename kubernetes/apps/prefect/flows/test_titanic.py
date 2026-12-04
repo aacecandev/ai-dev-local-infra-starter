@@ -74,7 +74,7 @@ def test_req_011_synthetic_fails_without_original():
         titanic.OriginalDatasetMissing, match="run the titanic-ingest deployment"
     ):
         titanic.synthesize(
-            s3, generate=lambda real, n: pytest.fail("must not generate")
+            s3, generate=lambda real, n, seed: pytest.fail("must not generate")
         )
     assert s3.objects == {}
 
@@ -83,15 +83,18 @@ def test_req_011_synthetic_writes_timestamped_csv():
     s3 = FakeS3({("datasets", "titanic/titanic.csv"): CSV})
     seen = {}
 
-    def generate(real, num_rows):
-        seen["rows"], seen["cols"] = num_rows, list(real.columns)
+    def generate(real, num_rows, seed):
+        seen["rows"], seen["cols"], seen["seed"] = num_rows, list(real.columns), seed
         return real.sample(n=num_rows, replace=True, random_state=0), 0.9
 
     now = datetime(2026, 12, 4, 10, 30, 0, tzinfo=UTC)
-    key, score = titanic.synthesize(s3, num_rows=5, generate=generate, now=now)
+    key, score, seed = titanic.synthesize(
+        s3, num_rows=5, seed=7, generate=generate, now=now
+    )
     assert key == "titanic/synthetic/titanic_synthetic_20261204T103000000000Z.csv"
     assert score == 0.9
-    assert seen == {"rows": 5, "cols": ["PassengerId", "Survived", "Pclass"]}
+    assert seed == 7
+    assert seen == {"rows": 5, "cols": ["PassengerId", "Survived", "Pclass"], "seed": 7}
     written = pd.read_csv(io.BytesIO(s3.objects[("datasets", key)]))
     assert len(written) == 5
     assert s3.objects[("datasets", "titanic/titanic.csv")] == CSV
@@ -122,7 +125,39 @@ def test_req_011_gaussian_copula_real_fit():
             "Age": [22.0, 38.0, 26.0, 35.0, 27.0, 54.0, 2.0, 14.0] * 10,
         }
     )
-    synthetic, score = titanic.gaussian_copula(real, 25)
+    synthetic, score = titanic.gaussian_copula(real, 25, seed=1)
     assert list(synthetic.columns) == list(real.columns)
     assert len(synthetic) == 25
     assert 0.0 <= score <= 1.0
+
+
+def test_req_011_synthetic_without_seed_draws_a_random_one():
+    s3 = FakeS3({("datasets", "titanic/titanic.csv"): CSV})
+    seeds = []
+
+    def generate(real, num_rows, seed):
+        seeds.append(seed)
+        return real, 0.5
+
+    _, _, first = titanic.synthesize(s3, num_rows=2, generate=generate)
+    _, _, second = titanic.synthesize(s3, num_rows=2, generate=generate)
+    assert seeds == [first, second]
+    assert first != second
+    assert all(isinstance(x, int) and 0 <= x < 2**31 for x in seeds)
+
+
+def test_req_011_gaussian_copula_seed_controls_output():
+    """Same seed, same rows; another seed, other rows (SDV default is a fixed seed)."""
+    pytest.importorskip("sdv")
+    real = pd.DataFrame(
+        {
+            "Survived": [0, 1] * 40,
+            "Sex": ["male", "female"] * 40,
+            "Age": [22.0, 38.0, 26.0, 35.0] * 20,
+        }
+    )
+    a, _ = titanic.gaussian_copula(real, 30, seed=1)
+    b, _ = titanic.gaussian_copula(real, 30, seed=1)
+    c, _ = titanic.gaussian_copula(real, 30, seed=2)
+    assert a.equals(b)
+    assert not a.equals(c)

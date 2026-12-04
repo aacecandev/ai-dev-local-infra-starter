@@ -52,6 +52,8 @@ has "$(cat "$flows")" "4a437fde05fe5264e1701a7387ac6fb75393772ba38bb2c9c566405af
 has "$(cat "$flows")" "GaussianCopulaSynthesizer" "synthetic uses SDV GaussianCopula"
 out="$(mise exec -- kubectl kustomize kubernetes/apps)"
 has "$(doc Job prefect-register)" "register.py" "registration Job"
+has "$(doc Job prefect-register)" "name: prefect-flows-register-[a-z0-9]+$" "Job mounts the hash-suffixed flows, so a flow change re-registers"
+has "$(cat "$flows")" "seed: int \| None = None" "titanic-synthetic takes an optional seed"
 has "$(doc ConfigMap prefect-flows)" "--hash=sha256:" "worker installs hash-locked requirements"
 has "$wrk" "--require-hashes --no-deps" "pip refuses unpinned or unhashed packages"
 # Flow unit tests (criteria 2, 3), including a real SDV fit, against flows/uv.lock (the same pins
