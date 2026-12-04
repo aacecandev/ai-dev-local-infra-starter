@@ -1,0 +1,20 @@
+---
+# REQ-015 — Flux installs a NetworkPolicy in flux-system (allow-egress) that admits ingress only
+# from pods of the same namespace, so Cilium drops the Gateway's connections (identity
+# "ingress") to the UI. This lets the Gateway, and only it, reach flux-web on the UI port.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: flux-web-from-gateway
+  namespace: flux-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: flux-web
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "9080"
+              protocol: TCP

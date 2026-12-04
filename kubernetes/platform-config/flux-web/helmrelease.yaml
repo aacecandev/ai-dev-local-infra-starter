@@ -26,7 +26,7 @@ spec:
     installCRDs: false
     web:
       serverOnly: true
-      # The chart policy only admits pods from namespaces; the Cilium Gateway (envoy in the
-      # agent, reserved:ingress identity) would be dropped. No other namespace here has a policy.
+      # The chart policy only admits pods from namespaces, not the Cilium Gateway (identity
+      # "ingress"); networkpolicy.yaml admits the Gateway instead.
       networkPolicy:
         create: false
