@@ -5,3 +5,12 @@ metadata:
   name: jupyter
   labels:
     pod-security.kubernetes.io/enforce: restricted
+---
+# T-020: identity of JupyterLab for OpenBao. No Kubernetes RBAC; the API token is not mounted,
+# only a projected, expiring token (deployment.yaml).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: jupyter
+  namespace: jupyter
+automountServiceAccountToken: false

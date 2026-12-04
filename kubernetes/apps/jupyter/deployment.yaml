@@ -34,6 +34,8 @@ spec:
       # Otherwise the `jupyter` Service injects JUPYTER_PORT=tcp://..., which
       # Jupyter reads as its own port and crashes.
       enableServiceLinks: false
+      # T-020: identity for OpenBao (Kubernetes auth role jupyter); only a projected token.
+      serviceAccountName: jupyter
       # T-026: gpu-settings (OpenTofu) sets the image, the runtime class and the GPU request:
       # pytorch-notebook (CUDA) + "nvidia" + 1 GPU slice in GPU mode, scipy-notebook + "runc" + 0 without.
       # The init container uses the same image so the node pulls only one.
@@ -94,6 +96,11 @@ spec:
             - {name: AWS_REGION, value: us-east-1}
             - {name: AWS_CA_BUNDLE, value: /ca/bundle.pem}
             - {name: AWS_CONFIG_FILE, value: /etc/aws/config}
+            # T-020: OpenBao, read-only on secret/jupyter/* (hvac and the bao/vault CLI read VAULT_ADDR).
+            - {name: VAULT_ADDR, value: https://bao.ai.local.test}
+            - {name: VAULT_CACERT, value: /ca/bundle.pem}
+            - {name: VAULT_ROLE, value: jupyter}
+            - {name: VAULT_K8S_TOKEN_PATH, value: /var/run/secrets/openbao/token}
           securityContext: *restricted
           readinessProbe:
             httpGet: {path: /api, port: http}
@@ -103,7 +110,14 @@ spec:
             - {name: ca, mountPath: /ca, readOnly: true}
             - {name: git, mountPath: /secrets/git, readOnly: true}
             - {name: aws-config, mountPath: /etc/aws, readOnly: true}
+            - {name: openbao-token, mountPath: /var/run/secrets/openbao, readOnly: true}
       volumes:
+        - name: openbao-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
         - name: aws-config
           configMap:
             name: jupyter-aws-config
