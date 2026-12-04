@@ -14,6 +14,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 
@@ -57,7 +58,10 @@ def wait_ready(base: str, attempts: int = 60, delay: float = 5.0) -> None:
 def ensure_user(base: str, admin: tuple[str, str], username: str, password: str) -> str:
     """Return 'created' or 'updated'; raise on any other answer."""
     status, _ = request(
-        base, admin, "GET", f"/api/2.0/mlflow/users/get?username={username}"
+        base,
+        admin,
+        "GET",
+        f"/api/2.0/mlflow/users/get?username={urllib.parse.quote(username, safe='')}",
     )
     if status == 200:
         status, body = request(

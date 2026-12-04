@@ -30,6 +30,9 @@ spec:
       valuesKey: secretKey
       targetPath: flaskServerSecretKey
   values:
+    # Pinned by digest: this image also runs the mlflow-users Job with the admin credentials.
+    image:
+      digest: sha256:ab4b566644b90f00f7baf024ab4255e8219a6eeb530f34dd996fd0b0769c5fe1
     podSecurityContext:
       seccompProfile:
         type: RuntimeDefault

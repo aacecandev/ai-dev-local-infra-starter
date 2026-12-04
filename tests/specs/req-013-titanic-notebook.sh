@@ -48,10 +48,10 @@ else no "notebook is valid nbformat"; fi
 if log="$(cd $nb && PYTHONDONTWRITEBYTECODE=1 mise exec -- uv run -q --no-project --python 3.13 \
   --with scikit-learn==1.9.1 --with pandas==3.1.1 --with mlflow-skinny==3.16.0 \
   --with skops==0.16.0 --with pytest \
-  python -m pytest -q -p no:cacheprovider 2>&1)"; then
-  ok "titanic_eda and titanic_model tests pass"
+  python -m pytest -q -rs -p no:cacheprovider 2>&1)" && ! grep -q "skipped" <<<"$log"; then
+  ok "titanic_eda and titanic_model tests pass (none skipped: the MLflow tests need Docker)"
 else
-  no "titanic_eda and titanic_model tests pass"
+  no "titanic_eda and titanic_model tests pass (none skipped: the MLflow tests need Docker)"
   tail -20 <<<"$log"
 fi
 exit $fail

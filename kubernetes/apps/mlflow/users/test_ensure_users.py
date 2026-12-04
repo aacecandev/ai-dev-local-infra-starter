@@ -120,3 +120,10 @@ def test_req_014_unreachable_server_stops_after_waiting(monkeypatch):
     monkeypatch.setattr(ensure_users.time, "sleep", lambda _: None)
     with pytest.raises(SystemExit, match="not ready"):
         ensure_users.wait_ready("http://127.0.0.1:9", attempts=2)
+
+
+def test_req_014_username_is_url_encoded(env):
+    env.setenv("JUPYTER_USERNAME", "team a&b")
+    ensure_users.main()
+    assert ("get", "team a&b") in FakeMlflow.calls
+    assert FakeMlflow.users == {"team a&b": "pw1"}
