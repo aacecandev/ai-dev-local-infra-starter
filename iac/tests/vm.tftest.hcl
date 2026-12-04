@@ -85,6 +85,11 @@ run "default_network_and_vm_without_gpu" {
     condition     = libvirt_domain.node.vcpu == 8 && libvirt_domain.node.memory == 24576
     error_message = "default sizing is 8 vCPU / 24 GiB"
   }
+  assert {
+    # Without it QEMU keeps every page the guest ever touched (host RSS ~15 GiB with ~1 GiB in use).
+    condition     = libvirt_domain.node.devices.mem_balloon.model == "virtio" && libvirt_domain.node.devices.mem_balloon.free_page_reporting == "on"
+    error_message = "virtio balloon with free page reporting returns freed guest memory to the host"
+  }
 }
 
 run "gpu_enabled" {

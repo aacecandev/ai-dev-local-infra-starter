@@ -102,6 +102,13 @@ resource "libvirt_domain" "node" {
       target = { dev = "vda", bus = "virtio" }
     }]
 
+    # Free page reporting: the guest hands freed pages back to the host, so QEMU's RSS follows
+    # real usage instead of the peak. With a GPU (VFIO pins guest memory) it has no effect.
+    mem_balloon = {
+      model               = "virtio"
+      free_page_reporting = "on"
+    }
+
     interfaces = [{
       model  = { type = "virtio" }
       mac    = { address = var.node_mac }
