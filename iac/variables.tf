@@ -104,6 +104,18 @@ variable "gpu_time_slices" {
   }
 }
 
+variable "jupyter_image" {
+  description = "JupyterLab image without a GPU (Jupyter Docker Stacks scipy-notebook, T-026)."
+  type        = string
+  default     = "quay.io/jupyter/scipy-notebook:2026-11-29"
+}
+
+variable "jupyter_gpu_image" {
+  description = "JupyterLab image in GPU mode: CUDA build of Jupyter Docker Stacks pytorch-notebook (REQ-007, T-026)."
+  type        = string
+  default     = "quay.io/jupyter/pytorch-notebook:cuda13-pytorch-2.14.1"
+}
+
 variable "ovmf_dir" {
   description = "Host directory with the OVMF UEFI firmware (Debian/Ubuntu package ovmf), used when a GPU is passed through (REQ-007)."
   type        = string

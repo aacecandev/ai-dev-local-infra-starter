@@ -114,6 +114,14 @@ mise exec -- kubectl get node ai-dev-node -o jsonpath='{.status.allocatable.nvid
 `up` updates the Flux Kustomization (`talosctl upgrade-k8s`), and the plugin restarts with the new
 value (its pods carry the annotation `gpu-time-slices: replicas-<n>`).
 
+**JupyterLab** takes one of these units automatically in GPU mode (T-026): see "Notebooks" in
+[vm-infrastructure.md](vm-infrastructure.md).
+
+**Flux substitution in the `apps` layer.** `apps` substitutes `${VAR}` from `gpu-settings` in every
+manifest it applies. A manifest that needs a literal `${...}` (shell scripts such as
+`gitea-provision`) must carry the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`;
+`$var` without braces is never substituted.
+
 ## Verify
 
 After `gpu:bind` and reboot:

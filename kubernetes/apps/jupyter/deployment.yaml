@@ -34,6 +34,10 @@ spec:
       # Otherwise the `jupyter` Service injects JUPYTER_PORT=tcp://..., which
       # Jupyter reads as its own port and crashes.
       enableServiceLinks: false
+      # T-026: gpu-settings (OpenTofu) sets the image, the runtime class and the GPU request:
+      # pytorch-notebook (CUDA) + "nvidia" + 1 GPU slice in GPU mode, scipy-notebook + "runc" + 0 without.
+      # The init container uses the same image so the node pulls only one.
+      runtimeClassName: ${JUPYTER_RUNTIME_CLASS}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -43,7 +47,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: ca-bundle
-          image: quay.io/jupyter/scipy-notebook:2026-11-29
+          image: ${JUPYTER_IMAGE}
           command: ["sh", "-c", "cat /etc/ssl/certs/ca-certificates.crt /local-ca/ca.crt > /ca/bundle.pem"]
           securityContext: &restricted
             allowPrivilegeEscalation: false
@@ -55,7 +59,10 @@ spec:
             - {name: ca, mountPath: /ca}
       containers:
         - name: jupyter
-          image: quay.io/jupyter/scipy-notebook:2026-11-29
+          image: ${JUPYTER_IMAGE}
+          resources:
+            limits:
+              nvidia.com/gpu: "${JUPYTER_GPUS}"
           ports:
             - {name: http, containerPort: 8888}
           env:

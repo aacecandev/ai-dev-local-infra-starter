@@ -43,6 +43,9 @@ kind: ConfigMap
 metadata:
   name: gitea-provision
   namespace: gitea
+  annotations:
+    # The script uses ${n:+...}: keep it out of the apps layer's Flux substitution (T-026).
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 data:
   provision.sh: |
     set -eu

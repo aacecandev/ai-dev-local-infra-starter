@@ -215,7 +215,7 @@ A Job (`gitea-provision`) creates the user `jupyter` (not an admin) and an API t
 
 ## Notebooks (JupyterLab)
 
-Single-user JupyterLab (`quay.io/jupyter/scipy-notebook:2026-11-29`) in namespace `jupyter`
+Single-user JupyterLab in namespace `jupyter`
 (`kubernetes/apps/jupyter`), home on a 10 GiB `openebs-hostpath` volume:
 
 ```bash
@@ -230,3 +230,14 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
   to the system bundle; `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO` point at it.
   Verification is never disabled.
 - **S3**: not wired yet (the RustFS bucket is postponed, T-016/T-019).
+- **Image and GPU** depend on the GPU mode. One Deployment serves both: OpenTofu writes the values
+  to the ConfigMap `flux-system/gpu-settings` and the `apps` layer substitutes `${JUPYTER_IMAGE}`,
+  `${JUPYTER_RUNTIME_CLASS}` and `${JUPYTER_GPUS}`:
+
+  | Mode | Image | Runtime class | `nvidia.com/gpu` |
+  |------|-------|---------------|------------------|
+  | Without GPU | `quay.io/jupyter/scipy-notebook:2026-11-29` | `runc` | `0` |
+  | GPU | `quay.io/jupyter/pytorch-notebook:cuda13-pytorch-2.14.1` (PyTorch with CUDA 13) | `nvidia` | `1` (one time-sliced unit) |
+
+  Both images come from [Jupyter Docker Stacks](https://jupyter-docker-stacks.readthedocs.io/en/latest/using/selecting.html); the tags are the variables `jupyter_image` and `jupyter_gpu_image` in `iac/variables.tf`. Check it from a terminal in
+  JupyterLab with `nvidia-smi -L`. See [gpu-passthrough.md](gpu-passthrough.md).

@@ -28,4 +28,9 @@ for spec in infra-base:: infra-platform::infra-base \
 done
 # infra-gpu is opt-in: OpenTofu adds its Kustomization only in GPU mode (iac/flux.tf, REQ-007).
 if ! grep -q "name: infra-gpu$" <<<"$out"; then ok "infra-gpu is not declared in Git"; else no "infra-gpu must come from OpenTofu, not layers.yaml"; fi
+# T-026: apps reads Jupyter's GPU settings from OpenTofu's ConfigMap.
+apps="$(awk 'BEGIN{RS="---"} index($0, "  name: apps\n") {print}' <<<"$out")"
+if grep -A3 "substituteFrom:" <<<"$apps" | grep -q "name: gpu-settings$"; then ok "apps substitutes from gpu-settings"; else no "apps substituteFrom gpu-settings"; fi
+rc="$(build kubernetes/infra-base | awk 'BEGIN{RS="---"} index($0, "kind: RuntimeClass") && index($0, "name: runc")')"
+if grep -q "^handler: runc$" <<<"$rc"; then ok "infra-base declares RuntimeClass runc"; else no "infra-base RuntimeClass runc"; fi
 exit $fail
