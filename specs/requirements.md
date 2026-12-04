@@ -108,3 +108,19 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** MVP
 - **Depends on:** REQ-002
 - **Tests:** `tests/specs/req-008-secrets-init.sh`, `tests/specs/req-008-ca-trust.sh`, `tests/specs/req-008-tls-gateway.sh`; criteria 1 and 3 checked live (`docs/guides/network.md`); criterion 2 with Jupyter (T-018..T-021)
+
+### REQ-010: OpenBao as the source of truth for platform credentials
+- **Pattern:** Event-Driven
+- **Requirement:** When [a new cluster is created], the system shall [generate every platform credential inside OpenBao through OpenTofu run by tofu-controller, and deliver it to the applications only by reading OpenBao]
+- **Rationale:** Today credentials are generated in the cluster (ESO `Password` generators, CloudNativePG, a provisioning Job) and copied to OpenBao with `PushSecret` (`IfNotExists`), so OpenBao is a copy that can drift: `CreatedOnce` never regenerates after a key change and `IfNotExists` never corrects a stale entry. One source of truth removes both failure modes.
+- **Acceptance Criteria:**
+  1. Generated passwords and keys are written with write-only attributes (`ephemeral` values, `data_json_wo`); they never appear in an OpenTofu plan or state. The only secret in any state is the Gitea API token of the user `jupyter`, which Gitea itself generates.
+  2. The cluster contains no `PushSecret` and no ESO `Password` generator; every application Secret comes from an `ExternalSecret` that reads OpenBao.
+  3. The ESO policy is read-only; only the tofu-controller runner role can write under `secret/platform/`.
+  4. A second reconciliation of the same configuration changes no value in OpenBao; incrementing the write-only version of an entry rotates it.
+  5. Gitea (admin, database), RustFS (admin, `jupyter`) and JupyterLab (UI token, Gitea token, S3 keys) work on a new cluster with no manual step.
+- **Priority:** MVP
+- **Depends on:** REQ-009
+- **Notes:** Applies to new clusters only (decision 2026-12-04): an existing cluster is migrated with `mise run down` + `mise run up`, because the first write replaces the values the applications already use.
+- **Tests:** _pending_
+
