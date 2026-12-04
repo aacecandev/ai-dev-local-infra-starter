@@ -43,3 +43,8 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-036 | REQ-011 | Prefect server + process worker in namespace `prefect`: CNPG database (`platform/prefect/db`), OpenBao policy/role `prefect`, RustFS user `prefect` (`platform/rustfs/prefect`), HTTPRoute `prefect.ai.local.test`; spec test, docs | T-034, T-035 | done | 222a215, aa1342d |
 | T-037 | REQ-011 | Flows `titanic-ingest` (pinned CSV, idempotent) and `titanic-synthetic` (manual, SDV GaussianCopula, fails without the original); registration Job; spec test, docs | T-036 | done | aa1342d, c777610, ab20e7b |
 | T-038 | REQ-011 | Live check on the cluster: criteria 1-4 | T-037 | done | |
+| T-039 | REQ-012 | CNPG `datasets-db` (namespace `datasets`): owner and read-only `reader` credentials from OpenBao (tofu), OpenBao policies `prefect`/`jupyter` extended; spec test, docs | T-038 | in progress | |
+| T-040 | REQ-012 | Flow `titanic-load-db` (original replaced, synthetic once per object with `seed`/`run_id`), chained after ingest and synthetic; tests against PostgreSQL; docs | T-039 | pending | |
+| T-041 | REQ-013 | Notebook `titanic.ipynb` + module `titanic_model.py` copied into the JupyterLab home on start (not overwritten); EDA, plots, training, model saved locally; tests; docs | T-040 | pending | |
+| T-042 | REQ-012, REQ-013 | Live check on a new cluster | T-041 | pending | |
+

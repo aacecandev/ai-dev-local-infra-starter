@@ -1,0 +1,37 @@
+---
+# REQ-012 / T-039 — database `datasets`: the owner `app` (Prefect flows) creates and loads the
+# tables in schema `titanic`; the role `reader` (JupyterLab, other apps) can only SELECT them.
+# Both passwords come from OpenBao (credentials.yaml). Clients connect to datasets-db-rw with
+# sslmode=require (CNPG serves TLS with its own CA).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: datasets-db
+  namespace: datasets
+spec:
+  instances: 1
+  bootstrap:
+    initdb:
+      database: datasets
+      owner: app
+      secret:
+        name: datasets-db-owner
+      # Runs once, as superuser, in database `datasets`. `reader` is created here so the default
+      # privileges can name it; spec.managed.roles then gives it LOGIN and its password.
+      postInitApplicationSQL:
+        - CREATE ROLE reader NOLOGIN
+        - CREATE SCHEMA titanic AUTHORIZATION app
+        - GRANT CONNECT ON DATABASE datasets TO reader
+        - GRANT USAGE ON SCHEMA titanic TO reader
+        - ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA titanic GRANT SELECT ON TABLES TO reader
+  managed:
+    roles:
+      - name: reader
+        ensure: present
+        login: true
+        inherit: true
+        passwordSecret:
+          name: datasets-db-reader
+  storage:
+    size: 5Gi
+    storageClass: openebs-hostpath

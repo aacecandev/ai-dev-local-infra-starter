@@ -109,3 +109,10 @@ spec:
           value: prefect
         - name: VAULT_K8S_TOKEN_PATH
           value: /var/run/secrets/kubernetes.io/serviceaccount/token
+        # REQ-012: datasets-db as its owner; the password is read from OpenBao at run time.
+        - name: DATASETS_DB_HOST
+          value: datasets-db-rw.datasets.svc
+        - name: DATASETS_DB_NAME
+          value: datasets
+        - name: DATASETS_DB_CREDENTIALS_PATH
+          value: platform/datasets-db/owner
