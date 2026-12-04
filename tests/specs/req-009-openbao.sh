@@ -47,19 +47,20 @@ hasnt "$pol" 'secret/data/platform|"create"|"update"|"delete"|"sudo"' "policy is
 has "$jb" 'path += "auth/kubernetes/role/jupyter"' "Kubernetes auth role jupyter"
 has "$jb" 'bound_service_account_names += \["jupyter"\]' "role bound to ServiceAccount jupyter"
 has "$jb" 'bound_service_account_namespaces += \["jupyter"\]' "role bound to namespace jupyter"
-# REQ-010 / T-027: transit keys for OpenTofu state encryption and the tofu-controller runner role.
+# REQ-010 / T-027: tofu-controller runner role; the OpenTofu state passphrase is stored at init.
 tb="$(awk '/initialize "tofu-runner"/{f=1} f{print} f&&/^          }$/{exit}' <<<"$out")"
-has "$tb" 'path += "sys/mounts/transit"' "transit engine enabled"
-for k in gitea rustfs jupyter; do
-  has "$tb" "path += \"transit/keys/tofu-$k\"" "transit key tofu-$k for the $k module state"
-done
+hasnt "$tb" 'transit' "no transit engine (state encryption uses a pbkdf2 passphrase)"
 tp="$(awk '/<<-EOP/{f=1; next} /EOP$/{f=0} f' <<<"$tb")"
 has "$tp" 'path "secret/data/platform/\*"' "runner writes secret/data/platform/*"
 has "$tp" 'path "secret/metadata/platform/\*"' "runner manages secret/metadata/platform/*"
-has "$tp" 'path "transit/encrypt/tofu-\*"' "runner encrypts with tofu-* keys"
-has "$tp" 'path "transit/decrypt/tofu-\*"' "runner decrypts with tofu-* keys"
-hasnt "$tp" '"sudo"|"delete"|sys/|auth/|transit/keys' "runner cannot delete, manage OpenBao or its keys"
+has "$tp" 'path "secret/data/platform/tofu/\*"' "runner has an explicit rule for platform/tofu/*"
+has "$(awk '/platform\/tofu\/\*/{getline; print}' <<<"$tp")" '"deny"' "runner cannot read or overwrite the state passphrase"
+hasnt "$tp" '"sudo"|"delete"|sys/|auth/' "runner cannot delete or manage OpenBao"
 has "$tb" 'path += "auth/kubernetes/role/tofu-runner"' "Kubernetes auth role tofu-runner"
 has "$tb" 'bound_service_account_names += \["tf-runner"\]' "role bound to the tofu-controller runner ServiceAccount"
 has "$tb" 'bound_service_account_namespaces += \["gitea", "rustfs", "jupyter"\]' "role bound to the namespaces that hold Terraform objects"
+sb="$(awk '/initialize "secrets"/{f=1} f{print} f&&/^          }$/{exit}' <<<"$out")"
+has "$sb" 'path += "secret/data/platform/tofu/state"' "state passphrase stored in secret/platform/tofu/state at init"
+has "$sb" 'env_var += "BAO_TOFU_STATE_PASSPHRASE"' "passphrase read from the bootstrap Secret"
+has "$out" 'envName: BAO_TOFU_STATE_PASSPHRASE' "OpenBao pod gets the passphrase from openbao-bootstrap"
 exit $fail

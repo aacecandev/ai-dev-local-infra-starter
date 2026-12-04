@@ -31,6 +31,10 @@ override_data {
   values = { data = { data = "fake-ca-key-for-tests\n" } }
 }
 override_data {
+  target = data.sops_file.tofu_state_passphrase
+  values = { data = { data = "tofu-state-passphrase-for-tests\n" } }
+}
+override_data {
   target = data.sops_file.openbao_admin_password
   values = { data = { data = "admin-password-for-tests\n" } }
 }
@@ -62,5 +66,10 @@ run "openbao_bootstrap_secret" {
   assert {
     condition     = local.openbao_bootstrap.stringData["admin-password"] == "admin-password-for-tests"
     error_message = "admin password from openbao-admin-password.sops, without a trailing newline"
+  }
+  assert {
+    # REQ-010: OpenBao self-init stores it; tofu-controller runners encrypt their state with it.
+    condition     = local.openbao_bootstrap.stringData["tofu-state-passphrase"] == "tofu-state-passphrase-for-tests"
+    error_message = "OpenTofu state passphrase from tofu-state-passphrase.sops, without a trailing newline"
   }
 }
