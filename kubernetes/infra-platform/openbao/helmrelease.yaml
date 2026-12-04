@@ -165,6 +165,10 @@ spec:
                   path "secret/data/platform/datasets-db/jupyter" {
                     capabilities = ["read"]
                   }
+                  # REQ-014 / T-046: its MLflow user (basic auth).
+                  path "secret/data/platform/mlflow/jupyter" {
+                    capabilities = ["read"]
+                  }
                 EOP
               }
             }

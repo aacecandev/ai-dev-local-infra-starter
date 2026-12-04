@@ -9,3 +9,10 @@ resources:
   - helmrepository.yaml
   - helmrelease.yaml
   - httproute.yaml
+  - users/job.yaml
+# Hash suffix: a script change renames the ConfigMap, changes the Job and Flux recreates it.
+configMapGenerator:
+  - name: mlflow-users-script
+    namespace: mlflow
+    files:
+      - users/ensure_users.py

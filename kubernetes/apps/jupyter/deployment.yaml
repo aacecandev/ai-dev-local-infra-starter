@@ -110,6 +110,9 @@ spec:
             - {name: DATASETS_DB_HOST, value: datasets-db-rw.datasets.svc}
             - {name: DATASETS_DB_NAME, value: datasets}
             - {name: DATASETS_DB_CREDENTIALS_PATH, value: platform/datasets-db/jupyter}
+            # REQ-014 / T-046: MLflow as the user jupyter; the password stays in OpenBao.
+            - {name: MLFLOW_TRACKING_URI, value: https://mlflow.ai.local.test}
+            - {name: MLFLOW_CREDENTIALS_PATH, value: platform/mlflow/jupyter}
           securityContext: *restricted
           readinessProbe:
             httpGet: {path: /api, port: http}

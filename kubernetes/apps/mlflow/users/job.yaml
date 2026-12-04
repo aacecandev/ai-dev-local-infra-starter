@@ -1,0 +1,50 @@
+---
+# REQ-014 / T-046 — creates (or updates the password of) the MLflow users listed in MLFLOW_USERS
+# through the MLflow API, as the admin. Runs again whenever the script changes (hash-suffixed
+# ConfigMap) or Flux recreates it (force); a second run changes nothing.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mlflow-users
+  namespace: mlflow
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: Enabled
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: users
+          image: burakince/mlflow:3.16.0
+          command: [python, -I, /scripts/ensure_users.py]
+          env:
+            - name: MLFLOW_URL
+              value: http://mlflow.mlflow.svc
+            - name: MLFLOW_USERS
+              value: jupyter
+            - name: MLFLOW_ADMIN_USERNAME
+              valueFrom: {secretKeyRef: {name: mlflow-admin, key: username}}
+            - name: MLFLOW_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: mlflow-admin, key: password}}
+            - name: JUPYTER_USERNAME
+              valueFrom: {secretKeyRef: {name: mlflow-jupyter, key: username}}
+            - name: JUPYTER_PASSWORD
+              valueFrom: {secretKeyRef: {name: mlflow-jupyter, key: password}}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: scripts
+          configMap:
+            name: mlflow-users-script

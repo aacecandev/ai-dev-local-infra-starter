@@ -49,8 +49,8 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-042 | REQ-012, REQ-013 | Live check on a new cluster | T-041 | done | |
 | T-043 | REQ-004, REQ-012, REQ-013 | JupyterLab loses S3 (RustFS user `jupyter`, its keys, S3 settings); role `jupyter` reads `titanic` and owns schema `features`; `reader` for other apps; notebook writes features; tests, docs | T-041 | done | |
 | T-044 | REQ-013 | Cleaning step in the Titanic notebook; cleaning code in `titanic_eda.py` (no cluster dependency), seeded with the notebook; tests; docs | T-043 | done | |
-| T-045 | REQ-014 | MLflow server: CNPG `mlflow-db` (`mlflow`, `mlflow_auth`), RustFS bucket/user/policy `mlflow`, credentials from OpenBao (tofu), HelmRelease with basic auth and proxied artifacts, HTTPRoute `mlflow.ai.local.test`; spec test, docs | T-044 | in progress | |
-| T-046 | REQ-014 | Job creating the MLflow user `jupyter` (idempotent); OpenBao policy `jupyter` reads `platform/mlflow/jupyter`; JupyterLab settings; docs | T-045 | pending | |
+| T-045 | REQ-014 | MLflow server: CNPG `mlflow-db` (`mlflow`, `mlflow_auth`), RustFS bucket/user/policy `mlflow`, credentials from OpenBao (tofu), HelmRelease with basic auth and proxied artifacts, HTTPRoute `mlflow.ai.local.test`; spec test, docs | T-044 | done | 0b031c8 |
+| T-046 | REQ-014 | Job creating the MLflow user `jupyter` (idempotent); OpenBao policy `jupyter` reads `platform/mlflow/jupyter`; JupyterLab settings; docs | T-045 | done | |
 | T-047 | REQ-014 | Titanic notebook logs and registers the model in MLflow through `titanic_model.py`; tests against an MLflow server; docs | T-046 | pending | |
 | T-048 | REQ-014 | Live check on a new cluster | T-047 | pending | |
 
