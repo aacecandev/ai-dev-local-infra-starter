@@ -173,3 +173,10 @@
 **Result:** ✅
 **Spec Updated:** REQ-004, REQ-012, REQ-013
 **Commit:** b14b095 (main)
+
+## 2026-12-04 22:00 - REQ-014 MLflow tracking server and model registry
+**H:** Step 2 of the MLOps path with ODD: MLflow; the notebook stores its model there; one MLflow user per client.
+**AI:** MLflow 3.16.0 (community-charts 1.11.7, digest-pinned) with basic auth, CNPG `mlflow-db`, artifacts in RustFS bucket `mlflow` served by MLflow; users created by a Job through the API; all credentials from OpenBao (Flask key through `valuesFrom`); notebook logs and registers `titanic-survival` via `titanic_model.log_to_mlflow()`. Found and fixed MLflow 3.5+ Host and CORS allowlists (403) and skops trusted types. Verified locally and live.
+**Result:** ✅
+**Spec Updated:** REQ-013 (criterion 3), REQ-014
+**Commit:** 5bc934c
