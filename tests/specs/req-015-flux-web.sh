@@ -22,5 +22,8 @@ has "$hr" "fullnameOverride: flux-web" "Service and ServiceAccount flux-web"
 hasnt "$hr" "authentication|flux-web-admin|anonymous:|userActions" "anonymous read-only: no identity mapped to actions"
 has "$(doc HTTPRoute flux-web)" "flux.ai.local.test" "HTTPRoute flux.ai.local.test"
 has "$(grep -A3 'backendRefs' <<<"$(doc HTTPRoute flux-web)")" "port: 9080" "route to the UI port 9080"
+cnp="$(doc CiliumNetworkPolicy flux-web-from-gateway)"
+has "$cnp" "- ingress$" "the Gateway (Cilium identity ingress) may reach flux-web despite Flux's allow-egress policy"
+has "$cnp" 'port: "9080"' "only on the UI port"
 has "$(cat iac/flux.tf)" 'name: WEB_SERVER_PORT\\n          value: \\"0\\"' "operator's embedded UI off (WEB_SERVER_PORT=0)"
 exit $fail
