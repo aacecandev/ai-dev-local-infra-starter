@@ -252,6 +252,10 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
 ```
 
 - **Git**: `git clone https://gitea.ai.local.test/jupyter/<repo>.git` works without a password.
+  The project repository `mlops/titanic` (REQ-017: organization `mlops`, private, README and Python
+  `.gitignore`, `jupyter` can write, `main` rejects force pushes and deletion) is created by the
+  tofu-controller module `kubernetes/apps/gitea/tofu-repos`:
+  `git clone https://gitea.ai.local.test/mlops/titanic.git`.
   A credential helper reads the Gitea token of the user `jupyter` from OpenBao
   (`ExternalSecret jupyter-git`), and commits are signed as `jupyter <jupyter@ai.local.test>`.
 - **TLS**: an init container adds the local CA (from a cert-manager certificate issued by OpenBao)
