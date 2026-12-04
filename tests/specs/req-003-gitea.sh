@@ -41,7 +41,7 @@ hasnt "$(doc Password gitea-admin)" "Password" "admin password generator removed
 hasnt "$(doc PushSecret gitea-admin)$(doc PushSecret gitea-db-app)" "PushSecret" "admin and database PushSecrets removed"
 tf="$(doc Terraform gitea)"
 has "$tf" "path: ./kubernetes/apps/gitea/tofu" "Terraform gitea runs the module in apps/gitea/tofu"
-mod="$(cat kubernetes/apps/gitea/tofu/*.tf 2>/dev/null)"
+mod="$(cat kubernetes/apps/gitea/tofu/*.tf 2>/dev/null || true)"
 has "$mod" 'name += "platform/gitea/admin"' "module writes platform/gitea/admin"
 has "$mod" 'name += "platform/gitea/db"' "module writes platform/gitea/db"
 has "$mod" 'username = "gitea_admin"' "admin user gitea_admin"
