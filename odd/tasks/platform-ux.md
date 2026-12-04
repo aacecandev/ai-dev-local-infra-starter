@@ -1,0 +1,25 @@
+# Flux Web UI, JupyterLab dark theme and the Gitea titanic repository (REQ-015..REQ-017)
+
+Branch `feature/REQ-015-platform-ux`; delivery `ask-on-risk`; runner `./scripts/run.sh test` (spec tests `tests/specs/*.sh`, `mise run tofu:test` for `iac/`).
+
+## Specs
+
+- **S1** (translated) "Flux web UI installation: https://fluxoperator.dev/docs/web-ui/standalone-install/". User decision (2026-12-04): standalone, anonymous, read-only (no actions); UI at `https://flux.ai.local.test`; the operator's embedded UI is disabled.
+- **S2** (translated) "Jupyter customization: dark interface". JupyterLab starts with the dark theme by default (a user can still switch it).
+- **S3** (translated) "Gitea: creation of the titanic repo (https://registry.terraform.io/providers/go-gitea/gitea/latest/docs/resources/repository) and other resources that may be useful". User decision (2026-12-04): organization `mlops` owns `mlops/titanic`; `jupyter` is a collaborator with write access.
+- **S4** Assumptions for S3 ("other useful resources"): the repository is created with a README, a Python `.gitignore` and `main` as default branch; `main` is protected against force pushes and deletion (direct pushes stay allowed, JupyterLab is the only writer). Managed by a tofu-controller module with the provider already pinned (`go-gitea/gitea` 0.8.1), as the other Gitea modules.
+
+## Tasks
+
+| ID | Specs | Task | Route | Status | Commit |
+| --- | --- | --- | --- | --- | --- |
+| T-049 | S1 | Flux Web UI standalone (`flux-operator` chart 0.64.0, `web.serverOnly`), HTTPRoute `flux.ai.local.test`; operator's embedded UI off (`WEB_SERVER_PORT=0` patched into `install.yaml`); tests; docs | inline | done | see L3 |
+| T-050 | S2 | JupyterLab dark theme by default (`overrides.json` in the application settings directory); tests; docs | inline | in progress | |
+| T-051 | S3, S4 | Gitea org `mlops`, repository `mlops/titanic`, collaborator `jupyter` (write), branch protection on `main`; tofu module; tests; docs | inline | pending | |
+| T-052 | S1-S4 | Live check on a new cluster | inline | pending | |
+
+## Log
+
+- **L1** (2026-12-04, translated) "now we continue with that, first: Flux web UI installation (link); Jupyter customization: dark interface; Gitea creation of the titanic repo (link) and other resources that may be useful".
+- **L2** Findings: Flux Operator v0.64.0 (`install.yaml`) already serves the Web UI on 9080 from the operator, which is bound to cluster-admin; the standalone chart runs it as `flux-web` with a read-only ServiceAccount (`get/list/watch` on everything plus impersonation). The operator reads `WEB_SERVER_PORT` (the chart sets it to 0 when the UI is off). JupyterLab reads defaults from `/opt/conda/share/jupyter/lab/settings/overrides.json` (the directory does not exist in the images).
+- **L3** T-049: `tofu test` 16 passed; the new assert (inline manifest `flux-operator` contains `WEB_SERVER_PORT=0`) fails without the patch (RED observed). The anchor appears exactly once in the real v0.64.0 `install.yaml`; a postcondition fails the plan if a future manifest changes it (the HTTP mocks of every test file now carry the anchor). Spec test `req-015-flux-web.sh` 10 ok (written with the manifests; RED not observed separately). Server-side dry run of the manifests OK.

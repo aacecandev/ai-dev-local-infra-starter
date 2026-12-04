@@ -132,6 +132,7 @@ Run these inside the pod after `bao login -method=userpass username=admin` (chec
 | `https://s3.ai.local.test` | `bao kv get secret/platform/rustfs/admin` (admin) or `bao kv get secret/platform/rustfs/prefect` (Prefect worker) |
 | `https://prefect.ai.local.test` | `bao kv get secret/platform/prefect/admin` (`username` / `password`) |
 | `https://mlflow.ai.local.test` | Admin: `bao kv get secret/platform/mlflow/admin`; JupyterLab's user: `bao kv get secret/platform/mlflow/jupyter` |
+| `https://flux.ai.local.test` | None: read-only and anonymous (REQ-015) |
 | `datasets-db-rw.datasets.svc:5432` (in-cluster only, database `datasets`) | JupyterLab: `bao kv get secret/platform/datasets-db/jupyter`; read-only: `.../datasets-db/reader`; owner: `.../datasets-db/owner` |
 
 ## Changing the secrets

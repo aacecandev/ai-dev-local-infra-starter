@@ -17,7 +17,7 @@ mock_provider "local" {}
 mock_provider "helm" {}
 mock_provider "http" {
   mock_data "http" {
-    defaults = { status_code = 200, response_body = "kind: Namespace\n" }
+    defaults = { status_code = 200, response_body = "kind: Namespace\n      - env:\n        - name: RUNTIME_NAMESPACE\n" }
   }
 }
 
@@ -31,6 +31,11 @@ run "flux_after_cilium" {
   assert {
     condition     = data.http.flux_operator.url == "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.64.0/install.yaml"
     error_message = "Flux Operator v0.64.0 install manifest"
+  }
+
+  assert {
+    condition     = strcontains(yamldecode(local.manifests_patch).cluster.inlineManifests[4].contents, "        - name: WEB_SERVER_PORT\n          value: \"0\"\n        - name: RUNTIME_NAMESPACE\n")
+    error_message = "REQ-015: the operator's embedded Web UI is off (WEB_SERVER_PORT=0); flux-web serves it"
   }
   assert {
     condition     = local.flux_instance.spec.distribution.version == "2.10.x"

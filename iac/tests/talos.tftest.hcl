@@ -17,7 +17,7 @@ mock_provider "local" {}
 mock_provider "helm" {}
 mock_provider "http" {
   mock_data "http" {
-    defaults = { status_code = 200 }
+    defaults = { status_code = 200, response_body = "      - env:\n        - name: RUNTIME_NAMESPACE\n" }
   }
 }
 

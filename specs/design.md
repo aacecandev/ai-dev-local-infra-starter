@@ -72,6 +72,7 @@ Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Ea
 | `https://jupyter.ai.local.test` | JupyterLab |
 | `https://prefect.ai.local.test` | Prefect UI/API (basic auth) |
 | `https://mlflow.ai.local.test` | MLflow UI/API (basic auth) |
+| `https://flux.ai.local.test` | Flux Web UI (read-only, anonymous) |
 | `https://bao.ai.local.test` | OpenBao UI/API |
 | `https://s3.ai.local.test` / `https://rustfs.ai.local.test` | RustFS S3 API / console |
 
@@ -106,3 +107,4 @@ All endpoints are HTTPS only, terminated at the Gateway with a wildcard certific
 | 2026-12-04 | REQ-013: the notebook ships from Git in a ConfigMap and an init container copies it with `cp -n` (fresh environments get it, user edits survive restarts). Cleaning lives in `titanic_eda.py` and training in `titanic_model.py` (DataFrame in, DataFrame or fitted pipeline and metrics out, no cluster imports) so the step 3 training flow promotes both unchanged and cleans exactly as the notebook does | Interactive first, same code in production |
 | 2026-12-04 | REQ-004 changed (T-043): JupyterLab loses its S3 access (RustFS user, keys, S3 settings); only Prefect loads data. Notebooks read raw data in schema `titanic` and write derived data in schema `features` (a schema, not a table, so JupyterLab can create any number of feature tables without touching the raw ones), as role `jupyter`; `reader` stays for other apps | One writer per layer: Prefect for raw, JupyterLab for features |
 | 2026-12-04 | REQ-014: MLflow from `community-charts/mlflow` with basic auth and one MLflow user per client (user decision), created by a Job through the MLflow API; artifacts proxied by MLflow (`--serve-artifacts`) so JupyterLab keeps no S3 access; models stored with skops (no pickle) with explicitly trusted types; the Flask secret key comes from OpenBao through `valuesFrom` (the chart would generate it in the cluster); `MLFLOW_SERVER_ALLOWED_HOSTS` lists the Gateway and Service names (MLflow 3.5+ rejects other Host headers) | Least privilege; one model registry for notebooks, flows and serving |
+| 2026-12-04 | REQ-015: Flux Web UI standalone (`flux-web`, chart `flux-operator` with `web.serverOnly`, read-only ServiceAccount, anonymous without actions; user decision) instead of the operator's embedded UI, which runs with the operator's cluster-admin binding and is turned off with `WEB_SERVER_PORT=0` patched into `install.yaml`. The chart NetworkPolicy is off: it admits only pods from namespaces and would drop the Cilium Gateway | Least privilege for the UI |
