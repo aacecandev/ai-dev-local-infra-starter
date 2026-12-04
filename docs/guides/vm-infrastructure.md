@@ -273,6 +273,14 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
 
   The keys only live in the notebook's memory. The user can read, write, list and delete in
   `datasets` only; creating other buckets is denied.
+- **Titanic notebook** (REQ-013): `~/titanic/titanic.ipynb` and `~/titanic/titanic_model.py` are
+  copied into the home when the pod starts, only if they are not there (your edits survive
+  restarts; delete a file to get the original back). The notebook reads `titanic.original` and
+  `titanic.synthetic` from `datasets-db` as `reader` ([datasets-db.md](datasets-db.md)), runs EDA
+  and plots, trains a random forest through `titanic_model.py` (also trained on synthetic rows
+  and tested on real ones) and saves it to `~/titanic/models/titanic_model.joblib`.
+  `titanic_model.py` has no notebook or cluster dependency: the training flow of the next MLOps
+  step imports it unchanged. Its tests: `bash tests/specs/req-013-titanic-notebook.sh`.
 - **OpenBao** (T-020): the pod runs as the ServiceAccount `jupyter` (no Kubernetes API token, only a
   projected token that expires after 1 h) and can read its own secrets under `secret/jupyter/`.
   Write them as `admin` (`bao kv put secret/jupyter/<name> key=value`). The pod has `VAULT_ADDR`,

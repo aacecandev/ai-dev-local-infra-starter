@@ -42,10 +42,11 @@ has "$dep" 'nvidia.com/gpu: "?\$\{JUPYTER_GPUS\}"?$' "GPU request comes from gpu
 # object opts out (kustomize.toolkit.fluxcd.io/substitute: disabled).
 vars="$(awk 'BEGIN{RS="---"} !/substitute: disabled/' <<<"$out" | grep -oE '\$\{[A-Za-z0-9_:+-]+' | sort -u | tr '\n' ' ')"
 if [[ -z "$(tr ' ' '\n' <<<"$vars" | grep -vE '^(\$\{JUPYTER_(IMAGE|RUNTIME_CLASS|GPUS))?$')" ]]; then ok "apps uses only gpu-settings variables"; else no "unexpected \${...} in apps: $vars"; fi
+# Three containers use the image: ca-bundle and seed-notebooks (REQ-013, init) and jupyter.
 for mode in "runc 0 quay.io/jupyter/scipy-notebook:2026-11-29" "nvidia 1 quay.io/jupyter/pytorch-notebook:cuda13-pytorch-2.14.1"; do
   read -r rc gpus img <<<"$mode"
   if r="$(JUPYTER_IMAGE=$img JUPYTER_RUNTIME_CLASS=$rc JUPYTER_GPUS=$gpus mise exec -- flux envsubst --strict <<<"$(grep -v -e '^---$' -e 'substitute: disabled' <<<"$dep")" 2>&1)" \
-     && grep -q "runtimeClassName: $rc$" <<<"$r" && [[ $(grep -c "image: $img$" <<<"$r") == 2 ]] && grep -qE "nvidia.com/gpu: \"?$gpus\"?$" <<<"$r"; then
+     && grep -q "runtimeClassName: $rc$" <<<"$r" && [[ $(grep -c "image: $img$" <<<"$r") == 3 ]] && grep -qE "nvidia.com/gpu: \"?$gpus\"?$" <<<"$r"; then
     ok "Jupyter renders with $rc / $gpus"
   else no "Jupyter renders with $rc / $gpus: $r"; fi
 done

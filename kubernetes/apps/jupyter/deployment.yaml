@@ -59,6 +59,15 @@ spec:
           volumeMounts:
             - {name: local-ca, mountPath: /local-ca, readOnly: true}
             - {name: ca, mountPath: /ca}
+        # REQ-013: put the Titanic notebook and its training module in the home on start. `cp -n`
+        # never overwrites, so user edits survive restarts; delete a file to get it back.
+        - name: seed-notebooks
+          image: ${JUPYTER_IMAGE}
+          command: ["sh", "-c", "mkdir -p /home/jovyan/titanic && cp -n /notebooks/titanic.ipynb /notebooks/titanic_model.py /home/jovyan/titanic/"]
+          securityContext: *restricted
+          volumeMounts:
+            - {name: home, mountPath: /home/jovyan}
+            - {name: notebooks, mountPath: /notebooks, readOnly: true}
       containers:
         - name: jupyter
           image: ${JUPYTER_IMAGE}
@@ -120,6 +129,9 @@ spec:
         - name: aws-config
           configMap:
             name: jupyter-aws-config
+        - name: notebooks
+          configMap:
+            name: jupyter-notebooks
         - name: home
           persistentVolumeClaim:
             claimName: jupyter-home

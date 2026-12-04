@@ -45,6 +45,6 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-038 | REQ-011 | Live check on the cluster: criteria 1-4 | T-037 | done | |
 | T-039 | REQ-012 | CNPG `datasets-db` (namespace `datasets`): owner and read-only `reader` credentials from OpenBao (tofu), OpenBao policies `prefect`/`jupyter` extended; spec test, docs | T-038 | done | 61db4ad |
 | T-040 | REQ-012 | Flow `titanic-load-db` (original replaced, synthetic once per object with `seed`/`run_id`), chained after ingest and synthetic; tests against PostgreSQL; docs | T-039 | done | |
-| T-041 | REQ-013 | Notebook `titanic.ipynb` + module `titanic_model.py` copied into the JupyterLab home on start (not overwritten); EDA, plots, training, model saved locally; tests; docs | T-040 | pending | |
+| T-041 | REQ-013 | Notebook `titanic.ipynb` + module `titanic_model.py` copied into the JupyterLab home on start (not overwritten); EDA, plots, training, model saved locally; tests; docs | T-040 | done | |
 | T-042 | REQ-012, REQ-013 | Live check on a new cluster | T-041 | pending | |
 
