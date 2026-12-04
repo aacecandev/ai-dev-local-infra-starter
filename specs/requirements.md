@@ -163,3 +163,16 @@ All requirements use EARS syntax with brackets. Template:
 - **Depends on:** REQ-012
 - **Tests:** `tests/specs/req-013-titanic-notebook.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`, `kubernetes/apps/jupyter/notebooks/test_titanic_eda.py`
 
+### REQ-014: MLflow tracking server and model registry
+- **Pattern:** Event-Driven
+- **Requirement:** When [a notebook or a flow trains a model], the system shall [record its parameters, metrics and artifacts in MLflow and register the model, with one authenticated MLflow user per client]
+- **Rationale:** Step 2 of the MLOps path: runs and models need a shared, versioned home before a training flow (step 3) and an inference API (step 4) can use them; the Titanic notebook stops saving models in the JupyterLab home.
+- **Acceptance Criteria:**
+  1. MLflow (chart `community-charts/mlflow`, pinned) runs in namespace `mlflow` (restricted Pod Security), UI and API at `https://mlflow.ai.local.test`, backend and auth databases on CloudNativePG (`mlflow-db`), artifacts in the RustFS bucket `mlflow` served by MLflow (clients need no S3 access).
+  2. Basic auth is on: an admin user and a `jupyter` user, created by a Job through the MLflow API (a second run changes nothing); unauthenticated requests get 401.
+  3. Every credential (database, admin, `jupyter`, S3 keys of the RustFS user `mlflow`, Flask secret key) is generated in OpenBao by tofu and read by ExternalSecrets or hvac; JupyterLab reads only `platform/mlflow/jupyter`, never from its pod environment.
+  4. The Titanic notebook logs parameters, metrics and the fitted pipeline to MLflow and registers the model `titanic-survival`, through `titanic_model.py`.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-010, REQ-013
+- **Tests:** `tests/specs/req-014-mlflow.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`
+
