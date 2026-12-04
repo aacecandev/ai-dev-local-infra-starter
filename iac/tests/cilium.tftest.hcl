@@ -25,7 +25,7 @@ mock_provider "http" {
   mock_data "http" {
     defaults = {
       status_code   = 200
-      response_body = "kind: CustomResourceDefinition\nmetadata:\n  name: gateways.gateway.networking.k8s.io\n"
+      response_body = "kind: CustomResourceDefinition\nmetadata:\n  name: gateways.gateway.networking.k8s.io\n      - env:\n        - name: RUNTIME_NAMESPACE\n"
     }
   }
 }

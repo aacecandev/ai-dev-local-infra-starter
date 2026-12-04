@@ -80,6 +80,12 @@ The VM boots Talos in maintenance mode. The same apply then configures it (T-005
   config after Cilium (`iac/flux.tf`). Flux syncs `kubernetes/flux/cluster` from the public GitHub
   repository, branch `main`, with no credentials. To test a branch before merging it:
   `mise run tofu:apply -- -var flux_ref=refs/heads/<branch>` (the branch must be pushed).
+- Flux Web UI (REQ-015): `https://flux.ai.local.test`, read-only and anonymous (no reconcile,
+  suspend, resume, restart or delete). It runs standalone as `flux-web`
+  (`kubernetes/platform-config/flux-web`, chart `flux-operator` with `web.serverOnly`) with its
+  own read-only ServiceAccount; the operator's embedded UI, which would run with the operator's
+  cluster-admin binding, is off (`WEB_SERVER_PORT=0`, patched into `install.yaml` by
+  `iac/flux.tf`). Anyone who reaches the URL sees every Flux object (not Secrets or ConfigMaps).
 
 The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machine secrets.
 

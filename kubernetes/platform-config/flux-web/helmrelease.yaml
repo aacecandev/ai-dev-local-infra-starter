@@ -1,0 +1,32 @@
+---
+# REQ-015 / T-049 — Flux Web UI as its own deployment (https://fluxoperator.dev/docs/web-ui/
+# standalone-install/): web.serverOnly runs only the UI server, as the ServiceAccount flux-web,
+# bound to the read-only ClusterRole flux-web-view (get/list/watch, plus impersonation). The UI is
+# anonymous and read-only: no identity is mapped to flux-web-admin, so no reconcile, suspend,
+# resume, restart or delete. The operator's own UI is off (WEB_SERVER_PORT=0, iac/flux.tf).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-web
+  namespace: flux-system
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: flux-web
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    fullnameOverride: flux-web
+    # The CRDs come with the operator (install.yaml).
+    installCRDs: false
+    web:
+      serverOnly: true
+      # The chart policy only admits pods from namespaces; the Cilium Gateway (envoy in the
+      # agent, reserved:ingress identity) would be dropped. No other namespace here has a policy.
+      networkPolicy:
+        create: false

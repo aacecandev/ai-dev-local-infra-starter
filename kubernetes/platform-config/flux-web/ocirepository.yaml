@@ -1,0 +1,15 @@
+---
+# Same chart and version as the Flux Operator (iac/flux.tf, flux_operator_version v0.64.0).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: flux-web
+  namespace: flux-system
+spec:
+  interval: 1h
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    tag: 0.64.0
+  url: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator

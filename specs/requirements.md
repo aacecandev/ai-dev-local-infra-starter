@@ -176,3 +176,36 @@ All requirements use EARS syntax with brackets. Template:
 - **Depends on:** REQ-010, REQ-013
 - **Tests:** `tests/specs/req-014-mlflow.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`
 
+### REQ-015: Flux Web UI
+- **Pattern:** Ubiquitous
+- **Requirement:** The system shall [serve a read-only Flux Web UI at `https://flux.ai.local.test` from a standalone deployment separate from the Flux Operator]
+- **Rationale:** See the state of every Flux object (sources, Kustomizations, HelmReleases) without the CLI, without giving the UI the operator's cluster-admin privileges.
+- **Acceptance Criteria:**
+  1. HelmRelease `flux-web` (chart `flux-operator`, pinned to the operator version) with `web.serverOnly: true` and its own ServiceAccount; the UI is anonymous and read-only (no reconcile, suspend, resume, restart or delete actions).
+  2. HTTPRoute `flux.ai.local.test` to the `flux-web` Service (port 9080).
+  3. The Flux Operator's embedded UI is off (`WEB_SERVER_PORT=0`), so only `flux-web` serves the UI.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-001, REQ-008
+- **Tests:** `tests/specs/req-015-flux-web.sh`, `iac/tests/flux.tftest.hcl`
+
+### REQ-016: JupyterLab dark theme
+- **Pattern:** Ubiquitous
+- **Requirement:** The system shall [start JupyterLab with the dark theme by default]
+- **Rationale:** User preference for the shared notebook environment.
+- **Acceptance Criteria:** JupyterLab's application settings (`overrides.json`) set `JupyterLab Dark` as the theme in both images (with and without GPU); a user can still switch theme from the UI.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-003
+- **Tests:** `tests/specs/req-003-jupyter.sh`
+
+### REQ-017: Gitea repository for the Titanic project
+- **Pattern:** Event-Driven
+- **Requirement:** When [the platform is up], the system shall [provide the Gitea repository `mlops/titanic`, owned by the organization `mlops`, writable by `jupyter`]
+- **Rationale:** A home in Git for the Titanic code (notebook, cleaning and training modules) that later steps (training flow, DVC) can use.
+- **Acceptance Criteria:**
+  1. Organization `mlops` and repository `mlops/titanic` (private, initialized with a README and a Python `.gitignore`, default branch `main`), created by a tofu-controller module.
+  2. `jupyter` is a collaborator with write permission; from JupyterLab, `git clone https://gitea.ai.local.test/mlops/titanic.git` and a push to `main` succeed without entering credentials.
+  3. Branch `main` rejects force pushes and deletion.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-006, REQ-010
+- **Tests:** `tests/specs/req-017-gitea-titanic.sh`
+

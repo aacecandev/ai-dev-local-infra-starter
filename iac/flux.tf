@@ -57,12 +57,24 @@ locals {
   }
 
   flux_manifests = concat([
-    { name = "flux-operator", contents = data.http.flux_operator.response_body },
+    { name = "flux-operator", contents = local.flux_operator_manifest },
     { name = "flux-instance", contents = yamlencode(local.flux_instance) },
     { name = "flux-gpu-settings", contents = yamlencode(local.flux_gpu_settings) },
     ], local.gpu_enabled ? [
     { name = "flux-infra-gpu", contents = yamlencode(local.flux_gpu_layer) },
   ] : [])
+}
+
+# REQ-015: the Web UI runs standalone (kubernetes/platform-config/flux-web, read-only
+# ServiceAccount); the operator, bound to cluster-admin, must not serve it too.
+# WEB_SERVER_PORT=0 turns its embedded UI off (the operator chart does the same).
+locals {
+  flux_operator_env_anchor = "      - env:\n        - name: RUNTIME_NAMESPACE\n"
+  flux_operator_manifest = replace(
+    data.http.flux_operator.response_body,
+    local.flux_operator_env_anchor,
+    "      - env:\n        - name: WEB_SERVER_PORT\n          value: \"0\"\n        - name: RUNTIME_NAMESPACE\n",
+  )
 }
 
 # Namespace flux-system, the operator CRDs, RBAC and deployment.
@@ -73,6 +85,10 @@ data "http" "flux_operator" {
     postcondition {
       condition     = self.status_code == 200
       error_message = "Could not download the Flux Operator ${local.flux_operator_version} install manifest."
+    }
+    postcondition {
+      condition     = length(split(local.flux_operator_env_anchor, self.response_body)) == 2
+      error_message = "The Flux Operator install manifest changed: the env block that receives WEB_SERVER_PORT=0 was not found exactly once."
     }
   }
 }
