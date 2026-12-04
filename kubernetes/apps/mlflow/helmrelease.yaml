@@ -81,4 +81,8 @@ spec:
       # MLflow 3.5+ answers 403 to any Host header not listed here (DNS rebinding protection):
       # the Gateway name and the in-cluster Service names (the mlflow-users Job).
       MLFLOW_SERVER_ALLOWED_HOSTS: mlflow.ai.local.test,mlflow.mlflow.svc,mlflow.mlflow.svc.cluster.local
+      # The UI sends Origin: https://mlflow.ai.local.test with every POST (search runs, models,
+      # traces); MLflow 3.5+ answers 403 to state-changing requests from any non-localhost
+      # origin not listed here.
+      MLFLOW_SERVER_CORS_ALLOWED_ORIGINS: https://mlflow.ai.local.test
       AWS_DEFAULT_REGION: us-east-1

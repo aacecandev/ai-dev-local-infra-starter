@@ -29,6 +29,7 @@ has "$hr" "bucket: mlflow" "artifacts in bucket mlflow"
 has "$hr" "name: mlflow-s3" "S3 keys from the mlflow-s3 Secret"
 has "$hr" "rustfs-io.rustfs.svc:9000" "in-cluster RustFS endpoint"
 has "$hr" "MLFLOW_SERVER_ALLOWED_HOSTS: mlflow.ai.local.test,mlflow.mlflow.svc," "Host header allowlist covers the Gateway and the Service"
+has "$hr" "MLFLOW_SERVER_CORS_ALLOWED_ORIGINS: https://mlflow.ai.local.test$" "UI origin allowed (its POST requests are not blocked as CORS)"
 hasnt "$hr" "awsSecretAccessKey: [^\"]|password: [^\"]|adminPassword: [^\"]" "no credential in the values"
 has "$(doc HTTPRoute mlflow)" "mlflow.ai.local.test" "HTTPRoute mlflow.ai.local.test"
 

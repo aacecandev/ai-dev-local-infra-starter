@@ -73,6 +73,7 @@ section 7 fails with `AttributeError`.
 | Symptom | Cause and fix |
 | --- | --- |
 | `403` with "Invalid Host header - possible DNS rebinding attack detected" | MLflow 3.5+ accepts only the Host headers in `MLFLOW_SERVER_ALLOWED_HOSTS` (`helmrelease.yaml`): `mlflow.ai.local.test` and the Service names. Add the name you use there |
+| UI shows "You do not have permission to access this resource" and the server logs `403` on `POST /ajax-api/...` | MLflow 3.5+ blocks POST requests whose `Origin` is not listed in `MLFLOW_SERVER_CORS_ALLOWED_ORIGINS` (`helmrelease.yaml`); it must contain `https://mlflow.ai.local.test` |
 | `401` from the API | Missing or wrong credentials: check `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD` in the kernel |
 | `Untrusted types found` when loading or logging a model | The model uses types not in `SKOPS_TRUSTED_TYPES`; review them and add them deliberately |
 | Job `mlflow-users` fails with `get jupyter: 401` | Wrong admin credentials: compare `mlflow-admin` with `platform/mlflow/admin` |
