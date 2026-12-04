@@ -30,11 +30,17 @@ spec:
   hostnames:
     - rustfs.ai.local.test
   rules:
-    # The console is served under /rustfs/console/; "/" returns 403.
+    # The console is served under /rustfs/console/; "/" returns 403. Redirect "/" only for a
+    # browser page load: the console also uses this host as its S3 endpoint and lists buckets
+    # with a signed GET / (no text/html), which a redirect would break (login fails, T-035).
     - matches:
         - path:
             type: Exact
             value: /
+          headers:
+            - name: Accept
+              type: RegularExpression
+              value: ".*text/html.*"
       filters:
         - type: RequestRedirect
           requestRedirect:

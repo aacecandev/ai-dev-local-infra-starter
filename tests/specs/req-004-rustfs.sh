@@ -54,4 +54,7 @@ has "$(doc HTTPRoute rustfs-s3)" "name: rustfs-io" "S3 route to the Tenant's io 
 con="$(doc HTTPRoute rustfs-console)"
 has "$con" "name: rustfs-console" "console route to the Tenant's console Service"
 has "$con" "- rustfs.ai.local.test" "console at rustfs.ai.local.test"
+# T-035: the console uses its own host as S3 endpoint (signed GET / to list buckets): only a browser
+# page load (Accept: text/html) may be redirected, or the console login fails.
+has "$con" 'value: "?\.\*text/html\.\*"?' "only browser page loads of / are redirected to the console"
 exit $fail

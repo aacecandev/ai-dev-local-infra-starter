@@ -179,7 +179,7 @@ Service names, outside the local CA's `ai.local.test` constraint) and so is its 
 | URL | What |
 |-----|------|
 | `https://s3.ai.local.test` | S3 API (path-style, region `us-east-1`), Service `rustfs-io` |
-| `https://rustfs.ai.local.test` | Web console (redirects to `/rustfs/console/`), Service `rustfs-console` |
+| `https://rustfs.ai.local.test` | Web console (a browser at `/` is redirected to `/rustfs/console/`), Service `rustfs-console`; log in with `rustfs-admin` and the `secretkey` of `secret/platform/rustfs/admin` |
 
 The Tenant also provisions, declaratively:
 
