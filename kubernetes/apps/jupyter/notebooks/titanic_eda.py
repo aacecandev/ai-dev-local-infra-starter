@@ -36,7 +36,12 @@ def missing_values(frame: pd.DataFrame) -> pd.DataFrame:
 def clean(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Cleaned copy of `frame` and a report of what changed (see the module docstring)."""
     data = frame.copy()
-    report: dict = {"rows_in": len(data), "dropped": {}, "invalid_to_missing": {}, "imputed": {}}
+    report: dict = {
+        "rows_in": len(data),
+        "dropped": {},
+        "invalid_to_missing": {},
+        "imputed": {},
+    }
 
     for column in TEXT:
         if column in data:
@@ -69,7 +74,12 @@ def clean(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
     by_sex_class = data.groupby(["sex", "pclass"])["age"].transform("median")
     impute("age", by_sex_class.fillna(data["age"].median()))
-    impute("fare", data.groupby("pclass")["fare"].transform("median").fillna(data["fare"].median()))
+    impute(
+        "fare",
+        data.groupby("pclass")["fare"]
+        .transform("median")
+        .fillna(data["fare"].median()),
+    )
     impute("embarked", pd.Series(data["embarked"].mode().iloc[0], index=data.index))
 
     for column in ("survived", "pclass", "sib_sp", "parch"):

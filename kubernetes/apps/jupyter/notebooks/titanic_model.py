@@ -26,7 +26,9 @@ FEATURES = NUMERIC + CATEGORICAL
 RANDOM_STATE = 42
 
 
-def split(frame: pd.DataFrame, test_size: float = 0.2, random_state: int = RANDOM_STATE):
+def split(
+    frame: pd.DataFrame, test_size: float = 0.2, random_state: int = RANDOM_STATE
+):
     """Stratified train/test split of a frame with FEATURES and TARGET."""
     return train_test_split(
         frame, test_size=test_size, random_state=random_state, stratify=frame[TARGET]
@@ -68,7 +70,9 @@ def evaluate(model: Pipeline, test: pd.DataFrame) -> dict[str, float]:
 
 
 def train(
-    train_frame: pd.DataFrame, test_frame: pd.DataFrame, random_state: int = RANDOM_STATE
+    train_frame: pd.DataFrame,
+    test_frame: pd.DataFrame,
+    random_state: int = RANDOM_STATE,
 ) -> tuple[Pipeline, dict[str, float]]:
     """Fit the pipeline on `train_frame`; return it with its metrics on `test_frame`.
 
