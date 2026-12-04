@@ -60,14 +60,6 @@ def test_req_013_model_handles_missing_and_unseen_values():
     assert len(model.predict(odd[tm.FEATURES])) == 3
 
 
-def test_req_013_save_and_load_round_trip(tmp_path):
-    train, test = tm.split(frame())
-    model, _ = tm.train(train, test)
-    path = tm.save(model, tmp_path / "models" / "titanic.joblib")
-    again = tm.load(path)
-    assert (again.predict(test[tm.FEATURES]) == model.predict(test[tm.FEATURES])).all()
-
-
 def test_req_013_module_has_no_notebook_or_cluster_dependency():
     tree = ast.parse(Path(tm.__file__).read_text(encoding="utf-8"))
     imported = {
@@ -75,9 +67,7 @@ def test_req_013_module_has_no_notebook_or_cluster_dependency():
         for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))
         for alias in node.names
     }  # fmt: skip
-    assert imported <= {"__future__", "pathlib", "pandas", "sklearn", "joblib"}, (
-        imported
-    )
+    assert imported <= {"__future__", "pandas", "sklearn", "mlflow"}, imported
 
 
 @pytest.mark.parametrize("missing", ["survived", "sex"])
@@ -85,3 +75,111 @@ def test_req_013_missing_column_fails_loudly(missing):
     data = frame().drop(columns=missing)
     with pytest.raises(KeyError):
         tm.train(data, data)
+
+
+@pytest.fixture(scope="module")
+def mlflow_server():
+    """MLflow 3.16.0 with basic auth (same image as the cluster) and a non-admin user."""
+    import base64
+    import json
+    import shutil
+    import subprocess
+    import time
+    import urllib.request
+    import uuid
+
+    if not shutil.which("docker"):
+        pytest.skip("docker not available")
+    name = f"req014-{uuid.uuid4().hex[:8]}"
+    auth_ini = (
+        "[mlflow]\\ndefault_permission = READ\\ndatabase_uri = sqlite:////tmp/auth.db\\n"
+        "admin_username = admin\\nadmin_password = admin-password-1\\n"
+        "authorization_function = mlflow.server.auth:authenticate_request_basic_auth\\n"
+    )
+    script = (
+        f"printf '{auth_ini}' > /tmp/auth.ini && MLFLOW_AUTH_CONFIG_PATH=/tmp/auth.ini"
+        " mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////tmp/m.db"
+        " --artifacts-destination /tmp/art --serve-artifacts --app-name basic-auth"
+    )
+    subprocess.run(
+        ["docker", "run", "-d", "--rm", "--name", name, "-e", "MLFLOW_FLASK_SERVER_SECRET_KEY=x",
+         "-p", "127.0.0.1::5000", "burakince/mlflow:3.16.0", "sh", "-c", script],
+        check=True, capture_output=True,
+    )  # fmt: skip
+    try:
+        port = (
+            subprocess.run(
+                ["docker", "port", name, "5000/tcp"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            .stdout.split(":")[-1]
+            .strip()
+        )
+        url = f"http://127.0.0.1:{port}"
+        for _ in range(90):
+            try:
+                urllib.request.urlopen(f"{url}/health", timeout=2)
+                break
+            except OSError:
+                time.sleep(1)
+        token = base64.b64encode(b"admin:admin-password-1").decode()
+        req = urllib.request.Request(
+            f"{url}/api/2.0/mlflow/users/create",
+            data=json.dumps(
+                {"username": "jupyter", "password": "jupyter-password-1"}
+            ).encode(),
+            headers={
+                "Authorization": f"Basic {token}",
+                "Content-Type": "application/json",
+            },
+        )
+        urllib.request.urlopen(req, timeout=10)
+        yield url
+    finally:
+        subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
+
+
+def test_req_014_log_to_mlflow_records_run_and_registers_model(
+    mlflow_server, monkeypatch
+):
+    """As a non-admin user (like jupyter): logs params, metrics and the pipeline through the
+    MLflow server (proxied artifacts, no S3 access) and registers titanic-survival."""
+    mlflow = pytest.importorskip("mlflow")
+    monkeypatch.setenv("MLFLOW_TRACKING_USERNAME", "jupyter")
+    monkeypatch.setenv("MLFLOW_TRACKING_PASSWORD", "jupyter-password-1")
+    mlflow.set_tracking_uri(mlflow_server)
+    mlflow.set_experiment("titanic-test")
+    train, test = tm.split(frame())
+    model, metrics = tm.train(train, test)
+    result = tm.log_to_mlflow(model, metrics, train, params={"data": "real"})
+
+    run = mlflow.get_run(result["run_id"])
+    assert run.data.metrics == pytest.approx(metrics)
+    assert run.data.params["data"] == "real"
+    assert run.data.params["n_estimators"] == "300"
+    assert run.data.params["train_rows"] == str(len(train))
+    version = mlflow.MlflowClient().get_model_version(
+        tm.REGISTERED_MODEL, result["version"]
+    )
+    assert version.run_id == result["run_id"]
+    loaded = mlflow.sklearn.load_model(
+        f"models:/{tm.REGISTERED_MODEL}/{result['version']}"
+    )
+    assert (loaded.predict(test[tm.FEATURES]) == model.predict(test[tm.FEATURES])).all()
+    second = tm.log_to_mlflow(model, metrics, train)
+    assert (
+        int(second["version"]) == int(result["version"]) + 1
+    )  # each run adds a version
+
+
+def test_req_014_mlflow_rejects_unauthenticated_clients(mlflow_server, monkeypatch):
+    mlflow = pytest.importorskip("mlflow")
+    monkeypatch.delenv("MLFLOW_TRACKING_USERNAME", raising=False)
+    monkeypatch.delenv("MLFLOW_TRACKING_PASSWORD", raising=False)
+    mlflow.set_tracking_uri(mlflow_server)
+    with pytest.raises(
+        mlflow.exceptions.MlflowException, match="401|Unauthorized|credentials"
+    ):
+        mlflow.set_experiment("titanic-anonymous")

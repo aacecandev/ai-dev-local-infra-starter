@@ -75,4 +75,7 @@ spec:
           keyOfSecretAccessKey: AWS_SECRET_ACCESS_KEY
     extraEnvVars:
       MLFLOW_S3_ENDPOINT_URL: http://rustfs-io.rustfs.svc:9000
+      # MLflow 3.5+ answers 403 to any Host header not listed here (DNS rebinding protection):
+      # the Gateway name and the in-cluster Service names (the mlflow-users Job).
+      MLFLOW_SERVER_ALLOWED_HOSTS: mlflow.ai.local.test,mlflow.mlflow.svc,mlflow.mlflow.svc.cluster.local
       AWS_DEFAULT_REGION: us-east-1

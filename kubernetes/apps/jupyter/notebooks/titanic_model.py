@@ -1,14 +1,14 @@
 """REQ-013 — Titanic survival model: features, pipeline, training and evaluation.
 
-Spec: specs/requirements.md#REQ-013. Pure scikit-learn and pandas (DataFrame in, fitted model
-and metrics out), with no notebook, database or cluster dependency, so the training flow of the
-MLOps step 3 can import this module unchanged. Columns are the `datasets-db` names
+Spec: specs/requirements.md#REQ-013, #REQ-014. Pure scikit-learn and pandas (DataFrame in,
+fitted model and metrics out), with no notebook, database or cluster dependency, so the training
+flow of the MLOps step 3 can import this module unchanged. `log_to_mlflow()` records a trained
+model in whatever MLflow tracking server the caller configured (MLFLOW_TRACKING_URI and
+credentials). Columns are the `datasets-db` names
 (`titanic.original` / `titanic.synthetic`).
 """
 
 from __future__ import annotations
-
-from pathlib import Path
 
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -24,6 +24,10 @@ NUMERIC = ["age", "sib_sp", "parch", "fare"]
 CATEGORICAL = ["pclass", "sex", "embarked"]
 FEATURES = NUMERIC + CATEGORICAL
 RANDOM_STATE = 42
+REGISTERED_MODEL = "titanic-survival"
+# MLflow stores scikit-learn models with skops (no pickle) and loads only types declared trusted.
+# These are the extra types of this pipeline's random forest, which we train ourselves.
+SKOPS_TRUSTED_TYPES = ["numpy.dtype", "sklearn.tree._tree.Tree"]
 
 
 def split(
@@ -83,17 +87,42 @@ def train(
     return model, evaluate(model, test_frame)
 
 
-def save(model: Pipeline, path: str | Path) -> Path:
-    """Persist the fitted pipeline with joblib (local file until MLflow exists)."""
-    import joblib
+def log_to_mlflow(
+    model: Pipeline,
+    metrics: dict[str, float],
+    train_frame: pd.DataFrame,
+    params: dict | None = None,
+    registered_model_name: str = REGISTERED_MODEL,
+    run_name: str | None = None,
+) -> dict:
+    """Log params, metrics and the fitted pipeline in a new MLflow run and register the model.
 
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, path)
-    return path
+    Uses the active experiment and tracking settings. Returns the run id and model version.
+    """
+    import mlflow
+    from mlflow.models import infer_signature
 
-
-def load(path: str | Path) -> Pipeline:
-    import joblib
-
-    return joblib.load(path)
+    forest = model.named_steps["model"]
+    logged_params = {
+        "model": type(forest).__name__,
+        "n_estimators": forest.n_estimators,
+        "max_depth": forest.max_depth,
+        "min_samples_leaf": forest.min_samples_leaf,
+        "random_state": forest.random_state,
+        "features": ",".join(FEATURES),
+        "train_rows": len(train_frame),
+        **(params or {}),
+    }
+    example = train_frame[FEATURES].head(5)
+    with mlflow.start_run(run_name=run_name) as run:
+        mlflow.log_params(logged_params)
+        mlflow.log_metrics(metrics)
+        info = mlflow.sklearn.log_model(
+            model,
+            name="model",
+            signature=infer_signature(example, model.predict(example)),
+            input_example=example,
+            registered_model_name=registered_model_name,
+            skops_trusted_types=SKOPS_TRUSTED_TYPES,
+        )
+    return {"run_id": run.info.run_id, "version": str(info.registered_model_version)}

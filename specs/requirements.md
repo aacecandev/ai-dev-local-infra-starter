@@ -157,7 +157,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Acceptance Criteria:**
   1. `titanic.ipynb`, `titanic_eda.py` and `titanic_model.py` are in the JupyterLab home after `up`; an existing copy is not overwritten.
   2. The notebook reads `titanic.original` and `titanic.synthetic` from `datasets-db` as `jupyter`, cleans them with `titanic_eda.py` (duplicates, invalid target or class, impossible values, imputation; same rules for synthetic rows), shows EDA (shape, types, missing values, survival rates) and plots, writes engineered features to schema `features`, trains a model through `titanic_model.py` and reports its test metrics. (updated 2026-12-04, T-043)
-  3. The trained model is saved under the JupyterLab home (until MLflow exists).
+  3. The trained model is logged and registered in MLflow (`titanic-survival`, REQ-014); nothing is saved under the JupyterLab home. (updated 2026-12-04, T-047; until MLflow existed it was saved under the home)
   4. `titanic_eda.py` (cleaning) and `titanic_model.py` (training) have no notebook or cluster dependency (DataFrame in, DataFrame or fitted model and metrics out), so a flow can import them unchanged. (updated 2026-12-04, T-044)
 - **Priority:** ADVANCED
 - **Depends on:** REQ-012

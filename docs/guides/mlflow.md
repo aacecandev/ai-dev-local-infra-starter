@@ -1,0 +1,61 @@
+# MLflow (REQ-014)
+
+MLflow tracks training runs (parameters, metrics, artifacts) and keeps the model registry.
+The UI and API are at `https://mlflow.ai.local.test`, behind basic auth.
+
+## Pieces
+
+| Path | What it is |
+| --- | --- |
+| `kubernetes/apps/mlflow/helmrelease.yaml` | Chart `community-charts/mlflow` 1.11.7 (MLflow 3.16.0): basic auth, backend and auth databases on CNPG `mlflow-db` (`mlflow`, `mlflow_auth`), artifacts in the RustFS bucket `mlflow` served by MLflow |
+| `kubernetes/apps/mlflow/users/` | Job `mlflow-users` and `ensure_users.py`: create the MLflow users (today `jupyter`) through the API, as the admin |
+| `kubernetes/apps/mlflow/tofu/` | Generates `platform/mlflow/{db,admin,jupyter,flask}` in OpenBao (REQ-010) |
+| `kubernetes/platform-config/rustfs/` | Bucket `mlflow`, policy `mlflow-rw`, RustFS user `mlflow` (`platform/rustfs/mlflow`) |
+
+## Users
+
+| User | Who | Can | Password |
+| --- | --- | --- | --- |
+| `admin` | You, in the UI | Everything, including users and permissions | `bao kv get secret/platform/mlflow/admin` |
+| `jupyter` | JupyterLab (Titanic notebook) | Create experiments, runs and registered models; manage what it creates; read the rest | `secret/platform/mlflow/jupyter`, read with hvac (policy `jupyter`) |
+
+Every authenticated user can read every experiment and model (`defaultPermission: READ`);
+writing needs ownership (a user owns what it creates) or a grant from the admin. Requests without
+credentials get 401. To add a user (for example `prefect` in the next step), generate its entry
+in `kubernetes/apps/mlflow/tofu/main.tf`, add an ExternalSecret and its variables to the Job, and
+list it in `MLFLOW_USERS`.
+
+Clients never touch the bucket: MLflow stores and serves the artifacts itself
+(`--serve-artifacts`), so JupyterLab keeps no S3 access (REQ-004).
+
+## Use it from JupyterLab
+
+The pod has `MLFLOW_TRACKING_URI` and `MLFLOW_CREDENTIALS_PATH`. The Titanic notebook
+(`~/titanic/titanic.ipynb`, section 7) reads the password from OpenBao, sets it only in the
+kernel and calls `titanic_model.log_to_mlflow()`, which logs parameters and metrics, stores the
+fitted pipeline and registers a new version of `titanic-survival`:
+
+```python
+import mlflow, titanic_model as tm
+mlflow_user = bao.secrets.kv.v2.read_secret_version(os.environ["MLFLOW_CREDENTIALS_PATH"],
+                                                    mount_point="secret")["data"]["data"]
+os.environ["MLFLOW_TRACKING_USERNAME"] = mlflow_user["username"]
+os.environ["MLFLOW_TRACKING_PASSWORD"] = mlflow_user["password"]
+mlflow.set_experiment("titanic")
+logged = tm.log_to_mlflow(model, metrics, train_real)
+mlflow.sklearn.load_model(f"models:/titanic-survival/{logged['version']}")
+```
+
+Models are stored with skops (no pickle). Loading accepts only the types listed in
+`titanic_model.SKOPS_TRUSTED_TYPES` (`numpy.dtype` and `sklearn.tree._tree.Tree` for the random
+forest); a new model type needs its own reviewed list.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `403` with "Invalid Host header - possible DNS rebinding attack detected" | MLflow 3.5+ accepts only the Host headers in `MLFLOW_SERVER_ALLOWED_HOSTS` (`helmrelease.yaml`): `mlflow.ai.local.test` and the Service names. Add the name you use there |
+| `401` from the API | Missing or wrong credentials: check `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD` in the kernel |
+| `Untrusted types found` when loading or logging a model | The model uses types not in `SKOPS_TRUSTED_TYPES`; review them and add them deliberately |
+| Job `mlflow-users` fails with `get jupyter: 401` | Wrong admin credentials: compare `mlflow-admin` with `platform/mlflow/admin` |
+| JupyterLab gets `permission denied` from OpenBao | The `jupyter` policy is extended at OpenBao initialization; on an older cluster re-initialize OpenBao ([openbao.md](openbao.md#re-initialize)) |
