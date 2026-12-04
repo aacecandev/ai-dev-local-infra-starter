@@ -38,4 +38,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-031 | REQ-010 | RustFS: module for `platform/rustfs/admin` and `platform/rustfs/jupyter`; ExternalSecrets feed the Tenant | T-028 | done | 148bbb8 |
 | T-032 | REQ-010 | JupyterLab UI token from `platform/jupyter/token`; no generator or PushSecret left in the repository (spec test); ESO policy read-only (moved from T-027: the PushSecrets need write access until they are gone) | T-028 | done | f971216 |
 | T-034 | REQ-004, REQ-005, REQ-010 | JupyterLab reads its S3 keys from OpenBao with hvac (policy `jupyter` reads `secret/platform/rustfs/jupyter` only); no AWS keys in the pod environment, no `jupyter-s3` ExternalSecret; endpoint, region, CA bundle and path-style config stay | T-020, T-031 | done | 6267ef0 |
-| T-033 | REQ-010 | New cluster end to end (`down` + `up`): criteria 1-5 of REQ-010; docs (`openbao.md`, `secrets.md`, `vm-infrastructure.md`) | T-029..T-032, T-034 | todo | |
+| T-033 | REQ-010 | New cluster end to end (`down` + `up`): criteria 1-5 of REQ-010; docs (`openbao.md`, `secrets.md`, `vm-infrastructure.md`) | T-029..T-032, T-034 | done | |

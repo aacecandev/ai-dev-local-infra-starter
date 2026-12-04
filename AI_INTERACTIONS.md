@@ -152,3 +152,10 @@
 **Result:** ✅ live: spike `Terraform` applied; `platform/spike/check` written (32 chars); state Secret encrypted (`encrypted_data`, no value, no resource names); second reconcile `NoDrift`, value and version unchanged.
 **Spec Updated:** REQ-010, design, T-027, T-028 done
 **Commit:** db9d6fb, 80dfe6b, 5804394, be36d2b, 1681407
+
+## 2026-12-04 - REQ-010 T-029..T-034 and end-to-end test (T-033)
+**H:** Continue REQ-010; JupyterLab must read its S3 keys with hvac, not from exported variables.
+**AI:** Modules for Gitea (admin, DB, user `jupyter` and token, chained), RustFS and the JupyterLab UI token; CNPG bootstraps from OpenBao; ESO read-only; no PushSecret or generator left; JupyterLab reads S3 keys with hvac (T-034). Gitea provider limits accepted as a declared exception (user password and token in encrypted state). Removed the spike module.
+**Result:** ✅ new cluster (`down` + `up`, no manual step): Flux 5/5 and 6 Terraform objects applied in ~9 min; Gitea admin 200, CNPG healthy, Tenant Ready, JupyterLab 200/403; from the pod: no AWS keys in env, S3 put/get via hvac, other bucket AccessDenied, other OpenBao entries forbidden, git push OK. 6 states encrypted with none of 6 real values; ESO policy read/list only; second reconcile NoDrift with every entry still at version 1.
+**Spec Updated:** REQ-010 tests, REQ-004 (hvac), T-029..T-034 done
+**Commit:** 41379dd, 76d103d, 148bbb8, f971216, 6267ef0

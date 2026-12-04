@@ -122,5 +122,5 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** MVP
 - **Depends on:** REQ-009
 - **Notes:** Applies to new clusters only (decision 2026-12-04): an existing cluster is migrated with `mise run down` + `mise run up`, because the first write replaces the values the applications already use. Losing `.secrets/tofu-state-passphrase.sops` makes every encrypted state unreadable; re-initializing OpenBao restores the passphrase from it.
-- **Tests:** _pending_
+- **Tests:** `tests/specs/req-010-tofu-controller.sh` (every Terraform object and module), `tests/specs/req-010-no-cluster-generated-secrets.sh` (no PushSecret or generator, ESO read-only), `tests/specs/req-009-openbao.sh` (`tofu-runner`, passphrase), `tests/specs/req-003-gitea.sh`, `tests/specs/req-006-gitea-provision.sh`, `tests/specs/req-004-rustfs.sh`, `iac/tests/openbao.tftest.hcl`; criteria 1-5 verified live on a new cluster (T-033, AI_INTERACTIONS.md)
 
