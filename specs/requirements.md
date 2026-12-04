@@ -68,7 +68,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Requirement:** While [a Jupyter session is running], the system shall [provide read and write access to the RustFS data bucket]
 - **Acceptance Criteria:** From a notebook, listing, reading and writing an object in the data bucket succeeds without entering credentials manually.
 - **Priority:** MVP
-- **Tests:** `tests/specs/req-004-rustfs.sh` (bucket `datasets`, policy, user; T-016). Notebook access: T-019, pending
+- **Tests:** `tests/specs/req-004-rustfs.sh` (bucket `datasets`, policy, user; T-016), `tests/specs/req-003-jupyter.sh` (S3 settings in the pod; T-019)
 
 ### REQ-005: Jupyter access to OpenBao secrets
 - **Pattern:** State-Driven
