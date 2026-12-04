@@ -1,0 +1,19 @@
+---
+# REQ-011 / T-036 — PostgreSQL for the Prefect server (CloudNativePG). The owner of the
+# database "app" uses credentials generated in OpenBao (tofu/), as Gitea does (REQ-010).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: prefect-db
+  namespace: prefect
+spec:
+  instances: 1
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+      secret:
+        name: prefect-db-credentials
+  storage:
+    size: 2Gi
+    storageClass: openebs-hostpath

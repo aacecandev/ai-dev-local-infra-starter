@@ -124,3 +124,15 @@ All requirements use EARS syntax with brackets. Template:
 - **Notes:** Applies to new clusters only (decision 2026-12-04): an existing cluster is migrated with `mise run down` + `mise run up`, because the first write replaces the values the applications already use. Losing `.secrets/tofu-state-passphrase.sops` makes every encrypted state unreadable; re-initializing OpenBao restores the passphrase from it.
 - **Tests:** `tests/specs/req-010-tofu-controller.sh` (every Terraform object and module), `tests/specs/req-010-no-cluster-generated-secrets.sh` (no PushSecret or generator, ESO read-only), `tests/specs/req-009-openbao.sh` (`tofu-runner`, passphrase), `tests/specs/req-003-gitea.sh`, `tests/specs/req-006-gitea-provision.sh`, `tests/specs/req-004-rustfs.sh`, `iac/tests/openbao.tftest.hcl`; criteria 1-5 verified live on a new cluster (T-033, AI_INTERACTIONS.md)
 
+### REQ-011: Titanic dataset and synthetic data with Prefect
+- **Pattern:** Event-Driven
+- **Requirement:** When [the platform is up], the system shall [make the Titanic dataset available in the RustFS bucket `datasets`]; when [a user runs the synthetic-data deployment by hand and the original dataset exists], the system shall [write SDV GaussianCopula synthetic rows to the same bucket]
+- **Rationale:** A known tabular dataset and a reproducible synthetic copy give notebooks and pipelines data to work with from the first `up`, through an orchestrator with a UI and run history (Prefect, decision 2026-12-04).
+- **Acceptance Criteria:**
+  1. Prefect server and a process worker run in namespace `prefect` (restricted Pod Security), UI at `https://prefect.ai.local.test` behind basic auth (`platform/prefect/admin`), database on CloudNativePG; both credentials generated in OpenBao (`platform/prefect/db`).
+  2. Deployment `titanic-ingest` runs after registration and uploads `titanic/titanic.csv` (pinned source, SHA-256 checked) to `datasets`; a second run leaves the existing object alone.
+  3. Deployment `titanic-synthetic` has no schedule. Run by hand, it writes `titanic/synthetic/titanic_synthetic_<UTC timestamp>.csv` (default 891 rows) and logs the SDV quality score. If `titanic/titanic.csv` is missing, the run fails and writes nothing.
+  4. The worker reads the S3 keys of RustFS user `prefect` (`platform/rustfs/prefect`) from OpenBao with hvac (policy `prefect` reads that path only); no AWS keys in its pod environment.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-004, REQ-010
+- **Tests:** `tests/specs/req-011-prefect.sh`

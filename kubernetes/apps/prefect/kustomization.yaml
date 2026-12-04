@@ -1,0 +1,23 @@
+---
+# REQ-011 — Prefect server + process worker; Titanic flows (flows/).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - credentials.yaml
+  - database.yaml
+  - helmrepository.yaml
+  - server.yaml
+  - worker.yaml
+  - httproute.yaml
+  - register-job.yaml
+# Fixed name: the worker HelmRelease mounts it by name and reads the files at each run.
+configMapGenerator:
+  - name: prefect-flows
+    namespace: prefect
+    files:
+      - flows/titanic.py
+      - flows/register.py
+      - flows/requirements.txt
+    options:
+      disableNameSuffixHash: true

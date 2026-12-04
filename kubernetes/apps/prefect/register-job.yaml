@@ -1,0 +1,51 @@
+---
+# REQ-011 / T-037 — registers titanic-ingest and titanic-synthetic on work pool `local` and runs
+# the ingest once. Flux recreates the Job when it changes (force), so a new flow version is
+# registered on the next reconciliation.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: prefect-register
+  namespace: prefect
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: Enabled
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: register
+          image: prefecthq/prefect:3.9.6-python3.11
+          command: [python, /opt/flows/register.py]
+          env:
+            - name: PREFECT_API_URL
+              value: http://prefect-server.prefect.svc:4200/api
+            - name: PREFECT_API_AUTH_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: prefect-auth
+                  key: auth-string
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - {name: flows, mountPath: /opt/flows}
+            - {name: tmp, mountPath: /tmp}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: flows
+          configMap:
+            name: prefect-flows
+        - name: tmp
+          emptyDir: {}

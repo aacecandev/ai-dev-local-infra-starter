@@ -1,0 +1,56 @@
+---
+# REQ-011 / T-036 — Prefect server (API + UI) on the CNPG database prefect-db.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prefect-server
+  namespace: prefect
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: prefect-server
+      version: 2026.11.30193956
+      sourceRef:
+        kind: HelmRepository
+        name: prefect
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    server:
+      basicAuth:
+        enabled: true
+        existingSecret: prefect-auth
+      automountServiceAccountToken: false
+      uiConfig:
+        prefectUiApiUrl: https://prefect.ai.local.test/api
+      containerSecurityContext:
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+    migrations:
+      podSecurityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext:
+        capabilities:
+          drop: [ALL]
+    backgroundServices:
+      containerSecurityContext:
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+    # Connection string from OpenBao (credentials.yaml), key connection-string.
+    secret:
+      create: false
+      name: prefect-db-connection
+    postgresql:
+      enabled: false
+    httproute:
+      enabled: false

@@ -1,0 +1,44 @@
+"""REQ-011 — register the Titanic deployments on work pool `local` and run the ingest once.
+
+Runs in the prefect-register Job. titanic-synthetic has no schedule: run it by hand.
+"""
+
+import time
+
+from prefect import flow
+from prefect.client.orchestration import get_client
+from prefect.deployments import run_deployment
+
+SOURCE = "/opt/flows"
+POOL = "local"
+
+
+async def pool_exists() -> bool:
+    async with get_client() as client:
+        try:
+            await client.read_work_pool(POOL)
+        except Exception:  # noqa: BLE001 - not created yet by the worker
+            return False
+    return True
+
+
+def main() -> None:
+    import asyncio
+
+    for _ in range(60):  # the worker creates the pool on its first start
+        if asyncio.run(pool_exists()):
+            break
+        time.sleep(10)
+    else:
+        raise SystemExit(f"work pool {POOL!r} not found")
+    flow.from_source(source=SOURCE, entrypoint="titanic.py:ingest_titanic").deploy(
+        name="titanic-ingest", work_pool_name=POOL
+    )
+    flow.from_source(source=SOURCE, entrypoint="titanic.py:synthesize_titanic").deploy(
+        name="titanic-synthetic", work_pool_name=POOL
+    )
+    run_deployment("titanic-ingest/titanic-ingest", timeout=0)
+
+
+if __name__ == "__main__":
+    main()

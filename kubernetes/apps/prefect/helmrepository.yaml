@@ -1,0 +1,9 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: prefect
+  namespace: prefect
+spec:
+  interval: 12h
+  url: https://prefecthq.github.io/prefect-helm

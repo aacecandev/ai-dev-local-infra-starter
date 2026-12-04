@@ -1,0 +1,149 @@
+"""REQ-011 — Titanic dataset in s3://datasets and SDV GaussianCopula synthetic copies.
+
+Spec: specs/requirements.md#REQ-011. Heavy imports (boto3, hvac, pandas, sdv) live inside
+functions so that loading this module for deployment registration needs only Prefect.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import os
+import urllib.request
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from prefect import flow, get_run_logger
+
+BUCKET = "datasets"
+ORIGINAL_KEY = "titanic/titanic.csv"
+SYNTHETIC_PREFIX = "titanic/synthetic/"
+SOURCE_URL = (
+    "https://raw.githubusercontent.com/datasciencedojo/datasets/"
+    "f0ccab6a7ceafdff780052166fb6fab3311398eb/titanic.csv"
+)
+SOURCE_SHA256 = "4a437fde05fe5264e1701a7387ac6fb75393772ba38bb2c9c566405af5af4bd7"
+DEFAULT_ROWS = 891
+
+
+class OriginalDatasetMissing(RuntimeError):
+    """titanic/titanic.csv is not in the bucket yet."""
+
+
+def s3_client():
+    """S3 client with the keys of the RustFS user prefect, read from OpenBao (never from env)."""
+    import boto3
+    import hvac
+    from botocore.config import Config
+
+    vault = hvac.Client(url=os.environ["VAULT_ADDR"])
+    with open(os.environ["VAULT_K8S_TOKEN_PATH"], encoding="utf-8") as token:
+        vault.auth.kubernetes.login(role=os.environ["VAULT_ROLE"], jwt=token.read())
+    keys = vault.secrets.kv.v2.read_secret_version(
+        path=os.environ["S3_CREDENTIALS_PATH"],
+        mount_point="secret",
+        raise_on_deleted_version=True,
+    )["data"]["data"]
+    return boto3.client(
+        "s3",
+        endpoint_url=os.environ["AWS_ENDPOINT_URL"],
+        region_name=os.environ.get("AWS_REGION", "us-east-1"),
+        aws_access_key_id=keys["accesskey"],
+        aws_secret_access_key=keys["secretkey"],
+        config=Config(s3={"addressing_style": "path"}),
+    )
+
+
+def object_exists(s3, key: str) -> bool:
+    from botocore.exceptions import ClientError
+
+    try:
+        s3.head_object(Bucket=BUCKET, Key=key)
+    except ClientError as err:
+        if err.response.get("Error", {}).get("Code") in (
+            "404",
+            "NoSuchKey",
+            "NotFound",
+        ):
+            return False
+        raise
+    return True
+
+
+def fetch_url(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=60) as resp:
+        return resp.read()
+
+
+def ingest(s3, fetch: Callable[[str], bytes] = fetch_url) -> bool:
+    """Upload the pinned Titanic CSV unless it is already there. Returns True if uploaded."""
+    if object_exists(s3, ORIGINAL_KEY):
+        return False
+    data = fetch(SOURCE_URL)
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != SOURCE_SHA256:
+        raise ValueError(
+            f"titanic.csv SHA-256 mismatch: expected {SOURCE_SHA256}, got {digest}"
+        )
+    s3.put_object(Bucket=BUCKET, Key=ORIGINAL_KEY, Body=data, ContentType="text/csv")
+    return True
+
+
+def gaussian_copula(real, num_rows: int):
+    """SDV GaussianCopula fit on `real`; returns (synthetic DataFrame, quality score)."""
+    from sdv.evaluation.single_table import evaluate_quality
+    from sdv.metadata import Metadata
+    from sdv.single_table import GaussianCopulaSynthesizer
+
+    metadata = Metadata.detect_from_dataframe(data=real, table_name="titanic")
+    synthesizer = GaussianCopulaSynthesizer(metadata)
+    synthesizer.fit(real)
+    synthetic = synthesizer.sample(num_rows=num_rows)
+    report = evaluate_quality(real, synthetic, metadata, verbose=False)
+    return synthetic, report.get_score()
+
+
+def synthesize(s3, num_rows: int = DEFAULT_ROWS, generate=gaussian_copula, now=None):
+    """Write synthetic rows next to the original. Returns (key, quality score)."""
+    import pandas as pd
+
+    if num_rows < 1:
+        raise ValueError("num_rows must be at least 1")
+    if not object_exists(s3, ORIGINAL_KEY):
+        raise OriginalDatasetMissing(
+            f"s3://{BUCKET}/{ORIGINAL_KEY} not found: run the titanic-ingest deployment first"
+        )
+    body = s3.get_object(Bucket=BUCKET, Key=ORIGINAL_KEY)["Body"].read()
+    real = pd.read_csv(io.BytesIO(body))
+    synthetic, score = generate(real, num_rows)
+    stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
+    key = f"{SYNTHETIC_PREFIX}titanic_synthetic_{stamp}.csv"
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=synthetic.to_csv(index=False).encode(),
+        ContentType="text/csv",
+    )
+    return key, score
+
+
+@flow(name="titanic-ingest")
+def ingest_titanic() -> bool:
+    """Make the Titanic dataset available at s3://datasets/titanic/titanic.csv (idempotent)."""
+    uploaded = ingest(s3_client())
+    get_run_logger().info(
+        "Uploaded s3://%s/%s" if uploaded else "s3://%s/%s already exists; left alone",
+        BUCKET,
+        ORIGINAL_KEY,
+    )
+    return uploaded
+
+
+@flow(name="titanic-synthetic")
+def synthesize_titanic(num_rows: int = DEFAULT_ROWS) -> str:
+    """Generate SDV GaussianCopula synthetic Titanic rows (manual runs only)."""
+    key, score = synthesize(s3_client(), num_rows)
+    get_run_logger().info(
+        "Wrote s3://%s/%s (SDV quality score %.3f)", BUCKET, key, score
+    )
+    return key

@@ -1,0 +1,105 @@
+---
+# REQ-011 / T-036 — Prefect process worker: flow runs execute inside this pod, so its
+# ServiceAccount (prefect-worker) is the OpenBao identity (role prefect). Python deps for the
+# flows are installed by an init container into an emptyDir (no image registry here);
+# flow code comes from the prefect-flows ConfigMap.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prefect-worker
+  namespace: prefect
+spec:
+  interval: 30m
+  dependsOn:
+    - name: prefect-server
+  chart:
+    spec:
+      chart: prefect-worker
+      version: 2026.11.30193956
+      sourceRef:
+        kind: HelmRepository
+        name: prefect
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    worker:
+      apiConfig: selfHostedServer
+      selfHostedServerApiConfig:
+        apiUrl: http://prefect-server.prefect.svc:4200/api
+        basicAuth:
+          enabled: true
+          existingSecret: prefect-auth
+      config:
+        workPool: local
+        type: process
+        installPolicy: never
+      image:
+        prefectTag: 3.9.6-python3.11
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: 2000m
+          memory: 3Gi
+      containerSecurityContext:
+        capabilities:
+          drop: [ALL]
+      initContainer:
+        extraContainers:
+          - name: install-deps
+            image: prefecthq/prefect:3.9.6-python3.11
+            command: [sh, -c]
+            # CPU-only torch (an SDV dependency) instead of the multi-GB CUDA wheels.
+            args:
+              - >-
+                pip install --no-cache-dir --target /deps
+                --extra-index-url https://download.pytorch.org/whl/cpu
+                -r /opt/flows/requirements.txt
+            env:
+              - name: HOME
+                value: /tmp
+            volumeMounts:
+              - {name: deps, mountPath: /deps}
+              - {name: flows, mountPath: /opt/flows}
+              - {name: pip-tmp, mountPath: /tmp}
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1001
+              readOnlyRootFilesystem: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+      extraVolumes:
+        - name: deps
+          emptyDir:
+            sizeLimit: 4Gi
+        - name: pip-tmp
+          emptyDir: {}
+        - name: flows
+          configMap:
+            name: prefect-flows
+      extraVolumeMounts:
+        - {name: deps, mountPath: /deps}
+        - {name: flows, mountPath: /opt/flows}
+      extraEnvVars:
+        - name: PYTHONPATH
+          value: /deps
+        # S3 keys of the RustFS user prefect, read from OpenBao with hvac at run time (REQ-011
+        # criterion 4); in-cluster endpoints, as the tofu modules use.
+        - name: S3_CREDENTIALS_PATH
+          value: platform/rustfs/prefect
+        - name: AWS_ENDPOINT_URL
+          value: http://rustfs-io.rustfs.svc:9000
+        - name: AWS_REGION
+          value: us-east-1
+        - name: VAULT_ADDR
+          value: http://openbao.openbao.svc:8200
+        - name: VAULT_ROLE
+          value: prefect
+        - name: VAULT_K8S_TOKEN_PATH
+          value: /var/run/secrets/kubernetes.io/serviceaccount/token
