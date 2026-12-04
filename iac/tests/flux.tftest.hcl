@@ -25,7 +25,7 @@ run "flux_after_cilium" {
   command = plan
 
   assert {
-    condition     = [for m in yamldecode(local.manifests_patch).cluster.inlineManifests : m.name] == ["gateway-api-crds", "cilium", "openbao-namespace", "openbao-bootstrap", "flux-operator", "flux-instance"]
+    condition     = [for m in yamldecode(local.manifests_patch).cluster.inlineManifests : m.name] == ["gateway-api-crds", "cilium", "openbao-namespace", "openbao-bootstrap", "flux-operator", "flux-instance", "flux-gpu-settings"]
     error_message = "Flux Operator and FluxInstance must come after Cilium"
   }
   assert {
@@ -75,15 +75,15 @@ run "gpu_layer_only_with_gpu" {
   }
 
   assert {
-    condition     = [for m in yamldecode(local.manifests_patch).cluster.inlineManifests : m.name] == ["gateway-api-crds", "cilium", "openbao-namespace", "openbao-bootstrap", "flux-operator", "flux-instance", "flux-infra-gpu"]
+    condition     = [for m in yamldecode(local.manifests_patch).cluster.inlineManifests : m.name] == ["gateway-api-crds", "cilium", "openbao-namespace", "openbao-bootstrap", "flux-operator", "flux-instance", "flux-gpu-settings", "flux-infra-gpu"]
     error_message = "with a GPU the infra-gpu Kustomization comes after the FluxInstance"
   }
   assert {
-    condition     = yamldecode(local.flux_manifests[2].contents).spec.path == "./kubernetes/infra-gpu" && yamldecode(local.flux_manifests[2].contents).spec.dependsOn == [{ name = "infra-base" }] && yamldecode(local.flux_manifests[2].contents).spec.sourceRef == { kind = "GitRepository", name = "flux-system" } && yamldecode(local.flux_manifests[2].contents).spec.wait
+    condition     = yamldecode(local.flux_manifests[3].contents).spec.path == "./kubernetes/infra-gpu" && yamldecode(local.flux_manifests[3].contents).spec.dependsOn == [{ name = "infra-base" }] && yamldecode(local.flux_manifests[3].contents).spec.sourceRef == { kind = "GitRepository", name = "flux-system" } && yamldecode(local.flux_manifests[3].contents).spec.wait
     error_message = "infra-gpu syncs kubernetes/infra-gpu after infra-base and waits for health"
   }
   assert {
-    condition     = yamldecode(local.flux_manifests[2].contents).spec.postBuild.substitute == { GPU_REPLICAS = "4" }
+    condition     = yamldecode(local.flux_manifests[3].contents).spec.postBuild.substitute == { GPU_REPLICAS = "4" }
     error_message = "time slicing defaults to 4 replicas, passed to Flux as GPU_REPLICAS"
   }
 }
@@ -97,7 +97,7 @@ run "gpu_time_slices_override" {
   }
 
   assert {
-    condition     = yamldecode(local.flux_manifests[2].contents).spec.postBuild.substitute.GPU_REPLICAS == "2"
+    condition     = yamldecode(local.flux_manifests[3].contents).spec.postBuild.substitute.GPU_REPLICAS == "2"
     error_message = "gpu_time_slices sets GPU_REPLICAS"
   }
 }
@@ -110,4 +110,27 @@ run "rejects_zero_time_slices" {
   }
 
   expect_failures = [var.gpu_time_slices]
+}
+
+# REQ-007 / T-026 — The apps layer reads Jupyter's GPU settings from this ConfigMap.
+run "gpu_settings_without_gpu" {
+  command = plan
+
+  assert {
+    condition     = yamldecode(local.flux_manifests[2].contents).metadata == { name = "gpu-settings", namespace = "flux-system" } && yamldecode(local.flux_manifests[2].contents).data == { JUPYTER_RUNTIME_CLASS = "runc", JUPYTER_GPUS = "0" }
+    error_message = "without GPU Jupyter runs with runc and requests no GPU"
+  }
+}
+
+run "gpu_settings_with_gpu" {
+  command = plan
+
+  variables {
+    gpu_pci_addresses = ["0000:01:00.0"]
+  }
+
+  assert {
+    condition     = yamldecode(local.flux_manifests[2].contents).data == { JUPYTER_RUNTIME_CLASS = "nvidia", JUPYTER_GPUS = "1" }
+    error_message = "with GPU Jupyter runs with the nvidia RuntimeClass and requests one GPU slice"
+  }
 }

@@ -44,9 +44,21 @@ locals {
     }
   }
 
+  # REQ-007 / T-026 — Values the apps layer substitutes into Jupyter (postBuild.substituteFrom).
+  flux_gpu_settings = {
+    apiVersion = "v1"
+    kind       = "ConfigMap"
+    metadata   = { name = "gpu-settings", namespace = "flux-system" }
+    data = {
+      JUPYTER_RUNTIME_CLASS = local.gpu_enabled ? "nvidia" : "runc"
+      JUPYTER_GPUS          = local.gpu_enabled ? "1" : "0"
+    }
+  }
+
   flux_manifests = concat([
     { name = "flux-operator", contents = data.http.flux_operator.response_body },
     { name = "flux-instance", contents = yamlencode(local.flux_instance) },
+    { name = "flux-gpu-settings", contents = yamlencode(local.flux_gpu_settings) },
     ], local.gpu_enabled ? [
     { name = "flux-infra-gpu", contents = yamlencode(local.flux_gpu_layer) },
   ] : [])

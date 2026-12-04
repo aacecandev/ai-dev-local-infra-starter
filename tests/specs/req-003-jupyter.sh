@@ -36,4 +36,15 @@ has "$dep" "enableServiceLinks: false" "no Service env vars (JUPYTER_PORT would 
 hasnt "$out" "jupyter-s3|AWS_ACCESS_KEY_ID|s3.ai.local.test" "no S3 wiring for now"
 has "$(doc PersistentVolumeClaim jupyter-home)" "storageClassName: openebs-hostpath" "home on openebs-hostpath"
 has "$(doc HTTPRoute jupyter)" "- jupyter.ai.local.test" "JupyterLab at jupyter.ai.local.test"
+# T-026: one Jupyter for both modes; OpenTofu's gpu-settings ConfigMap sets the values.
+has "$dep" 'runtimeClassName: \$\{JUPYTER_RUNTIME_CLASS\}' "runtime class comes from gpu-settings"
+has "$dep" 'nvidia.com/gpu: "?\$\{JUPYTER_GPUS\}"?$' "GPU request comes from gpu-settings"
+has "$(doc ConfigMap gitea-provision)" "kustomize.toolkit.fluxcd.io/substitute: disabled" "gitea-provision script is not touched by Flux substitution"
+for mode in "runc 0" "nvidia 1"; do
+  read -r rc gpus <<<"$mode"
+  if r="$(JUPYTER_RUNTIME_CLASS=$rc JUPYTER_GPUS=$gpus mise exec -- flux envsubst --strict <<<"$(grep -v -e '^---$' -e 'substitute: disabled' <<<"$dep")" 2>&1)" \
+     && grep -q "runtimeClassName: $rc$" <<<"$r" && grep -qE "nvidia.com/gpu: \"?$gpus\"?$" <<<"$r"; then
+    ok "Jupyter renders with $rc / $gpus"
+  else no "Jupyter renders with $rc / $gpus: $r"; fi
+done
 exit $fail
