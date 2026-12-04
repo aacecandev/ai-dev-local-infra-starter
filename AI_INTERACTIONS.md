@@ -124,3 +124,10 @@
 **Result:** ✅ live in GPU mode: pod with `nvidia`/1, `nvidia-smi -L` shows the RTX 5080 from JupyterLab, gitea script intact. tofu test 16/16, spec tests green. Non-GPU mode covered by render tests only.
 **Spec Updated:** REQ-007 (criterion 5), design decision, T-026 done
 **Commit:** 7824031
+
+## 2026-12-04 - T-016 RustFS Operator with the datasets bucket
+**H:** Use the RustFS Operator for the datasets bucket; COSI was proposed, then the Tenant's own provisioning was chosen.
+**AI:** Verified the operator chart and CRD (0.0.9), replaced the standalone chart with the operator and a Tenant provisioning bucket, policy and user. Live tests found: the existing `rustfs-root` Secret kept its old keys under `CreatedOnce` (new `rustfs-admin` Secret, new OpenBao entry), and user access keys need 8+ characters (`jupyter-datasets`); the stale test Secret and OpenBao entry were deleted with approval.
+**Result:** ✅ Tenant Ready; as `jupyter`: put/get/list/delete in `datasets` 200/204, creating another bucket 403, only `datasets` listed; credentials in OpenBao. Spec tests green.
+**Spec Updated:** REQ-004 tests, design decision, T-016 done
+**Commit:** 3decf4a, 56d592c, f787548

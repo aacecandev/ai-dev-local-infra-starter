@@ -177,7 +177,8 @@ Credentials generated in the cluster are copied into OpenBao with a `PushSecret`
 |-------------------|---------------|
 | `gitea/gitea-admin` (`username`, `password`) | `secret/platform/gitea/admin` |
 | `gitea/gitea-db-app` (CloudNativePG: `username`, `password`, `dbname`, `host`, `uri`, ...) | `secret/platform/gitea/db` |
-| `rustfs/rustfs-root` (`RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`) | `secret/platform/rustfs/root` |
+| `rustfs/rustfs-admin` (`accesskey`, `secretkey`) | `secret/platform/rustfs/admin` |
+| `rustfs/rustfs-jupyter` (`accesskey`, `secretkey`; RustFS user `jupyter`) | `secret/platform/rustfs/jupyter` |
 
 `updatePolicy: IfNotExists` never overwrites an entry that already exists, and
 `deletionPolicy: None` keeps the entry when the `PushSecret` is removed. ESO also writes custom
