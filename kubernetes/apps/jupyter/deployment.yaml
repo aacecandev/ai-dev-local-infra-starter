@@ -82,6 +82,18 @@ spec:
             - {name: GIT_CONFIG_VALUE_1, value: jupyter}
             - {name: GIT_CONFIG_KEY_2, value: user.email}
             - {name: GIT_CONFIG_VALUE_2, value: jupyter@ai.local.test}
+            # T-019: RustFS bucket datasets as the RustFS user jupyter (OpenBao platform/rustfs/jupyter).
+            # Standard AWS settings, read by boto3, s3fs, pandas, polars and the AWS CLI.
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef: {name: jupyter-s3, key: accesskey}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: {name: jupyter-s3, key: secretkey}
+            - {name: AWS_ENDPOINT_URL, value: https://s3.ai.local.test}
+            - {name: AWS_REGION, value: us-east-1}
+            - {name: AWS_CA_BUNDLE, value: /ca/bundle.pem}
+            - {name: AWS_CONFIG_FILE, value: /etc/aws/config}
           securityContext: *restricted
           readinessProbe:
             httpGet: {path: /api, port: http}
@@ -90,7 +102,11 @@ spec:
             - {name: home, mountPath: /home/jovyan}
             - {name: ca, mountPath: /ca, readOnly: true}
             - {name: git, mountPath: /secrets/git, readOnly: true}
+            - {name: aws-config, mountPath: /etc/aws, readOnly: true}
       volumes:
+        - name: aws-config
+          configMap:
+            name: jupyter-aws-config
         - name: home
           persistentVolumeClaim:
             claimName: jupyter-home

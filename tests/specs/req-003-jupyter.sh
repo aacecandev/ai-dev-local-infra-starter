@@ -34,7 +34,6 @@ hasnt "$dep" "http.sslVerify|GIT_SSL_NO_VERIFY|--insecure" "TLS verification nev
 has "$dep" "type: RuntimeDefault" "seccomp RuntimeDefault (restricted)"
 has "$dep" "runAsUser: 1000" "runs as jovyan (1000)"
 has "$dep" "enableServiceLinks: false" "no Service env vars (JUPYTER_PORT would break Jupyter)"
-hasnt "$out" "jupyter-s3|AWS_ACCESS_KEY_ID|s3.ai.local.test" "no S3 wiring for now"
 has "$(doc PersistentVolumeClaim jupyter-home)" "storageClassName: openebs-hostpath" "home on openebs-hostpath"
 has "$(doc HTTPRoute jupyter)" "- jupyter.ai.local.test" "JupyterLab at jupyter.ai.local.test"
 # T-026: one Jupyter for both modes; OpenTofu's gpu-settings ConfigMap sets the values.
@@ -48,4 +47,15 @@ for mode in "runc 0 quay.io/jupyter/scipy-notebook:2026-11-29" "nvidia 1 quay.io
     ok "Jupyter renders with $rc / $gpus"
   else no "Jupyter renders with $rc / $gpus: $r"; fi
 done
+# T-019: S3 credentials (RustFS user jupyter) from OpenBao and the endpoint, as standard AWS settings.
+s3="$(doc ExternalSecret jupyter-s3)"
+has "$s3" "key: platform/rustfs/jupyter" "S3 credentials read from secret/platform/rustfs/jupyter"
+for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+  has "$dep" "name: $v" "$v from the jupyter-s3 Secret"
+done
+has "$dep" "value: https://s3.ai.local.test" "AWS_ENDPOINT_URL is the RustFS S3 endpoint"
+has "$dep" "name: AWS_REGION" "AWS_REGION set"
+has "$dep" "name: AWS_CA_BUNDLE" "AWS clients trust the local CA"
+has "$dep" "name: AWS_CONFIG_FILE" "AWS config file mounted"
+has "$(doc ConfigMap jupyter-aws-config)" "addressing_style = path" "path-style S3 (no per-bucket host names)"
 exit $fail
