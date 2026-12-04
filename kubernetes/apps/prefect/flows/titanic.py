@@ -160,10 +160,13 @@ def ingest_titanic() -> bool:
 
 
 @flow(name="titanic-synthetic")
-def synthesize_titanic(num_rows: int = DEFAULT_ROWS) -> str:
-    """Generate SDV GaussianCopula synthetic Titanic rows (manual runs only)."""
-    key, score = synthesize(s3_client(), num_rows)
+def synthesize_titanic(num_rows: int = DEFAULT_ROWS, seed: int | None = None) -> str:
+    """Generate SDV GaussianCopula synthetic Titanic rows (manual runs only).
+
+    Leave `seed` empty for new rows on every run; set it to reproduce an earlier run.
+    """
+    key, score, seed = synthesize(s3_client(), num_rows, seed)
     get_run_logger().info(
-        "Wrote s3://%s/%s (SDV quality score %.3f)", BUCKET, key, score
+        "Wrote s3://%s/%s (seed %d, SDV quality score %.3f)", BUCKET, key, seed, score
     )
     return key
