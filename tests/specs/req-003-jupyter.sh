@@ -49,12 +49,11 @@ for mode in "runc 0 quay.io/jupyter/scipy-notebook:2026-11-29" "nvidia 1 quay.io
     ok "Jupyter renders with $rc / $gpus"
   else no "Jupyter renders with $rc / $gpus: $r"; fi
 done
-# T-019: S3 credentials (RustFS user jupyter) from OpenBao and the endpoint, as standard AWS settings.
-s3="$(doc ExternalSecret jupyter-s3)"
-has "$s3" "key: platform/rustfs/jupyter" "S3 credentials read from secret/platform/rustfs/jupyter"
-for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
-  has "$dep" "name: $v" "$v from the jupyter-s3 Secret"
-done
+# T-019, T-034: S3 endpoint settings in the environment; the keys are read from OpenBao with hvac
+# (policy jupyter), never exported.
+hasnt "$(doc ExternalSecret jupyter-s3)" "ExternalSecret" "no jupyter-s3 ExternalSecret (S3 keys stay in OpenBao)"
+hasnt "$dep" "AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|name: jupyter-s3" "no S3 keys in the pod environment"
+has "$dep" "name: S3_CREDENTIALS_PATH" "notebooks know where the S3 keys are in OpenBao"
 has "$dep" "value: https://s3.ai.local.test" "AWS_ENDPOINT_URL is the RustFS S3 endpoint"
 has "$dep" "name: AWS_REGION" "AWS_REGION set"
 has "$dep" "name: AWS_CA_BUNDLE" "AWS clients trust the local CA"

@@ -251,21 +251,26 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
 - **TLS**: an init container adds the local CA (from a cert-manager certificate issued by OpenBao)
   to the system bundle; `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO` point at it.
   Verification is never disabled.
-- **S3** (T-019): the pod has the standard AWS settings for the bucket `datasets`, as the RustFS
-  user `jupyter` (credentials from OpenBao `platform/rustfs/jupyter`, `ExternalSecret jupyter-s3`):
-  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL=https://s3.ai.local.test`,
-  `AWS_REGION=us-east-1`, `AWS_CA_BUNDLE` (local CA) and `AWS_CONFIG_FILE` with
-  `addressing_style = path` (buckets are paths under `s3.ai.local.test`). Clients need no
-  configuration. The images do not ship an S3 client; install one in the notebook:
+- **S3** (T-019, T-034): bucket `datasets` as the RustFS user `jupyter`. The pod has the endpoint
+  settings (`AWS_ENDPOINT_URL=https://s3.ai.local.test`, `AWS_REGION=us-east-1`, `AWS_CA_BUNDLE`
+  with the local CA, `AWS_CONFIG_FILE` with `addressing_style = path`), but **not the keys**: they
+  stay in OpenBao (`secret/platform/rustfs/jupyter`, path in `S3_CREDENTIALS_PATH`) and the
+  notebook reads them with hvac, as the role `jupyter` (see OpenBao below). The images ship neither
+  hvac nor an S3 client:
 
   ```python
-  %pip install boto3            # or s3fs for pandas: pd.read_csv("s3://datasets/file.csv")
-  import boto3
-  s3 = boto3.client("s3")
+  %pip install hvac boto3
+  import os, boto3, hvac
+  bao = hvac.Client(url=os.environ["VAULT_ADDR"], verify=os.environ["VAULT_CACERT"])
+  bao.auth.kubernetes.login(os.environ["VAULT_ROLE"], open(os.environ["VAULT_K8S_TOKEN_PATH"]).read())
+  keys = bao.secrets.kv.v2.read_secret_version(os.environ["S3_CREDENTIALS_PATH"], mount_point="secret",
+                                               raise_on_deleted_version=True)["data"]["data"]
+  s3 = boto3.client("s3", aws_access_key_id=keys["accesskey"], aws_secret_access_key=keys["secretkey"])
   s3.put_object(Bucket="datasets", Key="hello.txt", Body=b"hello")
   ```
 
-  The user can read, write, list and delete in `datasets` only; creating other buckets is denied.
+  The keys only live in the notebook's memory. The user can read, write, list and delete in
+  `datasets` only; creating other buckets is denied.
 - **OpenBao** (T-020): the pod runs as the ServiceAccount `jupyter` (no Kubernetes API token, only a
   projected token that expires after 1 h) and can read its own secrets under `secret/jupyter/`.
   Write them as `admin` (`bao kv put secret/jupyter/<name> key=value`). The pod has `VAULT_ADDR`,
