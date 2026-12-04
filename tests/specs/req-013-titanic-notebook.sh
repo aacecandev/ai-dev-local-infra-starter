@@ -37,7 +37,8 @@ has "$src" "eda.clean\\(raw_real\\)" "notebook cleans the real data with titanic
 has "$src" "eda.clean\\(raw_synthetic\\)" "notebook cleans the synthetic data the same way"
 has "$src" "sns\\." "notebook plots with seaborn"
 has "$src" "tm.train\\(" "notebook trains through titanic_model"
-has "$src" "tm.save\\(" "notebook saves the model locally"
+has "$src" "tm.log_to_mlflow\\(" "notebook stores the model in MLflow (REQ-014), not in the home"
+hasnt "$src" "tm.save\\(|joblib" "no local model file"
 if mise exec -- uv run -q --no-project --with nbformat python -c \
   "import nbformat,sys; nbformat.validate(nbformat.read(sys.argv[1], as_version=4))" $nb/titanic.ipynb; then
   ok "notebook is valid nbformat"
@@ -45,7 +46,8 @@ else no "notebook is valid nbformat"; fi
 
 # --- criteria 2-4: cleaning and training modules, with the versions of the JupyterLab image ---------------
 if log="$(cd $nb && PYTHONDONTWRITEBYTECODE=1 mise exec -- uv run -q --no-project --python 3.13 \
-  --with scikit-learn==1.9.1 --with pandas==3.1.1 --with joblib==1.6.0 --with pytest \
+  --with scikit-learn==1.9.1 --with pandas==3.1.1 --with mlflow-skinny==3.16.0 \
+  --with skops==0.16.0 --with pytest \
   python -m pytest -q -p no:cacheprovider 2>&1)"; then
   ok "titanic_eda and titanic_model tests pass"
 else

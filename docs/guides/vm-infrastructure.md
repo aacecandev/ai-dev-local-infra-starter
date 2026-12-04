@@ -266,7 +266,8 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
   `titanic.synthetic` from `datasets-db` as `jupyter` ([datasets-db.md](datasets-db.md)), cleans them
   with `titanic_eda.clean()` (duplicates, invalid target or class, impossible ages and fares,
   imputation of age, fare and port; its docstring lists the rules), runs EDA and plots, writes engineered features to `features.passenger`, trains a random forest through `titanic_model.py` (also trained on synthetic rows
-  and tested on real ones) and saves it to `~/titanic/models/titanic_model.joblib`.
+  and tested on real ones) and logs the run and registers the model `titanic-survival` in MLflow
+  as the MLflow user `jupyter` ([mlflow.md](mlflow.md)); nothing is saved in the home.
   `titanic_eda.py` and `titanic_model.py` have no notebook or cluster dependency: the training
   flow of the next MLOps step imports them unchanged. Its tests: `bash tests/specs/req-013-titanic-notebook.sh`.
 - **OpenBao** (T-020): the pod runs as the ServiceAccount `jupyter` (no Kubernetes API token, only a
