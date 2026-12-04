@@ -110,3 +110,19 @@ def test_req_011_synthetic_has_no_schedule_and_ingest_runs_on_registration():
         k in src for k in ("schedule=", "schedules=", "cron=", "interval=", "rrule=")
     )
     assert 'run_deployment("titanic-ingest/titanic-ingest"' in src
+
+
+def test_req_011_gaussian_copula_real_fit():
+    """Real SDV fit on a small frame: pins the SDV API the flow uses (sdv==2.2.0)."""
+    pytest.importorskip("sdv")
+    real = pd.DataFrame(
+        {
+            "Survived": [0, 1] * 40,
+            "Sex": ["male", "female"] * 40,
+            "Age": [22.0, 38.0, 26.0, 35.0, 27.0, 54.0, 2.0, 14.0] * 10,
+        }
+    )
+    synthetic, score = titanic.gaussian_copula(real, 25)
+    assert list(synthetic.columns) == list(real.columns)
+    assert len(synthetic) == 25
+    assert 0.0 <= score <= 1.0

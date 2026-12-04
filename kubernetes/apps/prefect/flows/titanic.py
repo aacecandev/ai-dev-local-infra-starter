@@ -91,15 +91,19 @@ def ingest(s3, fetch: Callable[[str], bytes] = fetch_url) -> bool:
 
 def gaussian_copula(real, num_rows: int):
     """SDV GaussianCopula fit on `real`; returns (synthetic DataFrame, quality score)."""
-    from sdv.evaluation.single_table import evaluate_quality
+    from sdv.evaluation import evaluate_quality
     from sdv.metadata import Metadata
     from sdv.single_table import GaussianCopulaSynthesizer
 
-    metadata = Metadata.detect_from_dataframe(data=real, table_name="titanic")
+    # SDV 2.x takes every table as {name: DataFrame}, single-table synthesizers included.
+    tables = {"titanic": real}
+    metadata = Metadata.detect_from_dataframes(tables)
     synthesizer = GaussianCopulaSynthesizer(metadata)
-    synthesizer.fit(real)
+    synthesizer.fit(tables)
     synthetic = synthesizer.sample(num_rows=num_rows)
-    report = evaluate_quality(real, synthetic, metadata, verbose=False)
+    if isinstance(synthetic, dict):
+        synthetic = synthetic["titanic"]
+    report = evaluate_quality(tables, {"titanic": synthetic}, metadata, verbose=False)
     return synthetic, report.get_score()
 
 
