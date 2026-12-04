@@ -56,5 +56,5 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-049 | REQ-015 | Flux Web UI standalone (`flux-web`, `web.serverOnly`, read-only anonymous), HTTPRoute `flux.ai.local.test`; operator's embedded UI off (`WEB_SERVER_PORT=0`); tests; docs | T-048 | done | |
 | T-050 | REQ-016 | JupyterLab dark theme by default (`overrides.json`); tests; docs | T-049 | done | |
 | T-051 | REQ-017 | Gitea org `mlops`, repo `mlops/titanic`, collaborator `jupyter` (write), branch protection on `main` (tofu module); tests; docs | T-050 | done | |
-| T-052 | REQ-015, REQ-016, REQ-017 | Live check on a new cluster | T-051 | pending | |
+| T-052 | REQ-015, REQ-016, REQ-017 | Live check on a new cluster | T-051 | done | |
 
