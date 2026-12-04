@@ -26,7 +26,11 @@ has "$es" "key: platform/tofu/state" "passphrase read from OpenBao"
 has "$es" 'key_provider "pbkdf2"' "pbkdf2 key provider"
 has "$es" "enforced = true" "unencrypted state or plan is refused"
 
-# Every Terraform object: flux-system, encryption env, and modules that write only write-only values.
+# Every Terraform object (platform-config and apps): flux-system, encryption env, and modules
+# that write only write-only values.
+out="$out
+---
+$(mise exec -- kubectl kustomize kubernetes/apps)"
 for tf in $(awk 'BEGIN{RS="---"} /\nkind: Terraform\n/' <<<"$out" | sed -nE 's/^  name: (.*)/\1/p'); do
   t="$(doc Terraform "$tf")"
   has "$t" "namespace: flux-system" "Terraform $tf in flux-system"
