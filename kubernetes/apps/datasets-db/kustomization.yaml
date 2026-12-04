@@ -1,0 +1,8 @@
+---
+# REQ-012 — PostgreSQL for datasets (titanic schema), read by JupyterLab and other apps.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - credentials.yaml
+  - database.yaml

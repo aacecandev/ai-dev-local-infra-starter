@@ -164,6 +164,10 @@ spec:
                   path "secret/data/platform/rustfs/jupyter" {
                     capabilities = ["read"]
                   }
+                  # REQ-012: read-only role of datasets-db.
+                  path "secret/data/platform/datasets-db/reader" {
+                    capabilities = ["read"]
+                  }
                 EOP
               }
             }
@@ -180,7 +184,8 @@ spec:
           }
 
           # REQ-011 / T-036: the Prefect worker (ServiceAccount prefect-worker) reads only the S3
-          # keys of the RustFS user prefect, with hvac at flow run time.
+          # keys of the RustFS user prefect and (REQ-012) the datasets-db owner, with hvac at flow
+          # run time.
           initialize "prefect" {
             request "policy" {
               operation = "update"
@@ -188,6 +193,10 @@ spec:
               data = {
                 policy = <<-EOP
                   path "secret/data/platform/rustfs/prefect" {
+                    capabilities = ["read"]
+                  }
+                  # REQ-012: owner of datasets-db (titanic-load-db writes the tables).
+                  path "secret/data/platform/datasets-db/owner" {
                     capabilities = ["read"]
                   }
                 EOP

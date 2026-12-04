@@ -136,3 +136,30 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** ADVANCED
 - **Depends on:** REQ-004, REQ-010
 - **Tests:** `tests/specs/req-011-prefect.sh`
+
+### REQ-012: Datasets database
+- **Pattern:** Event-Driven
+- **Requirement:** When [the Titanic dataset or a synthetic copy lands in the `datasets` bucket], the system shall [load it into the PostgreSQL database `datasets` so that JupyterLab and other applications can query it with a read-only role]
+- **Rationale:** Step 1 of the MLOps path: one SQL source for notebooks, training, serving and monitoring; the consumers beyond JupyterLab are not known yet (decision 2026-12-04).
+- **Acceptance Criteria:**
+  1. CloudNativePG cluster `datasets-db` in namespace `datasets` (restricted Pod Security), database `datasets`, owner `app`, read-only role `reader` (`SELECT` on schema `titanic`, nothing else); credentials generated in OpenBao (`platform/datasets-db/owner`, `platform/datasets-db/reader`).
+  2. Flow `titanic-load-db` writes `titanic.original` (replaced in one transaction) and `titanic.synthetic` (each synthetic object once, with its `source_key`, `seed` and `run_id`); a second run with nothing new changes nothing.
+  3. `titanic-ingest` and `titanic-synthetic` end by running the load, so the database follows the bucket; the load also runs by hand.
+  4. The Prefect worker reads the owner credentials and JupyterLab the reader credentials from OpenBao with hvac (policies `prefect` and `jupyter`); none are in a pod environment.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-010, REQ-011
+- **Tests:** `tests/specs/req-012-datasets-db.sh`, `kubernetes/apps/prefect/flows/test_load_db.py`
+
+### REQ-013: Titanic notebook
+- **Pattern:** Event-Driven
+- **Requirement:** When [the environment is brought up], the system shall [provide a JupyterLab notebook that runs EDA and data visualization on the Titanic data in `datasets-db` and trains a model with code importable by a training flow]
+- **Rationale:** Explore and train interactively first; the same training code is promoted to a Prefect flow with MLflow later (steps 2 and 3).
+- **Acceptance Criteria:**
+  1. `titanic.ipynb` and `titanic_model.py` are in the JupyterLab home after `up`; an existing copy is not overwritten.
+  2. The notebook reads `titanic.original` and `titanic.synthetic` from `datasets-db` as `reader`, shows EDA (shape, types, missing values, survival rates) and plots, trains a model through `titanic_model.py` and reports its test metrics.
+  3. The trained model is saved under the JupyterLab home (until MLflow exists).
+  4. `titanic_model.py` has no notebook or cluster dependency (DataFrame in, fitted model and metrics out), so a flow can import it unchanged.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-012
+- **Tests:** `tests/specs/req-013-titanic-notebook.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`
+

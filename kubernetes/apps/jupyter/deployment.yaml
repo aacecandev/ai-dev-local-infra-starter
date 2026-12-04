@@ -96,6 +96,10 @@ spec:
             - {name: VAULT_CACERT, value: /ca/bundle.pem}
             - {name: VAULT_ROLE, value: jupyter}
             - {name: VAULT_K8S_TOKEN_PATH, value: /var/run/secrets/openbao/token}
+            # REQ-012: datasets-db as the read-only role reader; the password stays in OpenBao.
+            - {name: DATASETS_DB_HOST, value: datasets-db-rw.datasets.svc}
+            - {name: DATASETS_DB_NAME, value: datasets}
+            - {name: DATASETS_DB_CREDENTIALS_PATH, value: platform/datasets-db/reader}
           securityContext: *restricted
           readinessProbe:
             httpGet: {path: /api, port: http}
