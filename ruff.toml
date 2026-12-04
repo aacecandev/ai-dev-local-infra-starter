@@ -1,4 +1,9 @@
 # Ruff (pre-commit hooks ruff-check and ruff-format). The flow and notebook folders import
 # their sibling modules (titanic, datasets_db, titanic_eda, titanic_model) as first party,
 # the same whether ruff runs from the repository root or inside the folder.
-src = [".", "kubernetes/apps/prefect/flows", "kubernetes/apps/jupyter/notebooks"]
+src = [
+  ".",
+  "kubernetes/apps/prefect/flows",
+  "kubernetes/apps/jupyter/notebooks",
+  "kubernetes/apps/mlflow/users",
+]

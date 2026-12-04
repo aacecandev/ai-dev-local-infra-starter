@@ -52,6 +52,14 @@ has "$(grep -A1 'name: MLFLOW_TRACKING_URI' <<<"$jup")" "value: https://mlflow.a
 has "$(grep -A1 'name: MLFLOW_CREDENTIALS_PATH' <<<"$jup")" "value: platform/mlflow/jupyter$" "JupyterLab knows where its MLflow user is"
 hasnt "$jup" "MLFLOW_TRACKING_PASSWORD|MLFLOW_TRACKING_USERNAME" "no MLflow credential in the pod environment"
 
+if log="$(cd kubernetes/apps/mlflow/users && PYTHONDONTWRITEBYTECODE=1 mise exec -- uv run -q --no-project \
+  --with pytest python -m pytest -q -p no:cacheprovider 2>&1)"; then
+  ok "ensure_users tests pass"
+else
+  no "ensure_users tests pass"
+  tail -20 <<<"$log"
+fi
+
 # --- criterion 4: notebook ------------------------------------------------------------------
 nb=kubernetes/apps/jupyter/notebooks
 has "$(cat $nb/titanic.ipynb)" "tm.log_to_mlflow\\(" "notebook logs the run through titanic_model"

@@ -44,9 +44,11 @@ has "$jb" 'path \"secret/metadata/jupyter/\*\"' "policy lists secret/metadata/ju
 pol="$(awk '/<<-EOP/{f=1; next} /EOP$/{f=0} f' <<<"$jb")"
 has "$pol" 'capabilities' "policy text found"
 hasnt "$pol" '"create"|"update"|"delete"|"sudo"' "policy is read-only"
-# T-043: the only platform entry JupyterLab may read is its datasets-db role (no S3 keys).
+# T-043, T-046: the only platform entries JupyterLab may read are its datasets-db role and its
+# MLflow user (no S3 keys).
 has "$(grep -A2 'path "secret/data/platform/datasets-db/jupyter"' <<<"$pol")" 'capabilities = \["read"\]' "policy reads secret/data/platform/datasets-db/jupyter"
-hasnt "$(grep -oE 'path "secret/[a-z]+/platform[^"]*"' <<<"$pol" | grep -v 'platform/datasets-db/jupyter"')" "platform" "no other secret/platform path (no rustfs, owner or reader)"
+has "$(grep -A2 'path "secret/data/platform/mlflow/jupyter"' <<<"$pol")" 'capabilities = \["read"\]' "policy reads secret/data/platform/mlflow/jupyter"
+hasnt "$(grep -oE 'path "secret/[a-z]+/platform[^"]*"' <<<"$pol" | grep -vE 'platform/(datasets-db|mlflow)/jupyter"')" "platform" "no other secret/platform path (no rustfs, owner, reader or MLflow admin)"
 has "$jb" 'path += "auth/kubernetes/role/jupyter"' "Kubernetes auth role jupyter"
 has "$jb" 'bound_service_account_names += \["jupyter"\]' "role bound to ServiceAccount jupyter"
 has "$jb" 'bound_service_account_namespaces += \["jupyter"\]' "role bound to namespace jupyter"
