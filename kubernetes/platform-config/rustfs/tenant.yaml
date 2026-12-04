@@ -1,0 +1,61 @@
+---
+# REQ-003, REQ-004 / T-016 — RustFS as a Tenant of the RustFS Operator (infra-platform).
+# Single server, single volume. The operator also provisions the datasets bucket, the
+# datasets-rw policy and the jupyter user; Services: rustfs-io (S3, 9000), rustfs-console (9001).
+apiVersion: rustfs.com/v1alpha1
+kind: Tenant
+metadata:
+  name: rustfs
+  namespace: rustfs
+spec:
+  image: rustfs/rustfs:1.0.7
+  credsSecret:
+    name: rustfs-root
+  pools:
+    - name: pool-0
+      servers: 1
+      persistence:
+        volumesPerServer: 1
+        volumeClaimTemplate:
+          accessModes: [ReadWriteOnce]
+          storageClassName: openebs-hostpath
+          resources:
+            requests:
+              storage: 20Gi
+  policies:
+    - name: datasets-rw
+      document:
+        configMapKeyRef:
+          name: rustfs-datasets-rw
+          key: policy.json
+  users:
+    - name: jupyter
+      credsSecret:
+        name: rustfs-jupyter
+      policies:
+        - datasets-rw
+  buckets:
+    - name: datasets
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rustfs-datasets-rw
+  namespace: rustfs
+data:
+  policy.json: |
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+          "Resource": ["arn:aws:s3:::datasets"]
+        },
+        {
+          "Effect": "Allow",
+          "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"],
+          "Resource": ["arn:aws:s3:::datasets/*"]
+        }
+      ]
+    }

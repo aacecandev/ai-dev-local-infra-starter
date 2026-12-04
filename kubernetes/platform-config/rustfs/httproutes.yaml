@@ -14,7 +14,7 @@ spec:
     - s3.ai.local.test
   rules:
     - backendRefs:
-        - name: rustfs-svc
+        - name: rustfs-io
           port: 9000
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -43,5 +43,5 @@ spec:
               replaceFullPath: /rustfs/console/
             statusCode: 302
     - backendRefs:
-        - name: rustfs-svc
+        - name: rustfs-console
           port: 9001
