@@ -182,6 +182,70 @@ spec:
             }
           }
 
+          # REQ-010 / T-027: tofu-controller runners (ServiceAccount tf-runner next to each app)
+          # write generated credentials under secret/platform/ and encrypt their OpenTofu state
+          # with a transit key per module. They cannot delete, manage keys or touch OpenBao config.
+          initialize "tofu-runner" {
+            request "enable-transit" {
+              operation = "update"
+              path      = "sys/mounts/transit"
+              data = {
+                type = "transit"
+              }
+            }
+            request "key-gitea" {
+              operation = "update"
+              path      = "transit/keys/tofu-gitea"
+              data = {
+                type = "aes256-gcm96"
+              }
+            }
+            request "key-rustfs" {
+              operation = "update"
+              path      = "transit/keys/tofu-rustfs"
+              data = {
+                type = "aes256-gcm96"
+              }
+            }
+            request "key-jupyter" {
+              operation = "update"
+              path      = "transit/keys/tofu-jupyter"
+              data = {
+                type = "aes256-gcm96"
+              }
+            }
+            request "policy" {
+              operation = "update"
+              path      = "sys/policies/acl/tofu-runner"
+              data = {
+                policy = <<-EOP
+                  path "secret/data/platform/*" {
+                    capabilities = ["create", "read", "update"]
+                  }
+                  path "secret/metadata/platform/*" {
+                    capabilities = ["create", "read", "update", "list"]
+                  }
+                  path "transit/encrypt/tofu-*" {
+                    capabilities = ["update"]
+                  }
+                  path "transit/decrypt/tofu-*" {
+                    capabilities = ["update"]
+                  }
+                EOP
+              }
+            }
+            request "role" {
+              operation = "update"
+              path      = "auth/kubernetes/role/tofu-runner"
+              data = {
+                bound_service_account_names      = ["tf-runner"]
+                bound_service_account_namespaces = ["gitea", "rustfs", "jupyter"]
+                token_policies                   = ["tofu-runner"]
+                token_ttl                        = "30m"
+              }
+            }
+          }
+
           initialize "secrets" {
             request "enable-kv" {
               operation = "update"

@@ -60,6 +60,7 @@ On the first start the storage is empty. OpenBao:
 | `external-secrets` | Policy `external-secrets` (read `secret/data/*`, list `secret/metadata/*`; create/update only under `secret/data/platform/*` and `secret/metadata/platform/*`); Kubernetes auth role `external-secrets` for the ServiceAccount `external-secrets` in namespace `external-secrets` (token TTL 1 h) |
 | `cert-manager` | Policy `cert-manager` (update on `pki/sign/ai-local-test`); Kubernetes auth role `cert-manager` for the ServiceAccount `openbao-issuer` in namespace `cert-manager` (token TTL 10 min) |
 | `jupyter` | Policy `jupyter` (read `secret/data/jupyter/*`, list `secret/metadata/jupyter/*`; nothing else); Kubernetes auth role `jupyter` for the ServiceAccount `jupyter` in namespace `jupyter` (token TTL 1 h) |
+| `tofu-runner` | Transit engine at `transit/` with keys `tofu-gitea`, `tofu-rustfs`, `tofu-jupyter` (OpenTofu state encryption, one per module); policy `tofu-runner` (create/read/update under `secret/data/platform/*` and `secret/metadata/platform/*`, encrypt/decrypt with `tofu-*` keys; no delete, no key management); Kubernetes auth role `tofu-runner` for the ServiceAccount `tf-runner` in namespaces `gitea`, `rustfs`, `jupyter` (token TTL 30 min). REQ-010 |
 | `secrets` | KV v2 at `secret/` |
 | `pki` | PKI at `pki/` (max TTL 10 years); import `ca-bundle.pem` as issuer; role `ai-local-test` (only `ai.local.test` and its subdomains, wildcards allowed, no common name required, EC P-256, max 90 days) |
 
