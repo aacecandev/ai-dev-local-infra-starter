@@ -183,37 +183,9 @@ spec:
           }
 
           # REQ-010 / T-027: tofu-controller runners (ServiceAccount tf-runner next to each app)
-          # write generated credentials under secret/platform/ and encrypt their OpenTofu state
-          # with a transit key per module. They cannot delete, manage keys or touch OpenBao config.
+          # write generated credentials under secret/platform/. They cannot delete, touch OpenBao
+          # config or read the state passphrase (secret/platform/tofu/, read by ESO only).
           initialize "tofu-runner" {
-            request "enable-transit" {
-              operation = "update"
-              path      = "sys/mounts/transit"
-              data = {
-                type = "transit"
-              }
-            }
-            request "key-gitea" {
-              operation = "update"
-              path      = "transit/keys/tofu-gitea"
-              data = {
-                type = "aes256-gcm96"
-              }
-            }
-            request "key-rustfs" {
-              operation = "update"
-              path      = "transit/keys/tofu-rustfs"
-              data = {
-                type = "aes256-gcm96"
-              }
-            }
-            request "key-jupyter" {
-              operation = "update"
-              path      = "transit/keys/tofu-jupyter"
-              data = {
-                type = "aes256-gcm96"
-              }
-            }
             request "policy" {
               operation = "update"
               path      = "sys/policies/acl/tofu-runner"
@@ -225,11 +197,11 @@ spec:
                   path "secret/metadata/platform/*" {
                     capabilities = ["create", "read", "update", "list"]
                   }
-                  path "transit/encrypt/tofu-*" {
-                    capabilities = ["update"]
+                  path "secret/data/platform/tofu/*" {
+                    capabilities = ["deny"]
                   }
-                  path "transit/decrypt/tofu-*" {
-                    capabilities = ["update"]
+                  path "secret/metadata/platform/tofu/*" {
+                    capabilities = ["deny"]
                   }
                 EOP
               }
@@ -253,6 +225,22 @@ spec:
               data = {
                 type    = "kv"
                 options = { version = "2" }
+              }
+            }
+            # REQ-010: passphrase of the tofu-controller state encryption (pbkdf2), from
+            # .secrets/tofu-state-passphrase.sops through the openbao-bootstrap Secret.
+            request "tofu-state" {
+              operation = "update"
+              path      = "secret/data/platform/tofu/state"
+              data = {
+                data = {
+                  passphrase = {
+                    eval_type       = "string"
+                    eval_source     = "env"
+                    env_var         = "BAO_TOFU_STATE_PASSPHRASE"
+                    require_present = true
+                  }
+                }
               }
             }
           }
@@ -309,6 +297,9 @@ spec:
         - envName: BAO_ADMIN_PASSWORD
           secretName: openbao-bootstrap
           secretKey: admin-password
+        - envName: BAO_TOFU_STATE_PASSPHRASE
+          secretName: openbao-bootstrap
+          secretKey: tofu-state-passphrase
       # Pod Security "restricted" (namespace label set in iac/openbao.tf).
       statefulSet:
         securityContext:

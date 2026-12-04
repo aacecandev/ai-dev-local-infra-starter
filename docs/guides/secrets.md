@@ -18,6 +18,7 @@ The task is idempotent: existing files are kept, never overwritten. Run it again
 | `.secrets/ca.key.sops` | Local CA private key, SOPS-encrypted | 600 |
 | `.secrets/openbao-unseal.key.sops` | OpenBao static seal key (32 bytes), SOPS-encrypted | 600 |
 | `.secrets/openbao-admin-password.sops` | Password of the OpenBao `admin` user, SOPS-encrypted | 600 |
+| `.secrets/tofu-state-passphrase.sops` | Passphrase of the tofu-controller OpenTofu state encryption (pbkdf2), SOPS-encrypted; OpenBao stores it at `secret/platform/tofu/state` (REQ-010) |
 
 How OpenBao uses the last two (static seal, self-initialization): [openbao.md](openbao.md).
 

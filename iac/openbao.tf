@@ -15,6 +15,12 @@ data "sops_file" "openbao_admin_password" {
   input_type  = "json"
 }
 
+# REQ-010: passphrase of the tofu-controller OpenTofu state encryption (pbkdf2).
+data "sops_file" "tofu_state_passphrase" {
+  source_file = "${local.secrets_dir}/tofu-state-passphrase.sops"
+  input_type  = "json"
+}
+
 data "sops_file" "ca_key" {
   source_file = "${local.secrets_dir}/ca.key.sops"
   input_type  = "json"
@@ -42,7 +48,8 @@ locals {
       # Imported into the PKI engine by the self-initialization.
       "ca-bundle.pem" = "${file("${local.secrets_dir}/ca.crt")}${data.sops_file.ca_key.data["data"]}"
       # Trimmed: OpenBao creates the admin user with the exact env value.
-      "admin-password" = trimspace(data.sops_file.openbao_admin_password.data["data"])
+      "admin-password"        = trimspace(data.sops_file.openbao_admin_password.data["data"])
+      "tofu-state-passphrase" = trimspace(data.sops_file.tofu_state_passphrase.data["data"])
     }
   }
 

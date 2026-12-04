@@ -71,6 +71,8 @@ fi
 #    openbao-unseal.key.sops       32-byte static seal key (AES-256-GCM), base64 text so it can
 #                                  travel through OpenTofu into a Secret's `data` field unchanged
 #    openbao-admin-password.sops   password of the self-initialized `admin` userpass user
+#    tofu-state-passphrase.sops    pbkdf2 passphrase that encrypts the tofu-controller OpenTofu
+#                                  states (REQ-010); OpenBao stores it at secret/platform/tofu/state
 new_secret() { # name generator-command...
   local name="$1"; shift
   if [[ -f "$SECRETS_DIR/$name" ]]; then
@@ -88,3 +90,4 @@ new_secret() { # name generator-command...
 }
 new_secret openbao-unseal.key.sops sh -c 'openssl rand 32 | base64 -w0'
 new_secret openbao-admin-password.sops sh -c 'openssl rand -base64 48 | tr -d "\n/+=" | cut -c1-40 | tr -d "\n"'
+new_secret tofu-state-passphrase.sops sh -c 'openssl rand -base64 48 | tr -d "\n/+=" | cut -c1-40 | tr -d "\n"'
