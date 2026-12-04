@@ -33,13 +33,14 @@ hasnt "$out" "name: rustfs-root$" "old rustfs-root Secret (RUSTFS_* keys, Create
 has "$t" "storageClassName: openebs-hostpath" "data on openebs-hostpath"
 has "$t" "storage: 20Gi" "20 GiB volume"
 has "$t" "- name: datasets$" "bucket datasets"
-has "$t" "- datasets-rw" "jupyter user gets the datasets-rw policy"
-has "$t" "name: rustfs-jupyter" "jupyter credentials from the rustfs-jupyter Secret"
+has "$t" "- datasets-rw" "prefect user gets the datasets-rw policy"
+# T-043: only Prefect loads data into the bucket; JupyterLab has no RustFS user.
+hasnt "$t" "name: jupyter$|rustfs-jupyter" "no RustFS user jupyter"
 pol="$(doc ConfigMap rustfs-datasets-rw)"
 has "$pol" 'arn:aws:s3:::datasets/\*' "policy limited to the datasets bucket"
 hasnt "$pol" '"s3:\*"|arn:aws:s3:::\*"' "policy grants no wildcard access"
 # REQ-010 / T-031: credentials generated in OpenBao by OpenTofu (rustfs/tofu); the cluster reads them.
-for n in admin jupyter; do
+for n in admin prefect; do
   es="$(doc ExternalSecret rustfs-$n)"
   has "$es" "key: platform/rustfs/$n" "rustfs-$n read from secret/platform/rustfs/$n"
   hasnt "$(doc Password rustfs-$n)$(doc PushSecret rustfs-$n)" "Password|PushSecret" "no generator or PushSecret for rustfs-$n"
@@ -47,9 +48,9 @@ done
 mod="$(cat kubernetes/platform-config/rustfs/tofu/*.tf 2>/dev/null || true)"
 has "$(doc Terraform rustfs)" "path: ./kubernetes/platform-config/rustfs/tofu" "Terraform rustfs runs platform-config/rustfs/tofu"
 has "$mod" 'name += "platform/rustfs/admin"' "module writes platform/rustfs/admin"
-has "$mod" 'name += "platform/rustfs/jupyter"' "module writes platform/rustfs/jupyter"
+hasnt "$mod" 'platform/rustfs/jupyter' "module writes no platform/rustfs/jupyter"
 has "$mod" 'accesskey += "[a-z0-9-]{8,}"' "access keys have at least 8 characters (RustFS minimum)"
-has "$mod" 'accesskey += "jupyter-datasets"' "jupyter access key jupyter-datasets"
+hasnt "$mod" 'jupyter-datasets' "no jupyter access key"
 has "$(doc HTTPRoute rustfs-s3)" "name: rustfs-io" "S3 route to the Tenant's io Service"
 con="$(doc HTTPRoute rustfs-console)"
 has "$con" "name: rustfs-console" "console route to the Tenant's console Service"

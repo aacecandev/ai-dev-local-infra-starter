@@ -187,7 +187,6 @@ The Tenant also provisions, declaratively:
 |--------|------|
 | Bucket `datasets` | Data for notebooks |
 | Policy `datasets-rw` | List, read, write and delete in `datasets` only (ConfigMap `rustfs-datasets-rw`) |
-| User `jupyter` | Access key `jupyter-datasets`, policy `datasets-rw`; it cannot create or see other buckets |
 | User `prefect` | Access key `prefect-datasets`, policy `datasets-rw`; the Prefect worker (REQ-011) |
 
 Credentials are generated in OpenBao by the tofu-controller module `rustfs`
@@ -197,7 +196,6 @@ and read into the cluster by ExternalSecrets:
 | Secret (`rustfs`) | Used for | OpenBao |
 |-------------------|----------|---------|
 | `rustfs-admin` | Tenant admin (`credsSecret`, access key `rustfs-admin`) | `secret/platform/rustfs/admin` |
-| `rustfs-jupyter` | User `jupyter` | `secret/platform/rustfs/jupyter` |
 | `rustfs-prefect` | User `prefect` | `secret/platform/rustfs/prefect` |
 
 ```bash
@@ -253,31 +251,20 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
 - **TLS**: an init container adds the local CA (from a cert-manager certificate issued by OpenBao)
   to the system bundle; `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO` point at it.
   Verification is never disabled.
-- **S3** (T-019, T-034): bucket `datasets` as the RustFS user `jupyter`. The pod has the endpoint
-  settings (`AWS_ENDPOINT_URL=https://s3.ai.local.test`, `AWS_REGION=us-east-1`, `AWS_CA_BUNDLE`
-  with the local CA, `AWS_CONFIG_FILE` with `addressing_style = path`), but **not the keys**: they
-  stay in OpenBao (`secret/platform/rustfs/jupyter`, path in `S3_CREDENTIALS_PATH`) and the
-  notebook reads them with hvac, as the role `jupyter` (see OpenBao below). The images ship neither
-  hvac nor an S3 client:
-
-  ```python
-  %pip install hvac boto3
-  import os, boto3, hvac
-  bao = hvac.Client(url=os.environ["VAULT_ADDR"], verify=os.environ["VAULT_CACERT"])
-  bao.auth.kubernetes.login(os.environ["VAULT_ROLE"], open(os.environ["VAULT_K8S_TOKEN_PATH"]).read())
-  keys = bao.secrets.kv.v2.read_secret_version(os.environ["S3_CREDENTIALS_PATH"], mount_point="secret",
-                                               raise_on_deleted_version=True)["data"]["data"]
-  s3 = boto3.client("s3", aws_access_key_id=keys["accesskey"], aws_secret_access_key=keys["secretkey"])
-  s3.put_object(Bucket="datasets", Key="hello.txt", Body=b"hello")
-  ```
+- **Data** (REQ-004, T-043): JupyterLab has **no S3 access** (no RustFS user, no keys, no S3
+  settings); only Prefect loads data into the bucket and the database. Notebooks read the raw
+  datasets and write engineered features in the PostgreSQL database `datasets` as the role
+  `jupyter`: `SELECT` on schema `titanic`, owner of schema `features`. The password stays in
+  OpenBao (`secret/platform/datasets-db/jupyter`, path in `DATASETS_DB_CREDENTIALS_PATH`) and
+  is read with hvac; see [datasets-db.md](datasets-db.md#query-from-jupyterlab).
 
   The keys only live in the notebook's memory. The user can read, write, list and delete in
   `datasets` only; creating other buckets is denied.
 - **Titanic notebook** (REQ-013): `~/titanic/titanic.ipynb` and `~/titanic/titanic_model.py` are
   copied into the home when the pod starts, only if they are not there (your edits survive
   restarts; delete a file to get the original back). The notebook reads `titanic.original` and
-  `titanic.synthetic` from `datasets-db` as `reader` ([datasets-db.md](datasets-db.md)), runs EDA
-  and plots, trains a random forest through `titanic_model.py` (also trained on synthetic rows
+  `titanic.synthetic` from `datasets-db` as `jupyter` ([datasets-db.md](datasets-db.md)), runs EDA
+  and plots, writes engineered features to `features.passenger`, trains a random forest through `titanic_model.py` (also trained on synthetic rows
   and tested on real ones) and saves it to `~/titanic/models/titanic_model.joblib`.
   `titanic_model.py` has no notebook or cluster dependency: the training flow of the next MLOps
   step imports it unchanged. Its tests: `bash tests/specs/req-013-titanic-notebook.sh`.
@@ -314,4 +301,4 @@ Prefect runs in namespace `prefect` (`kubernetes/apps/prefect`), UI at
 After `up` it loads `s3://datasets/titanic/titanic.csv`; `titanic-synthetic` generates SDV
 synthetic copies on demand (`num_rows`, `seed`). See [prefect.md](prefect.md).
 Both flows end by loading the bucket into the PostgreSQL database `datasets`, which JupyterLab
-reads as `reader` ([datasets-db.md](datasets-db.md)).
+reads as `jupyter` and other applications as `reader` ([datasets-db.md](datasets-db.md)).

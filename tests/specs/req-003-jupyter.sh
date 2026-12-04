@@ -50,16 +50,11 @@ for mode in "runc 0 quay.io/jupyter/scipy-notebook:2026-11-29" "nvidia 1 quay.io
     ok "Jupyter renders with $rc / $gpus"
   else no "Jupyter renders with $rc / $gpus: $r"; fi
 done
-# T-019, T-034: S3 endpoint settings in the environment; the keys are read from OpenBao with hvac
-# (policy jupyter), never exported.
-hasnt "$(doc ExternalSecret jupyter-s3)" "ExternalSecret" "no jupyter-s3 ExternalSecret (S3 keys stay in OpenBao)"
-hasnt "$dep" "AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|name: jupyter-s3" "no S3 keys in the pod environment"
-has "$dep" "name: S3_CREDENTIALS_PATH" "notebooks know where the S3 keys are in OpenBao"
-has "$dep" "value: https://s3.ai.local.test" "AWS_ENDPOINT_URL is the RustFS S3 endpoint"
-has "$dep" "name: AWS_REGION" "AWS_REGION set"
-has "$dep" "name: AWS_CA_BUNDLE" "AWS clients trust the local CA"
-has "$dep" "name: AWS_CONFIG_FILE" "AWS config file mounted"
-has "$(doc ConfigMap jupyter-aws-config)" "addressing_style = path" "path-style S3 (no per-bucket host names)"
+# REQ-004 / T-043: JupyterLab has no S3 access (only Prefect loads data); it reads the datasets
+# from datasets-db (REQ-012).
+hasnt "$(doc ExternalSecret jupyter-s3)" "ExternalSecret" "no jupyter-s3 ExternalSecret"
+hasnt "$dep" "AWS_|S3_CREDENTIALS_PATH|s3.ai.local.test|aws-config" "no S3 settings or keys in the pod"
+hasnt "$out" "name: jupyter-aws-config" "no jupyter-aws-config ConfigMap"
 # T-020: identity for OpenBao (Kubernetes auth role jupyter).
 has "$(doc ServiceAccount jupyter)" "automountServiceAccountToken: false" "ServiceAccount jupyter mounts no API token by default"
 has "$dep" "serviceAccountName: jupyter" "pod runs as ServiceAccount jupyter"

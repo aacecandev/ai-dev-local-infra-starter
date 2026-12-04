@@ -1,4 +1,4 @@
-# REQ-012 / T-039 — datasets-db credentials (owner `app`, read-only `reader`), generated here
+# REQ-012 / T-039 — datasets-db credentials (owner `app`, `jupyter`, read-only `reader`), generated here
 # and stored only in OpenBao (REQ-010). Rotate by incrementing data_json_wo_version.
 terraform {
   required_version = ">= 1.11"
@@ -25,6 +25,11 @@ ephemeral "random_password" "owner" {
   special = false
 }
 
+ephemeral "random_password" "jupyter" {
+  length  = 32
+  special = false
+}
+
 ephemeral "random_password" "reader" {
   length  = 32
   special = false
@@ -41,7 +46,18 @@ resource "vault_kv_secret_v2" "owner" {
   data_json_wo_version = 1
 }
 
-# Read-only role: JupyterLab (policy jupyter) and later consumers.
+# JupyterLab (policy jupyter): reads titanic, owns schema features (REQ-004 / T-043).
+resource "vault_kv_secret_v2" "jupyter" {
+  mount = "secret"
+  name  = "platform/datasets-db/jupyter"
+  data_json_wo = jsonencode({
+    username = "jupyter"
+    password = ephemeral.random_password.jupyter.result
+  })
+  data_json_wo_version = 1
+}
+
+# Read-only role for other applications (no consumer yet; no OpenBao policy reads it).
 resource "vault_kv_secret_v2" "reader" {
   mount = "secret"
   name  = "platform/datasets-db/reader"

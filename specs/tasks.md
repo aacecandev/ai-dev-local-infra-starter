@@ -47,4 +47,5 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-040 | REQ-012 | Flow `titanic-load-db` (original replaced, synthetic once per object with `seed`/`run_id`), chained after ingest and synthetic; tests against PostgreSQL; docs | T-039 | done | |
 | T-041 | REQ-013 | Notebook `titanic.ipynb` + module `titanic_model.py` copied into the JupyterLab home on start (not overwritten); EDA, plots, training, model saved locally; tests; docs | T-040 | done | |
 | T-042 | REQ-012, REQ-013 | Live check on a new cluster | T-041 | pending | |
+| T-043 | REQ-004, REQ-012, REQ-013 | JupyterLab loses S3 (RustFS user `jupyter`, its keys, S3 settings); role `jupyter` reads `titanic` and owns schema `features`; `reader` for other apps; notebook writes features; tests, docs | T-041 | done | |
 

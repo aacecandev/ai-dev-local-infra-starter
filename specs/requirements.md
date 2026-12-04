@@ -63,12 +63,12 @@ All requirements use EARS syntax with brackets. Template:
 - **Depends on:** REQ-002, REQ-008
 - **Tests:** `tests/specs/req-008-secrets-init.sh`, `iac/tests/openbao.tftest.hcl`, `tests/specs/req-009-openbao.sh`, `tests/specs/req-003-external-secrets.sh`; live checks in `docs/guides/openbao.md`
 
-### REQ-004: Jupyter access to RustFS data
+### REQ-004: Jupyter access to the datasets
 - **Pattern:** State-Driven
-- **Requirement:** While [a Jupyter session is running], the system shall [provide read and write access to the RustFS data bucket]
-- **Acceptance Criteria:** From a notebook, listing, reading and writing an object in the data bucket succeeds without entering credentials manually. The keys are read from OpenBao with hvac at run time and are never exported in the pod environment (updated 2026-12-04, T-034).
+- **Requirement:** While [a Jupyter session is running], the system shall [provide read access to the raw datasets and write access to a separate feature schema in `datasets-db`, and no access to the RustFS bucket]
+- **Acceptance Criteria:** From a notebook, without entering credentials manually: reading the raw tables (schema `titanic`) succeeds and writing them is denied; creating, writing and reading tables in schema `features` succeeds. JupyterLab has no RustFS user, no S3 keys in OpenBao it can read and no S3 settings in its pod; only Prefect loads data into the bucket and the database. The database credentials are read from OpenBao with hvac and never exported in the pod environment. (updated 2026-12-04, T-043: "Jupyter must no longer have S3 access, only Prefect, to load the data / Jupyter must have read access to the raw data, and write access to a different table (or is it a schema?) where it can do, for example, feature engineering for a feature store"; replaces the S3 access of T-019/T-034)
 - **Priority:** MVP
-- **Tests:** `tests/specs/req-004-rustfs.sh` (bucket `datasets`, policy, user; T-016), `tests/specs/req-003-jupyter.sh` (S3 settings in the pod; T-019)
+- **Tests:** `tests/specs/req-004-rustfs.sh` (bucket `datasets`, policy, users), `tests/specs/req-003-jupyter.sh` (no S3 settings), `tests/specs/req-012-datasets-db.sh` (roles and schemas), `kubernetes/apps/prefect/flows/test_load_db.py` (grants against PostgreSQL)
 
 ### REQ-005: Jupyter access to OpenBao secrets
 - **Pattern:** State-Driven
@@ -142,10 +142,10 @@ All requirements use EARS syntax with brackets. Template:
 - **Requirement:** When [the Titanic dataset or a synthetic copy lands in the `datasets` bucket], the system shall [load it into the PostgreSQL database `datasets` so that JupyterLab and other applications can query it with a read-only role]
 - **Rationale:** Step 1 of the MLOps path: one SQL source for notebooks, training, serving and monitoring; the consumers beyond JupyterLab are not known yet (decision 2026-12-04).
 - **Acceptance Criteria:**
-  1. CloudNativePG cluster `datasets-db` in namespace `datasets` (restricted Pod Security), database `datasets`, owner `app`, read-only role `reader` (`SELECT` on schema `titanic`, nothing else); credentials generated in OpenBao (`platform/datasets-db/owner`, `platform/datasets-db/reader`).
+  1. CloudNativePG cluster `datasets-db` in namespace `datasets` (restricted Pod Security), database `datasets`, owner `app` (Prefect loads schema `titanic`), role `jupyter` (`SELECT` on `titanic`; owns schema `features` for feature engineering) and read-only role `reader` for other applications (`SELECT` on `titanic` and `features`); credentials generated in OpenBao (`platform/datasets-db/owner`, `platform/datasets-db/jupyter`, `platform/datasets-db/reader`). (updated 2026-12-04, T-043)
   2. Flow `titanic-load-db` writes `titanic.original` (replaced in one transaction) and `titanic.synthetic` (each synthetic object once, with its `source_key`, `seed` and `run_id`); a second run with nothing new changes nothing.
   3. `titanic-ingest` and `titanic-synthetic` end by running the load, so the database follows the bucket; the load also runs by hand.
-  4. The Prefect worker reads the owner credentials and JupyterLab the reader credentials from OpenBao with hvac (policies `prefect` and `jupyter`); none are in a pod environment.
+  4. The Prefect worker reads the owner credentials and JupyterLab the `jupyter` credentials from OpenBao with hvac (policies `prefect` and `jupyter`); none are in a pod environment. (updated 2026-12-04, T-043)
 - **Priority:** ADVANCED
 - **Depends on:** REQ-010, REQ-011
 - **Tests:** `tests/specs/req-012-datasets-db.sh`, `kubernetes/apps/prefect/flows/test_load_db.py`
@@ -156,7 +156,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Rationale:** Explore and train interactively first; the same training code is promoted to a Prefect flow with MLflow later (steps 2 and 3).
 - **Acceptance Criteria:**
   1. `titanic.ipynb` and `titanic_model.py` are in the JupyterLab home after `up`; an existing copy is not overwritten.
-  2. The notebook reads `titanic.original` and `titanic.synthetic` from `datasets-db` as `reader`, shows EDA (shape, types, missing values, survival rates) and plots, trains a model through `titanic_model.py` and reports its test metrics.
+  2. The notebook reads `titanic.original` and `titanic.synthetic` from `datasets-db` as `jupyter`, shows EDA (shape, types, missing values, survival rates) and plots, writes engineered features to schema `features`, trains a model through `titanic_model.py` and reports its test metrics. (updated 2026-12-04, T-043)
   3. The trained model is saved under the JupyterLab home (until MLflow exists).
   4. `titanic_model.py` has no notebook or cluster dependency (DataFrame in, fitted model and metrics out), so a flow can import it unchanged.
 - **Priority:** ADVANCED

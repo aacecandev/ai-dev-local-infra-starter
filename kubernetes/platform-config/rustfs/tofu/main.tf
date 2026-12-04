@@ -1,4 +1,4 @@
-# REQ-010 / T-031 — RustFS admin and jupyter credentials, generated here and stored only in
+# REQ-010 / T-031 — RustFS admin and prefect (REQ-011) credentials, generated here and stored only in
 # OpenBao (ephemeral passwords, write-only attributes). The RustFS Operator needs access keys of
 # at least 8 characters. Rotate by incrementing data_json_wo_version.
 terraform {
@@ -26,11 +26,6 @@ ephemeral "random_password" "admin" {
   special = false
 }
 
-ephemeral "random_password" "jupyter" {
-  length  = 40
-  special = false
-}
-
 # Tenant admin (spec.credsSecret).
 resource "vault_kv_secret_v2" "admin" {
   mount = "secret"
@@ -38,17 +33,6 @@ resource "vault_kv_secret_v2" "admin" {
   data_json_wo = jsonencode({
     accesskey = "rustfs-admin"
     secretkey = ephemeral.random_password.admin.result
-  })
-  data_json_wo_version = 1
-}
-
-# User jupyter, policy datasets-rw (Tenant spec.users).
-resource "vault_kv_secret_v2" "jupyter" {
-  mount = "secret"
-  name  = "platform/rustfs/jupyter"
-  data_json_wo = jsonencode({
-    accesskey = "jupyter-datasets"
-    secretkey = ephemeral.random_password.jupyter.result
   })
   data_json_wo_version = 1
 }

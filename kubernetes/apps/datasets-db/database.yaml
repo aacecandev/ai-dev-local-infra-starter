@@ -1,7 +1,9 @@
 ---
-# REQ-012 / T-039 — database `datasets`: the owner `app` (Prefect flows) creates and loads the
-# tables in schema `titanic`; the role `reader` (JupyterLab, other apps) can only SELECT them.
-# Both passwords come from OpenBao (credentials.yaml). Clients connect to datasets-db-rw with
+# REQ-012 / T-039, REQ-004 / T-043 — database `datasets`:
+# - `app` (owner, Prefect flows) creates and loads the raw tables in schema `titanic`;
+# - `jupyter` (JupyterLab) reads `titanic` and owns schema `features` (feature engineering);
+# - `reader` (other applications) reads `titanic` and `features`.
+# All passwords come from OpenBao (credentials.yaml). Clients connect to datasets-db-rw with
 # sslmode=require (CNPG serves TLS with its own CA).
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
@@ -16,16 +18,27 @@ spec:
       owner: app
       secret:
         name: datasets-db-owner
-      # Runs once, as superuser, in database `datasets`. `reader` is created here so the default
-      # privileges can name it; spec.managed.roles then gives it LOGIN and its password.
+      # Runs once, as superuser, in database `datasets`. `jupyter` and `reader` are created here
+      # so schemas and default privileges can name them; spec.managed.roles then gives them LOGIN
+      # and their passwords.
       postInitApplicationSQL:
+        - CREATE ROLE jupyter NOLOGIN
         - CREATE ROLE reader NOLOGIN
         - CREATE SCHEMA titanic AUTHORIZATION app
-        - GRANT CONNECT ON DATABASE datasets TO reader
-        - GRANT USAGE ON SCHEMA titanic TO reader
-        - ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA titanic GRANT SELECT ON TABLES TO reader
+        - CREATE SCHEMA features AUTHORIZATION jupyter
+        - GRANT CONNECT ON DATABASE datasets TO jupyter, reader
+        - GRANT USAGE ON SCHEMA titanic TO jupyter, reader
+        - GRANT USAGE ON SCHEMA features TO reader
+        - ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA titanic GRANT SELECT ON TABLES TO jupyter, reader
+        - ALTER DEFAULT PRIVILEGES FOR ROLE jupyter IN SCHEMA features GRANT SELECT ON TABLES TO reader
   managed:
     roles:
+      - name: jupyter
+        ensure: present
+        login: true
+        inherit: true
+        passwordSecret:
+          name: datasets-db-jupyter
       - name: reader
         ensure: present
         login: true

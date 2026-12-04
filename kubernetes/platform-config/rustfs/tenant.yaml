@@ -1,7 +1,7 @@
 ---
 # REQ-003, REQ-004 / T-016 — RustFS as a Tenant of the RustFS Operator (infra-platform).
 # Single server, single volume. The operator also provisions the datasets bucket, the
-# datasets-rw policy and the jupyter user; Services: rustfs-io (S3, 9000), rustfs-console (9001).
+# datasets-rw policy and the prefect user (REQ-011; JupyterLab has no S3 access, T-043); Services: rustfs-io (S3, 9000), rustfs-console (9001).
 apiVersion: rustfs.com/v1alpha1
 kind: Tenant
 metadata:
@@ -29,11 +29,6 @@ spec:
           name: rustfs-datasets-rw
           key: policy.json
   users:
-    - name: jupyter
-      credsSecret:
-        name: rustfs-jupyter
-      policies:
-        - datasets-rw
     # REQ-011 / T-036: the Prefect worker (Titanic flows).
     - name: prefect
       credsSecret:

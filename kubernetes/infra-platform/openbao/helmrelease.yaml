@@ -160,12 +160,9 @@ spec:
                   path "secret/metadata/jupyter/*" {
                     capabilities = ["list", "read"]
                   }
-                  # T-034: S3 keys of the RustFS user jupyter, read with hvac (never exported).
-                  path "secret/data/platform/rustfs/jupyter" {
-                    capabilities = ["read"]
-                  }
-                  # REQ-012: read-only role of datasets-db.
-                  path "secret/data/platform/datasets-db/reader" {
+                  # REQ-004 / T-043: its datasets-db role (reads titanic, owns features). No S3
+                  # keys: only Prefect loads data into the bucket.
+                  path "secret/data/platform/datasets-db/jupyter" {
                     capabilities = ["read"]
                   }
                 EOP
