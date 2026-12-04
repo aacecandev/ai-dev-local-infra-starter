@@ -19,8 +19,7 @@ has "$(doc Namespace jupyter)" "pod-security.kubernetes.io/enforce: restricted" 
 git="$(doc ExternalSecret jupyter-git)"
 has "$git" "key: platform/gitea/jupyter" "Gitea token read from secret/platform/gitea/jupyter"
 # UI token
-has "$(doc ExternalSecret jupyter-token)" "refreshPolicy: CreatedOnce" "UI token generated once"
-has "$(doc PushSecret jupyter-token)" "remoteKey: platform/jupyter/token" "UI token copied to OpenBao"
+has "$(doc ExternalSecret jupyter-token)" "key: platform/jupyter/token" "UI token read from OpenBao (REQ-010)"
 # Local CA
 has "$(doc Certificate jupyter-ca)" "name: openbao" "local CA obtained from a cert-manager Certificate"
 dep="$(doc Deployment jupyter)"

@@ -104,15 +104,8 @@ spec:
                   path "secret/metadata/*" {
                     capabilities = ["read", "list"]
                   }
-                  # PushSecret: generated credentials (Gitea admin, RustFS root,
-                  # tokens) are written here; nothing outside platform/.
-                  path "secret/data/platform/*" {
-                    capabilities = ["create", "update", "read"]
-                  }
-                  # ESO also writes custom metadata (managed-by) on what it pushes.
-                  path "secret/metadata/platform/*" {
-                    capabilities = ["create", "update", "read"]
-                  }
+                  # REQ-010: read-only. Platform credentials are written by the
+                  # tofu-controller runner (role tofu-runner), never by ESO.
                 EOP
               }
             }

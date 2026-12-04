@@ -59,7 +59,7 @@ On the first start the storage is empty. OpenBao:
 |-------|----------|
 | `auth` | Enable `kubernetes` auth and point it at `https://kubernetes.default.svc`; enable `userpass` |
 | `admin` | Policy `admin` (everything, including `sudo`); user `admin` with the password from `BAO_ADMIN_PASSWORD` |
-| `external-secrets` | Policy `external-secrets` (read `secret/data/*`, list `secret/metadata/*`; create/update only under `secret/data/platform/*` and `secret/metadata/platform/*`); Kubernetes auth role `external-secrets` for the ServiceAccount `external-secrets` in namespace `external-secrets` (token TTL 1 h) |
+| `external-secrets` | Policy `external-secrets` (read `secret/data/*`, list `secret/metadata/*`; read-only since REQ-010); Kubernetes auth role `external-secrets` for the ServiceAccount `external-secrets` in namespace `external-secrets` (token TTL 1 h) |
 | `cert-manager` | Policy `cert-manager` (update on `pki/sign/ai-local-test`); Kubernetes auth role `cert-manager` for the ServiceAccount `openbao-issuer` in namespace `cert-manager` (token TTL 10 min) |
 | `jupyter` | Policy `jupyter` (read `secret/data/jupyter/*`, list `secret/metadata/jupyter/*`; nothing else); Kubernetes auth role `jupyter` for the ServiceAccount `jupyter` in namespace `jupyter` (token TTL 1 h) |
 | `tofu-runner` | Policy `tofu-runner` (create/read/update under `secret/data/platform/*` and `secret/metadata/platform/*`, denied on `secret/*/platform/tofu/*`; no delete); Kubernetes auth role `tofu-runner` for the ServiceAccount `tf-runner` in namespace `flux-system` (token TTL 30 min). REQ-010 |
@@ -194,7 +194,7 @@ flowchart LR
 | `platform/tofu/state` (`passphrase`) | self-init, from `.secrets/tofu-state-passphrase.sops` | ESO only (`flux-system/tofu-state-encryption`) |
 | `platform/rustfs/admin` (`accesskey`, `secretkey`) | `rustfs` (`platform-config/rustfs/tofu`) | RustFS Tenant (`rustfs-admin`) |
 | `platform/rustfs/jupyter` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-jupyter`), JupyterLab (`jupyter-s3`) |
-| `platform/jupyter/token` | still a `PushSecret` (moves to a module in T-032) | JupyterLab |
+| `platform/jupyter/token` (`token`) | `jupyter` (`apps/jupyter/tofu`) | JupyterLab (`jupyter-token`) |
 
 **How a module writes.** Generated passwords are `ephemeral "random_password"` values written
 with `vault_kv_secret_v2.data_json_wo`: they never appear in a plan or a state. Credentials read
