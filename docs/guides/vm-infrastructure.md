@@ -266,6 +266,20 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
   ```
 
   The user can read, write, list and delete in `datasets` only; creating other buckets is denied.
+- **OpenBao** (T-020): the pod runs as the ServiceAccount `jupyter` (no Kubernetes API token, only a
+  projected token that expires after 1 h) and can read its own secrets under `secret/jupyter/`.
+  Write them as `admin` (`bao kv put secret/jupyter/<name> key=value`). The pod has `VAULT_ADDR`,
+  `VAULT_CACERT`, `VAULT_ROLE=jupyter` and `VAULT_K8S_TOKEN_PATH`:
+
+  ```python
+  %pip install hvac
+  import hvac, os
+  c = hvac.Client(url=os.environ["VAULT_ADDR"], verify=os.environ["VAULT_CACERT"])
+  c.auth.kubernetes.login(os.environ["VAULT_ROLE"], open(os.environ["VAULT_K8S_TOKEN_PATH"]).read())
+  c.secrets.kv.v2.read_secret_version("jupyter/demo", mount_point="secret")["data"]["data"]
+  ```
+
+  Reading anything outside `secret/jupyter/` (for example `secret/platform/`) and writing are denied.
 - **Image and GPU** depend on the GPU mode. One Deployment serves both: OpenTofu writes the values
   to the ConfigMap `flux-system/gpu-settings` and the `apps` layer substitutes `${JUPYTER_IMAGE}`,
   `${JUPYTER_RUNTIME_CLASS}` and `${JUPYTER_GPUS}`:
