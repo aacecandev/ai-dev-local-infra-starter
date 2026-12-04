@@ -5,6 +5,4 @@ resources:
   - namespace.yaml
   - admin-credentials.yaml
   - tenant.yaml
-  - jupyter-credentials.yaml
   - httproutes.yaml
-  - pushsecret.yaml
