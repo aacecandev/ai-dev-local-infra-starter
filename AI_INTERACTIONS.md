@@ -145,3 +145,10 @@
 **Result:** ✅ from the pod: login 200 (policies default, jupyter), read `secret/jupyter/demo` 200, list 200, read `secret/platform/rustfs/admin` 403, write 403, login with another role 403. All PushSecrets/ExternalSecrets Ready, issuer Ready, Flux Ready.
 **Spec Updated:** REQ-005 tests, T-020 done
 **Commit:** 2ae851c
+
+## 2026-12-04 - REQ-010 specs, T-027 and T-028 (tofu-controller spike)
+**H:** Use SDD to change how secrets are created: OpenBao as the source of truth; tofu-controller; ephemeral/write-only values; encrypted state; new clusters only.
+**AI:** Wrote REQ-010, the design decision and T-027..T-033. T-027: `tofu-runner` role (flux-system) and a pbkdf2 state passphrase from `secrets:init`, stored in OpenBao at init (the OpenBao transit key provider only takes a static token). T-028: tofu-controller 0.17.0 (OCI chart), `TF_ENCRYPTION` from an ExternalSecret, spike module. Also isolated the OpenTofu Helm provider from `~/.config/helm` (a git+https repo broke every plan).
+**Result:** ✅ live: spike `Terraform` applied; `platform/spike/check` written (32 chars); state Secret encrypted (`encrypted_data`, no value, no resource names); second reconcile `NoDrift`, value and version unchanged.
+**Spec Updated:** REQ-010, design, T-027, T-028 done
+**Commit:** db9d6fb, 80dfe6b, 5804394, be36d2b, 1681407
