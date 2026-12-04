@@ -50,7 +50,10 @@ def test_req_013_clean_normalizes_strings():
 def test_req_013_clean_treats_impossible_values_as_missing_then_imputes():
     clean, report = eda.clean(raw())
     by_id = clean.set_index("passenger_id")
-    assert report["invalid_to_missing"] == {"age": 1, "fare": 2}  # age -3; fare 0 and -5
+    assert report["invalid_to_missing"] == {
+        "age": 1,
+        "fare": 2,
+    }  # age -3; fare 0 and -5
     assert by_id["age"].between(0, 100).all()
     assert (by_id["fare"] > 0).all()
     assert clean[["age", "fare", "embarked"]].notna().all().all()
@@ -65,14 +68,18 @@ def test_req_013_age_imputed_with_median_of_same_sex_and_class():
         "fare": 10.0, "cabin": None, "embarked": "S",
     })  # fmt: skip
     clean, _ = eda.clean(data)
-    assert clean.loc[clean["passenger_id"] == 3, "age"].item() == 25.0  # female, 3rd class
+    assert (
+        clean.loc[clean["passenger_id"] == 3, "age"].item() == 25.0
+    )  # female, 3rd class
 
 
 def test_req_013_clean_casts_types_and_keeps_cabin_missing():
     clean, _ = eda.clean(raw())
     assert clean["survived"].dtype == np.int64
     assert clean["pclass"].dtype == np.int64
-    assert clean["cabin"].isna().sum() == 3  # cabin is not imputed: missing means "no cabin"
+    assert (
+        clean["cabin"].isna().sum() == 3
+    )  # cabin is not imputed: missing means "no cabin"
 
 
 def test_req_013_clean_does_not_modify_its_input():

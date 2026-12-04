@@ -15,7 +15,9 @@ def frame(rows: int = 400, seed: int = 0) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     sex = rng.choice(["male", "female"], rows)
     pclass = rng.choice([1, 2, 3], rows)
-    survived = (rng.random(rows) < np.where(sex == "female", 0.75, 0.2) + (pclass == 1) * 0.15)
+    survived = (
+        rng.random(rows) < np.where(sex == "female", 0.75, 0.2) + (pclass == 1) * 0.15
+    )
     age = rng.normal(30, 14, rows).clip(1, 80)
     age[rng.random(rows) < 0.2] = np.nan
     embarked = rng.choice(["S", "C", "Q", None], rows, p=[0.7, 0.2, 0.09, 0.01])
@@ -29,7 +31,7 @@ def frame(rows: int = 400, seed: int = 0) -> pd.DataFrame:
 
 def test_req_013_train_learns_and_reports_metrics():
     train, test = tm.split(frame())
-    model, metrics = tm.train(train, test)
+    _, metrics = tm.train(train, test)
     assert set(metrics) == {"accuracy", "f1", "roc_auc"}
     assert metrics["roc_auc"] > 0.7  # sex and class carry real signal
     assert all(0.0 <= v <= 1.0 for v in metrics.values())
@@ -73,7 +75,9 @@ def test_req_013_module_has_no_notebook_or_cluster_dependency():
         for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))
         for alias in node.names
     }  # fmt: skip
-    assert imported <= {"__future__", "pathlib", "pandas", "sklearn", "joblib"}, imported
+    assert imported <= {"__future__", "pathlib", "pandas", "sklearn", "joblib"}, (
+        imported
+    )
 
 
 @pytest.mark.parametrize("missing", ["survived", "sex"])
