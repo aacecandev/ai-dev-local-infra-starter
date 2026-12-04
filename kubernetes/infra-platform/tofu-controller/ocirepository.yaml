@@ -1,0 +1,15 @@
+---
+# The HTTP Helm repository (flux-iac.github.io) stopped at 0.16.0-rc; current charts are on OCI.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: tofu-controller
+  namespace: flux-system
+spec:
+  interval: 12h
+  url: oci://ghcr.io/flux-iac/charts/tofu-controller
+  ref:
+    tag: 0.17.0
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy

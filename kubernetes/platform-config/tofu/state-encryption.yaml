@@ -1,0 +1,36 @@
+---
+# REQ-010 / T-028 — OpenTofu state encryption for every tofu-controller runner (flux-system).
+# The pbkdf2 passphrase comes from OpenBao (secret/platform/tofu/state, written at init from
+# .secrets/tofu-state-passphrase.sops); runners get the whole config as TF_ENCRYPTION.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: tofu-state-encryption
+  namespace: flux-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: tofu-state-encryption
+    template:
+      data:
+        TF_ENCRYPTION: |
+          key_provider "pbkdf2" "state" {
+            passphrase = "{{ .passphrase }}"
+          }
+          method "aes_gcm" "state" {
+            keys = key_provider.pbkdf2.state
+          }
+          state {
+            method   = method.aes_gcm.state
+            enforced = true
+          }
+          plan {
+            method   = method.aes_gcm.state
+            enforced = true
+          }
+  data:
+    - secretKey: passphrase
+      remoteRef: {key: platform/tofu/state, property: passphrase}

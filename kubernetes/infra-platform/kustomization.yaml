@@ -8,3 +8,4 @@ resources:
   - cert-manager
   - cloudnative-pg
   - rustfs-operator
+  - tofu-controller
