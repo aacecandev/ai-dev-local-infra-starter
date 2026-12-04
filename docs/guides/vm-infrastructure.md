@@ -239,5 +239,5 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
   | Without GPU | `quay.io/jupyter/scipy-notebook:2026-11-29` | `runc` | `0` |
   | GPU | `quay.io/jupyter/pytorch-notebook:cuda13-pytorch-2.14.1` (PyTorch with CUDA 13) | `nvidia` | `1` (one time-sliced unit) |
 
-  Both images come from [Jupyter Docker Stacks](https://jupyter-docker-stacks.readthedocs.io/en/latest/using/selecting.html); the tags live in `iac/flux.tf`. Check it from a terminal in
+  Both images come from [Jupyter Docker Stacks](https://jupyter-docker-stacks.readthedocs.io/en/latest/using/selecting.html); the tags are the variables `jupyter_image` and `jupyter_gpu_image` in `iac/variables.tf`. Check it from a terminal in
   JupyterLab with `nvidia-smi -L`. See [gpu-passthrough.md](gpu-passthrough.md).
