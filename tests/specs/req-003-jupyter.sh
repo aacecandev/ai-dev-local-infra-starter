@@ -58,4 +58,10 @@ has "$dep" "name: AWS_REGION" "AWS_REGION set"
 has "$dep" "name: AWS_CA_BUNDLE" "AWS clients trust the local CA"
 has "$dep" "name: AWS_CONFIG_FILE" "AWS config file mounted"
 has "$(doc ConfigMap jupyter-aws-config)" "addressing_style = path" "path-style S3 (no per-bucket host names)"
+# T-020: identity for OpenBao (Kubernetes auth role jupyter).
+has "$(doc ServiceAccount jupyter)" "automountServiceAccountToken: false" "ServiceAccount jupyter mounts no API token by default"
+has "$dep" "serviceAccountName: jupyter" "pod runs as ServiceAccount jupyter"
+has "$dep" "serviceAccountToken:" "short-lived projected token for OpenBao"
+has "$dep" "value: https://bao.ai.local.test" "VAULT_ADDR points at OpenBao"
+has "$dep" "name: VAULT_ROLE" "role name available to notebooks"
 exit $fail

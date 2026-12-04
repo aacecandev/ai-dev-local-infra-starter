@@ -153,6 +153,35 @@ spec:
             }
           }
 
+          # REQ-005 / T-020: JupyterLab reads its own secrets (secret/jupyter/*) with its
+          # ServiceAccount; nothing under secret/platform/.
+          initialize "jupyter" {
+            request "policy" {
+              operation = "update"
+              path      = "sys/policies/acl/jupyter"
+              data = {
+                policy = <<-EOP
+                  path "secret/data/jupyter/*" {
+                    capabilities = ["read"]
+                  }
+                  path "secret/metadata/jupyter/*" {
+                    capabilities = ["list", "read"]
+                  }
+                EOP
+              }
+            }
+            request "role" {
+              operation = "update"
+              path      = "auth/kubernetes/role/jupyter"
+              data = {
+                bound_service_account_names      = ["jupyter"]
+                bound_service_account_namespaces = ["jupyter"]
+                token_policies                   = ["jupyter"]
+                token_ttl                        = "1h"
+              }
+            }
+          }
+
           initialize "secrets" {
             request "enable-kv" {
               operation = "update"
