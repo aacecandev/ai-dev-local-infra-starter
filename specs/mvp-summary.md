@@ -9,6 +9,7 @@
 - REQ-008: TLS on all endpoints (cert-manager + local CA)
 
 ## Advanced
+- REQ-011: Prefect with the Titanic dataset in `datasets` and manual SDV synthetic data
 - vLLM
 - Open WebUI
 - Qdrant
