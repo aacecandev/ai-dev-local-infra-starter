@@ -32,5 +32,6 @@ check_push() { # namespace secret remoteKey
 }
 check_push gitea gitea-admin platform/gitea/admin apps
 check_push gitea gitea-db-app platform/gitea/db apps
-check_push rustfs rustfs-root platform/rustfs/root platform-config
+check_push rustfs rustfs-admin platform/rustfs/admin platform-config
+check_push rustfs rustfs-jupyter platform/rustfs/jupyter platform-config
 exit $fail

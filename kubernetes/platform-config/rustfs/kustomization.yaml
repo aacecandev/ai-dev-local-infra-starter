@@ -3,7 +3,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
-  - root-credentials.yaml
+  - admin-credentials.yaml
   - tenant.yaml
   - jupyter-credentials.yaml
   - httproutes.yaml
