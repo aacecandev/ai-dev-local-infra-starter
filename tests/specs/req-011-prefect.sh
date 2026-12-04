@@ -52,9 +52,12 @@ has "$(cat "$flows")" "4a437fde05fe5264e1701a7387ac6fb75393772ba38bb2c9c566405af
 has "$(cat "$flows")" "GaussianCopulaSynthesizer" "synthetic uses SDV GaussianCopula"
 out="$(mise exec -- kubectl kustomize kubernetes/apps)"
 has "$(doc Job prefect-register)" "register.py" "registration Job"
-# Flow unit tests (criteria 2, 3) with the pinned Prefect, in a throwaway uv environment.
-if (cd kubernetes/apps/prefect/flows && PYTHONDONTWRITEBYTECODE=1 mise exec -- uv run -q --no-project \
-  --with prefect==3.9.6 --with pandas --with boto3==1.44.18 --with pytest \
+# Flow unit tests (criteria 2, 3), including a real SDV fit, with the worker's pinned deps in a
+# throwaway uv environment (CPU-only torch, as in the worker init container).
+if (cd kubernetes/apps/prefect/flows && PYTHONDONTWRITEBYTECODE=1 \
+  UV_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu UV_INDEX_STRATEGY=unsafe-best-match \
+  mise exec -- uv run -q --no-project --python 3.11 --with-requirements requirements.txt \
+  --with prefect==3.9.6 --with pytest \
   python -m pytest -q -p no:cacheprovider >/dev/null 2>&1); then
   ok "flow unit tests pass"
 else no "flow unit tests pass"; fi
