@@ -44,6 +44,9 @@ with psycopg.connect(host=os.environ["DATASETS_DB_HOST"], dbname=os.environ["DAT
     df = pd.read_sql("SELECT * FROM titanic.original", conn)
 ```
 
+The Titanic notebook (`~/titanic/titanic.ipynb`, REQ-013) does exactly this and goes on to EDA
+and training.
+
 ## Reload
 
 The load runs after `titanic-ingest` and `titanic-synthetic`. To run it by hand:
