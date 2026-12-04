@@ -33,3 +33,10 @@ terraform {
 provider "libvirt" {
   uri = var.libvirt_uri
 }
+
+# The charts are fetched by URL. Keep the provider away from the user's Helm repositories and
+# plugins (~/.config/helm): an entry such as git+https:// (helm-git plugin) breaks the plan.
+provider "helm" {
+  repository_config_path = "${path.module}/.helm/repositories.yaml"
+  repository_cache       = "${path.module}/.helm/cache"
+}
