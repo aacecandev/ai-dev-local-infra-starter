@@ -160,6 +160,10 @@ spec:
                   path "secret/metadata/jupyter/*" {
                     capabilities = ["list", "read"]
                   }
+                  # T-034: S3 keys of the RustFS user jupyter, read with hvac (never exported).
+                  path "secret/data/platform/rustfs/jupyter" {
+                    capabilities = ["read"]
+                  }
                 EOP
               }
             }
