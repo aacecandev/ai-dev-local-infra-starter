@@ -59,11 +59,13 @@ spec:
           volumeMounts:
             - {name: local-ca, mountPath: /local-ca, readOnly: true}
             - {name: ca, mountPath: /ca}
-        # REQ-013: put the Titanic notebook and its training module in the home on start. `cp -n`
-        # never overwrites, so user edits survive restarts; delete a file to get it back.
+        # REQ-013: put the Titanic notebook and its training module in the home on start, only the
+        # files that are missing, so user edits survive restarts; delete a file to get it back.
+        # An explicit test instead of `cp -n`, whose exit status on an existing file differs
+        # between coreutils versions (1 in 9.2-9.4 would crash-loop this init container).
         - name: seed-notebooks
           image: ${JUPYTER_IMAGE}
-          command: ["sh", "-c", "mkdir -p /home/jovyan/titanic && cp -n /notebooks/titanic.ipynb /notebooks/titanic_model.py /home/jovyan/titanic/"]
+          command: ["sh", "-c", "mkdir -p /home/jovyan/titanic && for f in titanic.ipynb titanic_model.py; do [ -e /home/jovyan/titanic/$f ] || cp /notebooks/$f /home/jovyan/titanic/$f; done"]
           securityContext: *restricted
           volumeMounts:
             - {name: home, mountPath: /home/jovyan}
