@@ -50,6 +50,24 @@ Models are stored with skops (no pickle). Loading accepts only the types listed 
 `titanic_model.SKOPS_TRUSTED_TYPES` (`numpy.dtype` and `sklearn.tree._tree.Tree` for the random
 forest); a new model type needs its own reviewed list.
 
+## Rotate credentials
+
+Increment the `data_json_wo_version` of the entry in `kubernetes/apps/mlflow/tofu/main.tf` and
+push. Then:
+
+| Entry | Also do |
+| --- | --- |
+| `platform/mlflow/jupyter` | `kubectl -n mlflow delete job mlflow-users`: Flux recreates the Job, which sets the new password (a rotated Secret alone does not re-run it) |
+| `platform/mlflow/admin` | MLflow seeds the admin only into an empty auth database. Before the push, set the new password through the API with the old one (`PATCH /api/2.0/mlflow/users/update-password` as `admin`), then restart MLflow |
+| `platform/mlflow/db`, `platform/mlflow/flask` | `kubectl -n mlflow rollout restart deploy/mlflow` |
+
+## Upgrade the Titanic files in JupyterLab
+
+`~/titanic/*` is copied only when missing, so an existing home keeps old copies. After an
+upgrade, delete **both** `titanic.ipynb` and the modules it imports (`titanic_eda.py`,
+`titanic_model.py`) and restart the pod; an old `titanic_model.py` has no `log_to_mlflow` and
+section 7 fails with `AttributeError`.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
@@ -58,4 +76,5 @@ forest); a new model type needs its own reviewed list.
 | `401` from the API | Missing or wrong credentials: check `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD` in the kernel |
 | `Untrusted types found` when loading or logging a model | The model uses types not in `SKOPS_TRUSTED_TYPES`; review them and add them deliberately |
 | Job `mlflow-users` fails with `get jupyter: 401` | Wrong admin credentials: compare `mlflow-admin` with `platform/mlflow/admin` |
+| `AttributeError: module 'titanic_model' has no attribute 'log_to_mlflow'` | An old `titanic_model.py` in the home; see "Upgrade the Titanic files in JupyterLab" |
 | JupyterLab gets `permission denied` from OpenBao | The `jupyter` policy is extended at OpenBao initialization; on an older cluster re-initialize OpenBao ([openbao.md](openbao.md#re-initialize)) |

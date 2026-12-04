@@ -1,6 +1,10 @@
 # REQ-014 / T-045 — MLflow credentials (database owner, admin, user jupyter, Flask secret key),
 # generated here and stored only in OpenBao (REQ-010). Rotate by incrementing
-# data_json_wo_version (and restarting MLflow; the jupyter user is updated by the users Job).
+# data_json_wo_version, then (docs/guides/mlflow.md, "Rotate credentials"):
+# - jupyter: delete the mlflow-users Job; Flux recreates it and it sets the new password;
+# - admin: MLflow seeds the admin only into an empty auth database, so change the admin password
+#   through the API with the old one before restarting MLflow;
+# - db, flask: restart MLflow.
 terraform {
   required_version = ">= 1.11"
   required_providers {

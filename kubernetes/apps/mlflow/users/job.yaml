@@ -1,7 +1,9 @@
 ---
 # REQ-014 / T-046 — creates (or updates the password of) the MLflow users listed in MLFLOW_USERS
 # through the MLflow API, as the admin. Runs again whenever the script changes (hash-suffixed
-# ConfigMap) or Flux recreates it (force); a second run changes nothing.
+# ConfigMap) or Flux recreates it (force); a second run changes nothing. A password rotated in
+# OpenBao does not change this Job: delete it (kubectl -n mlflow delete job mlflow-users) and Flux
+# recreates it with the new password.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -22,7 +24,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: users
-          image: burakince/mlflow:3.16.0
+          # Same image and digest as the server (helmrelease.yaml); it gets the admin credentials.
+          image: burakince/mlflow:3.16.0@sha256:ab4b566644b90f00f7baf024ab4255e8219a6eeb530f34dd996fd0b0769c5fe1
           command: [python, -I, /scripts/ensure_users.py]
           env:
             - name: MLFLOW_URL
