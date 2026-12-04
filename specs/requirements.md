@@ -68,7 +68,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Requirement:** While [a Jupyter session is running], the system shall [provide read and write access to the RustFS data bucket]
 - **Acceptance Criteria:** From a notebook, listing, reading and writing an object in the data bucket succeeds without entering credentials manually.
 - **Priority:** MVP
-- **Tests:** _pending_
+- **Tests:** `tests/specs/req-004-rustfs.sh` (bucket `datasets`, policy, user; T-016). Notebook access: T-019, pending
 
 ### REQ-005: Jupyter access to OpenBao secrets
 - **Pattern:** State-Driven

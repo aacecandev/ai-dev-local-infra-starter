@@ -170,26 +170,48 @@ CloudNativePG creates the `db-app` Secret (user, password, URI) and the `db-rw` 
 
 ## Object storage (RustFS)
 
-RustFS 1.0.7 runs single-node in namespace `rustfs` (`kubernetes/platform-config/rustfs`), with
-20 GiB of data on `openebs-hostpath`.
+RustFS runs through the [RustFS Operator](https://github.com/rustfs/operator) (chart 0.0.9,
+namespace `rustfs-system`, `kubernetes/infra-platform/rustfs-operator`) as the `Tenant rustfs`
+(`kubernetes/platform-config/rustfs/tenant.yaml`): `rustfs/rustfs:1.0.7`, one server, 20 GiB on
+`openebs-hostpath`. The operator's STS endpoint is off (its certificate would need in-cluster
+Service names, outside the local CA's `ai.local.test` constraint) and so is its own console.
 
 | URL | What |
 |-----|------|
-| `https://s3.ai.local.test` | S3 API (path-style, region `us-east-1`) |
-| `https://rustfs.ai.local.test` | Web console (redirects to `/rustfs/console/`) |
+| `https://s3.ai.local.test` | S3 API (path-style, region `us-east-1`), Service `rustfs-io` |
+| `https://rustfs.ai.local.test` | Web console (redirects to `/rustfs/console/`), Service `rustfs-console` |
 
-The root credentials are generated once in the cluster by an External Secrets `Password`
-generator (Secret `rustfs-root`, never rotated by surprise: `refreshPolicy: CreatedOnce`) and
-copied into OpenBao at `secret/platform/rustfs/root`:
+The Tenant also provisions, declaratively:
+
+| Object | What |
+|--------|------|
+| Bucket `datasets` | Data for notebooks |
+| Policy `datasets-rw` | List, read, write and delete in `datasets` only (ConfigMap `rustfs-datasets-rw`) |
+| User `jupyter` | Access key `jupyter-datasets`, policy `datasets-rw`; it cannot create or see other buckets |
+
+Credentials are generated once in the cluster by External Secrets (`refreshPolicy: CreatedOnce`)
+and copied into OpenBao (`IfNotExists`):
+
+| Secret (`rustfs`) | Used for | OpenBao |
+|-------------------|----------|---------|
+| `rustfs-admin` | Tenant admin (`credsSecret`) | `secret/platform/rustfs/admin` |
+| `rustfs-jupyter` | User `jupyter` | `secret/platform/rustfs/jupyter` |
 
 ```bash
-mise exec -- kubectl -n rustfs get secret rustfs-root -o jsonpath='{.data.RUSTFS_ACCESS_KEY}' | base64 -d; echo
-mise exec -- kubectl -n rustfs get secret rustfs-root -o jsonpath='{.data.RUSTFS_SECRET_KEY}' | base64 -d; echo
+mise exec -- kubectl -n rustfs get secret rustfs-admin -o jsonpath='{.data.accesskey}' | base64 -d; echo
+mise exec -- kubectl -n rustfs get secret rustfs-admin -o jsonpath='{.data.secretkey}' | base64 -d; echo
+mise exec -- kubectl -n rustfs get tenant rustfs     # STATE Ready
 ```
 
-No buckets, users or access keys are created yet (T-016).
-RustFS sits in `platform-config`, not `infra-platform`, because its Secret comes from an
-External Secrets generator whose CRDs `infra-platform` installs.
+**Key names are fixed at creation.** The operator needs `accesskey`/`secretkey`, and user access
+keys of at least 8 characters. With `CreatedOnce`, changing a key name or template does not touch
+an existing Secret: create a new one (new name) or delete it so ESO recreates it, and delete the
+OpenBao entry too, since `IfNotExists` never overwrites it. Clusters created before the operator
+keep an unused `secret/platform/rustfs/root` entry and the orphaned PVCs `rustfs-data`/`rustfs-logs`
+of the old chart; both can be deleted.
+
+RustFS sits in `platform-config`, not `infra-platform`, because its Secrets come from External
+Secrets generators whose CRDs `infra-platform` installs.
 
 ## Git hosting (Gitea)
 
@@ -229,7 +251,7 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
 - **TLS**: an init container adds the local CA (from a cert-manager certificate issued by OpenBao)
   to the system bundle; `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO` point at it.
   Verification is never disabled.
-- **S3**: not wired yet (the RustFS bucket is postponed, T-016/T-019).
+- **S3**: the bucket `datasets` and the user `jupyter` exist (T-016); wiring the credentials into JupyterLab is T-019.
 - **Image and GPU** depend on the GPU mode. One Deployment serves both: OpenTofu writes the values
   to the ConfigMap `flux-system/gpu-settings` and the `apps` layer substitutes `${JUPYTER_IMAGE}`,
   `${JUPYTER_RUNTIME_CLASS}` and `${JUPYTER_GPUS}`:
