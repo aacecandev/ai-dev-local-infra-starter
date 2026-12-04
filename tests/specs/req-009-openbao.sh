@@ -58,7 +58,7 @@ has "$(awk '/platform\/tofu\/\*/{getline; print}' <<<"$tp")" '"deny"' "runner ca
 hasnt "$tp" '"sudo"|"delete"|sys/|auth/' "runner cannot delete or manage OpenBao"
 has "$tb" 'path += "auth/kubernetes/role/tofu-runner"' "Kubernetes auth role tofu-runner"
 has "$tb" 'bound_service_account_names += \["tf-runner"\]' "role bound to the tofu-controller runner ServiceAccount"
-has "$tb" 'bound_service_account_namespaces += \["gitea", "rustfs", "jupyter"\]' "role bound to the namespaces that hold Terraform objects"
+has "$tb" 'bound_service_account_namespaces += \["flux-system"\]' "role bound to flux-system, where every Terraform object and its runner live"
 sb="$(awk '/initialize "secrets"/{f=1} f{print} f&&/^          }$/{exit}' <<<"$out")"
 has "$sb" 'path += "secret/data/platform/tofu/state"' "state passphrase stored in secret/platform/tofu/state at init"
 has "$sb" 'env_var += "BAO_TOFU_STATE_PASSPHRASE"' "passphrase read from the bootstrap Secret"

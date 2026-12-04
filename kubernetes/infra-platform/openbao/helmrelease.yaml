@@ -182,7 +182,8 @@ spec:
             }
           }
 
-          # REQ-010 / T-027: tofu-controller runners (ServiceAccount tf-runner next to each app)
+          # REQ-010 / T-027: tofu-controller runners (ServiceAccount tf-runner in flux-system, where
+          # every Terraform object lives)
           # write generated credentials under secret/platform/. They cannot delete, touch OpenBao
           # config or read the state passphrase (secret/platform/tofu/, read by ESO only).
           initialize "tofu-runner" {
@@ -211,7 +212,7 @@ spec:
               path      = "auth/kubernetes/role/tofu-runner"
               data = {
                 bound_service_account_names      = ["tf-runner"]
-                bound_service_account_namespaces = ["gitea", "rustfs", "jupyter"]
+                bound_service_account_namespaces = ["flux-system"]
                 token_policies                   = ["tofu-runner"]
                 token_ttl                        = "30m"
               }
