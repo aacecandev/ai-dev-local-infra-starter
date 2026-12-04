@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -161,3 +162,25 @@ def test_req_011_gaussian_copula_seed_controls_output():
     c, _ = titanic.gaussian_copula(real, 30, seed=2)
     assert a.equals(b)
     assert not a.equals(c)
+
+
+def test_req_011_synthetic_flow_passes_seed_through(monkeypatch):
+    """The Prefect flow itself (what the deployment runs) takes `seed` and writes the CSV."""
+    pytest.importorskip("sdv")
+    real = pd.DataFrame(
+        {
+            "Survived": [0, 1] * 40,
+            "Sex": ["male", "female"] * 40,
+            "Age": [22.0, 38.0, 26.0, 35.0] * 20,
+        }
+    )
+    s3 = FakeS3(
+        {("datasets", "titanic/titanic.csv"): real.to_csv(index=False).encode()}
+    )
+    monkeypatch.setattr(titanic, "s3_client", lambda: s3)
+    # .fn runs the body without a Prefect run context, where get_run_logger is unavailable.
+    monkeypatch.setattr(titanic, "get_run_logger", lambda: logging.getLogger("test"))
+    keys = [titanic.synthesize_titanic.fn(num_rows=20, seed=5) for _ in range(2)]
+    outputs = [s3.objects[("datasets", k)] for k in keys]
+    assert outputs[0] == outputs[1]
+    assert "seed" in titanic.synthesize_titanic.parameters.properties
