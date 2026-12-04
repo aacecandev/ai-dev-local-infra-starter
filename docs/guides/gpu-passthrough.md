@@ -118,8 +118,8 @@ value (its pods carry the annotation `gpu-time-slices: replicas-<n>`).
 [vm-infrastructure.md](vm-infrastructure.md).
 
 **Flux substitution in the `apps` layer.** `apps` substitutes `${VAR}` from `gpu-settings` in every
-manifest it applies. A manifest that needs a literal `${...}` (shell scripts such as
-`gitea-provision`) must carry the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`;
+manifest it applies. A manifest that needs a literal `${...}` (a shell script in a ConfigMap,
+for example) must carry the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`;
 `$var` without braces is never substituted.
 
 ## Verify

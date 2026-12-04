@@ -172,24 +172,58 @@ spec:
 
 Write the entry as `admin`: `bao kv put secret/myapp password=...`.
 
-## Credentials written by the platform
+## Platform credentials (REQ-010)
 
-Credentials generated in the cluster are copied into OpenBao with a `PushSecret`, under
-`secret/platform/` (the only path External Secrets can write):
+OpenBao is the source of truth: platform credentials are **generated in OpenBao** by OpenTofu
+modules that [tofu-controller](https://flux-iac.github.io/tofu-controller/) runs in the
+cluster, and applications only **read** them with `ExternalSecret`.
 
-| Kubernetes Secret | OpenBao entry |
-|-------------------|---------------|
-| `gitea/gitea-admin` (`username`, `password`) | `secret/platform/gitea/admin` |
-| `gitea/gitea-db-app` (CloudNativePG: `username`, `password`, `dbname`, `host`, `uri`, ...) | `secret/platform/gitea/db` |
-| `rustfs/rustfs-admin` (`accesskey`, `secretkey`) | `secret/platform/rustfs/admin` |
-| `rustfs/rustfs-jupyter` (`accesskey`, `secretkey`; RustFS user `jupyter`) | `secret/platform/rustfs/jupyter` |
+```mermaid
+flowchart LR
+  tf["Terraform object<br/>(flux-system)"] --> runner["tf-runner pod<br/>OpenTofu"]
+  runner -->|"role tofu-runner<br/>write-only"| bao["OpenBao<br/>secret/platform/..."]
+  bao -->|"ExternalSecret"| app["App Secret<br/>(gitea, rustfs, jupyter)"]
+```
 
-`updatePolicy: IfNotExists` never overwrites an entry that already exists, and
-`deletionPolicy: None` keeps the entry when the `PushSecret` is removed. ESO also writes custom
-metadata (`managed-by: external-secrets`), which is why its policy covers
-`secret/metadata/platform/*` too. After a re-initialization the entries are written again
-within the `PushSecret` refresh interval (1 h), or at once with
-`kubectl -n <ns> annotate pushsecret <name> force-sync=$(date +%s) --overwrite`.
+| OpenBao entry | Written by (module) | Read by |
+|---------------|---------------------|---------|
+| `platform/gitea/admin` (`username`, `password`) | `gitea` (`apps/gitea/tofu`) | Gitea (`gitea-admin`), `gitea-users` |
+| `platform/gitea/db` (`username`, `password`) | `gitea` | CNPG `bootstrap.initdb.secret` and Gitea (`gitea-db-credentials`) |
+| `platform/gitea/jupyter-user` (`username`, `password`) | `gitea-users` (`apps/gitea/tofu-users`) | `gitea-token` |
+| `platform/gitea/jupyter` (`username`, `token`) | `gitea-token` (`apps/gitea/tofu-token`) | JupyterLab (`jupyter-git`) |
+| `platform/tofu/state` (`passphrase`) | self-init, from `.secrets/tofu-state-passphrase.sops` | ESO only (`flux-system/tofu-state-encryption`) |
+| `platform/rustfs/admin`, `platform/rustfs/jupyter` | still a `PushSecret` (moves to a module in T-031) | RustFS Tenant, JupyterLab (`jupyter-s3`) |
+| `platform/jupyter/token` | still a `PushSecret` (moves to a module in T-032) | JupyterLab |
+
+**How a module writes.** Generated passwords are `ephemeral "random_password"` values written
+with `vault_kv_secret_v2.data_json_wo`: they never appear in a plan or a state. Credentials read
+from OpenBao by a module (the Gitea admin) use `ephemeral "vault_kv_secret_v2"`. The only values
+in a state are the ones a provider needs as a regular attribute (`gitea_user.password` and the
+Gitea token); those modules carry a `REQ-010 exception:` comment, enforced by
+`tests/specs/req-010-tofu-controller.sh`.
+
+**State encryption.** Every state (Secret `flux-system/tfstate-default-<name>`) is encrypted by
+OpenTofu (pbkdf2 + AES-GCM, `enforced`). The runner gets the configuration as `TF_ENCRYPTION` from
+the Secret `tofu-state-encryption`, rendered by ESO from `platform/tofu/state`. The passphrase
+lives in `.secrets/tofu-state-passphrase.sops`: lose it and the states cannot be read.
+
+**Who can write.** The runner role `tofu-runner` (ServiceAccount `tf-runner` in `flux-system`)
+can create, read and update `secret/platform/*`, but not delete, and not touch
+`secret/platform/tofu/*`. Writes are idempotent: a reconciliation with nothing new reports
+`NoDrift` and leaves every value and version unchanged.
+
+**Rotate a credential.** Increment its `data_json_wo_version` in the module and merge: the next
+reconciliation writes a new value, ESO propagates it within `refreshInterval` (10 min). The app
+must accept the new value too (for a database password, change it in PostgreSQL first).
+
+**New clusters only.** A module's first write replaces whatever the entry held, so an existing
+cluster moves to this flow with `mise run down` + `mise run up`.
+
+```bash
+mise exec -- kubectl -n flux-system get terraform                 # READY True, NoDrift
+mise exec -- kubectl -n flux-system get secret tfstate-default-gitea -o jsonpath='{.data.tfstate}' \
+  | base64 -d | gunzip | head -c 200                               # "encrypted_data", no values
+```
 
 ## Troubleshooting
 
