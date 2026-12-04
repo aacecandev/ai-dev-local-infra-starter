@@ -1,0 +1,3 @@
+---
+# No cluster access: the page only links services (no ServiceAccount token, no RBAC).
+mode: disabled

@@ -88,7 +88,7 @@ inline manifests (`talosctl upgrade-k8s`) when Talos reports changes, and fails 
 | Network | libvirt NAT `192.168.200.0/24`; `*.ai.local.test` resolves to the Gateway IP `192.168.200.200` |
 | Credentials | `.secrets/kubeconfig`, `.secrets/talosconfig` (exported by mise as `KUBECONFIG`, `TALOSCONFIG`) |
 | GPU | `TF_VAR_gpu_pci_addresses='["0000:01:00.0","0000:01:00.1"]' mise run up` after `gpu:bind` and a reboot |
-| Endpoints | `https://bao.ai.local.test` (OpenBao), `https://rustfs.ai.local.test` (RustFS console), `https://s3.ai.local.test` (S3 API), `https://gitea.ai.local.test` (Gitea), `https://jupyter.ai.local.test` (JupyterLab), `https://prefect.ai.local.test` (Prefect, [guide](docs/guides/prefect.md)), `https://mlflow.ai.local.test` (MLflow, [guide](docs/guides/mlflow.md)), `https://flux.ai.local.test` (Flux Web UI, read-only); HTTP redirects to HTTPS; trust the CA with `mise run ca:trust` |
+| Endpoints | `https://home.ai.local.test` (Homepage: a button for every service), `https://bao.ai.local.test` (OpenBao), `https://rustfs.ai.local.test` (RustFS console), `https://s3.ai.local.test` (S3 API), `https://gitea.ai.local.test` (Gitea), `https://jupyter.ai.local.test` (JupyterLab), `https://prefect.ai.local.test` (Prefect, [guide](docs/guides/prefect.md)), `https://mlflow.ai.local.test` (MLflow, [guide](docs/guides/mlflow.md)), `https://flux.ai.local.test` (Flux Web UI, read-only); HTTP redirects to HTTPS; trust the CA with `mise run ca:trust` |
 | Remove | `mise run down` |
 
 Details, Flux layers and troubleshooting: [docs/guides/vm-infrastructure.md](docs/guides/vm-infrastructure.md).

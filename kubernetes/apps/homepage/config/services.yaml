@@ -1,0 +1,30 @@
+---
+# REQ-018 — one button per service exposed through an HTTPRoute (tests/specs/req-018-homepage.sh
+# fails when a hostname has no button here). Credentials: docs/guides/openbao.md#credentials-per-url
+- Platform:
+    - OpenBao:
+        href: https://bao.ai.local.test
+        description: Secrets store and certificate authority
+    - Flux:
+        href: https://flux.ai.local.test
+        description: GitOps state (read-only)
+    - Gitea:
+        href: https://gitea.ai.local.test
+        description: Git repositories
+- Data:
+    - RustFS console:
+        href: https://rustfs.ai.local.test
+        description: Object storage console
+    - S3 API:
+        href: https://s3.ai.local.test
+        description: S3 endpoint of RustFS (API, no UI)
+- ML:
+    - JupyterLab:
+        href: https://jupyter.ai.local.test
+        description: Notebooks
+    - Prefect:
+        href: https://prefect.ai.local.test
+        description: Flows and deployments
+    - MLflow:
+        href: https://mlflow.ai.local.test
+        description: Experiments and model registry

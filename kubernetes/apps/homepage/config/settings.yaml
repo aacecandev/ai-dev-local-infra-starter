@@ -1,0 +1,16 @@
+---
+# REQ-018 — Homepage settings (https://gethomepage.dev/configs/settings/).
+title: AI dev local
+theme: dark
+color: slate
+headerStyle: clean
+layout:
+  Platform:
+    style: row
+    columns: 3
+  Data:
+    style: row
+    columns: 3
+  ML:
+    style: row
+    columns: 3

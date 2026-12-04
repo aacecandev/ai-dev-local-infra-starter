@@ -8,3 +8,4 @@ resources:
   - prefect
   - datasets-db
   - mlflow
+  - homepage

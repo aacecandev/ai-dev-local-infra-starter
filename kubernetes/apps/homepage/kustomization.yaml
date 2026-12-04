@@ -1,0 +1,21 @@
+---
+# REQ-018 — Homepage: a start page with a button per exposed service.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - httproute.yaml
+# Hash suffix: a config change rolls the pod.
+configMapGenerator:
+  - name: homepage-config
+    namespace: homepage
+    files:
+      - config/settings.yaml
+      - config/services.yaml
+      - config/widgets.yaml
+      - config/bookmarks.yaml
+      - config/docker.yaml
+      - config/kubernetes.yaml
+      - config/custom.css
+      - config/custom.js
