@@ -166,3 +166,10 @@
 **Result:** ✅
 **Spec Updated:** REQ-011
 **Commit:** ab20e7b
+
+## 2026-12-04 21:00 - REQ-012/REQ-013 datasets-db, Titanic notebook, JupyterLab without S3
+**H:** Postgres for the datasets loaded by Prefect; a notebook with cleaning, EDA, plots and training, loaded when the environment comes up; JupyterLab reads the raw data, writes a features schema and has no S3 access.
+**AI:** `datasets-db` (roles `app`, `jupyter`, `reader`; schemas `titanic`, `features`), flow `titanic-load-db` chained after ingest and synthetic, notebook + `titanic_eda.py` + `titanic_model.py` seeded into `~/titanic`, RustFS user `jupyter` removed (REQ-004 rewritten). Verified locally against PostgreSQL and live on a new cluster.
+**Result:** ✅
+**Spec Updated:** REQ-004, REQ-012, REQ-013
+**Commit:** b14b095 (main)
