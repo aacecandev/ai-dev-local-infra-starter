@@ -49,15 +49,19 @@ spec:
       containerSecurityContext:
         capabilities:
           drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
       initContainer:
         extraContainers:
           - name: install-deps
             image: prefecthq/prefect:3.9.6-python3.11
             command: [sh, -c]
-            # CPU-only torch (an SDV dependency) instead of the multi-GB CUDA wheels.
+            # requirements.txt is exported from flows/uv.lock: every package pinned with hashes,
+            # so the two indexes cannot substitute a package (--require-hashes, --no-deps). The
+            # extra index only serves the CPU-only torch wheel.
             args:
               - >-
-                pip install --no-cache-dir --target /deps
+                pip install --no-cache-dir --require-hashes --no-deps --target /deps
                 --extra-index-url https://download.pytorch.org/whl/cpu
                 -r /opt/flows/requirements.txt
             env:
@@ -74,6 +78,8 @@ spec:
               allowPrivilegeEscalation: false
               capabilities:
                 drop: [ALL]
+              seccompProfile:
+                type: RuntimeDefault
       extraVolumes:
         - name: deps
           emptyDir:

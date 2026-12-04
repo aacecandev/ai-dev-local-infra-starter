@@ -36,7 +36,7 @@ has "$wrk" "version: 2026.11.30193956" "prefect-worker chart pinned"
 has "$wrk" "type: process" "process worker"
 has "$(grep -A2 'basicAuth:' <<<"$wrk")" "existingSecret: prefect-auth" "worker authenticates to the server"
 has "$wrk" "apiConfig: selfHostedServer" "worker talks to the in-cluster server"
-has "$wrk" "S3_CREDENTIALS_PATH.*|value: platform/rustfs/prefect" "worker reads S3 keys from platform/rustfs/prefect"
+has "$(grep -A1 "name: S3_CREDENTIALS_PATH" <<<"$wrk")" "value: platform/rustfs/prefect$" "worker reads S3 keys from platform/rustfs/prefect"
 hasnt "$wrk" "AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY" "no AWS keys in the worker environment"
 bao="$(cat kubernetes/infra-platform/openbao/helmrelease.yaml)"
 has "$bao" 'initialize "prefect"' "OpenBao initialize block prefect"
@@ -52,13 +52,16 @@ has "$(cat "$flows")" "4a437fde05fe5264e1701a7387ac6fb75393772ba38bb2c9c566405af
 has "$(cat "$flows")" "GaussianCopulaSynthesizer" "synthetic uses SDV GaussianCopula"
 out="$(mise exec -- kubectl kustomize kubernetes/apps)"
 has "$(doc Job prefect-register)" "register.py" "registration Job"
-# Flow unit tests (criteria 2, 3), including a real SDV fit, with the worker's pinned deps in a
-# throwaway uv environment (CPU-only torch, as in the worker init container).
-if (cd kubernetes/apps/prefect/flows && PYTHONDONTWRITEBYTECODE=1 \
-  UV_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu UV_INDEX_STRATEGY=unsafe-best-match \
-  mise exec -- uv run -q --no-project --python 3.11 --with-requirements requirements.txt \
-  --with prefect==3.9.6 --with pytest \
-  python -m pytest -q -p no:cacheprovider >/dev/null 2>&1); then
+has "$(doc ConfigMap prefect-flows)" "--hash=sha256:" "worker installs hash-locked requirements"
+has "$wrk" "--require-hashes --no-deps" "pip refuses unpinned or unhashed packages"
+# Flow unit tests (criteria 2, 3), including a real SDV fit, against flows/uv.lock (the same pins
+# the worker installs). The environment lives outside the worktree.
+venv="${XDG_CACHE_HOME:-$HOME/.cache}/ai-dev-local-infra-starter/prefect-flows-venv"
+if log="$(cd kubernetes/apps/prefect/flows && PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT="$venv" \
+  mise exec -- uv run -q --frozen python -m pytest -q -p no:cacheprovider 2>&1)"; then
   ok "flow unit tests pass"
-else no "flow unit tests pass"; fi
+else
+  no "flow unit tests pass"
+  tail -20 <<<"$log"
+fi
 exit $fail

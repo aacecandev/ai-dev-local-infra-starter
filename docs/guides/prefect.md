@@ -9,7 +9,7 @@ the RustFS bucket `datasets` and generate synthetic copies of it with
 | Path | What it is |
 | --- | --- |
 | `kubernetes/apps/prefect/server.yaml` | Prefect server (API + UI), basic auth, database `prefect-db` (CloudNativePG) |
-| `kubernetes/apps/prefect/worker.yaml` | Process worker, work pool `local`. Flow runs execute in this pod. An init container installs `flows/requirements.txt` (CPU-only torch) into an emptyDir |
+| `kubernetes/apps/prefect/worker.yaml` | Process worker, work pool `local`. Flow runs execute in this pod. An init container installs `flows/requirements.txt` (exported from `flows/uv.lock`, every package hash-pinned, CPU-only torch; about 1.4 GB) into an emptyDir with `pip --require-hashes --no-deps` |
 | `kubernetes/apps/prefect/flows/titanic.py` | Flows `titanic-ingest` and `titanic-synthetic` |
 | `kubernetes/apps/prefect/flows/register.py` | Run by the Job `prefect-register`: registers both deployments and runs `titanic-ingest` once |
 | `kubernetes/apps/prefect/tofu/` | Generates `platform/prefect/db` and `platform/prefect/admin` in OpenBao (REQ-010) |
@@ -46,14 +46,22 @@ Edit `flows/titanic.py`, run its tests, and push:
 bash tests/specs/req-011-prefect.sh
 ```
 
-Flux updates the ConfigMap `prefect-flows`, and the next run reads the new code. A change to
-`flows/requirements.txt` needs a worker restart
+Flux updates the ConfigMap `prefect-flows`, and the next run reads the new code.
+
+To change a dependency, edit `flows/pyproject.toml` and regenerate the lock and the exported
+requirements (in `kubernetes/apps/prefect/flows`):
+
+```bash
+uv lock && uv export --frozen --no-dev --no-emit-project -o requirements.txt
+```
+
+After the push, restart the worker so the init container installs the new pins
 (`kubectl -n prefect rollout restart deploy/prefect-worker`).
 
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Worker pod stuck in `Init` for minutes | The init container installs SDV and torch (about 1 GB), and does it again on every pod start. Follow it with `kubectl -n prefect logs deploy/prefect-worker -c install-deps -f` |
+| Worker pod stuck in `Init` for minutes | The init container installs SDV and torch (about 1.4 GB), and does it again on every pod start. Follow it with `kubectl -n prefect logs deploy/prefect-worker -c install-deps -f` |
 | `titanic-synthetic` fails with `run the titanic-ingest deployment first` | The original is not in the bucket. Run `titanic-ingest` |
 | Flow fails with `permission denied` from OpenBao | The `prefect` policy and role are created only when OpenBao is initialized. On a cluster that existed before REQ-011, re-initialize OpenBao ([openbao.md](openbao.md#re-initialize)) |
