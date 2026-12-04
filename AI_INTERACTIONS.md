@@ -117,3 +117,10 @@
 **Result:** ✅ node advertises `nvidia.com/gpu: 4`, then 2 after changing `gpu_time_slices`; `nvidia-smi` in a pod sees the RTX 5080. tofu test 14/14, spec tests green.
 **Spec Updated:** REQ-007 (criterion 4, tests), design decision, T-022 done, T-026 added
 **Commit:** e76e594, ffde7d4, 8d3e1c8, 2298a55
+
+## 2026-12-04 - T-026 JupyterLab with a GPU slice
+**H:** Start T-026; no second Jupyter instance.
+**AI:** Compared OpenTofu-declared `apps` with patches (would prune Gitea on migration), a separate patch layer, and KEDA with two instances. Chosen: one Deployment whose runtime class and GPU limit come from an OpenTofu ConfigMap substituted by Flux; verified first that a `runc` RuntimeClass and a zero limit on a missing resource work. `gitea-provision` opts out of substitution.
+**Result:** ✅ live in GPU mode: pod with `nvidia`/1, `nvidia-smi -L` shows the RTX 5080 from JupyterLab, gitea script intact. tofu test 16/16, spec tests green. Non-GPU mode covered by render tests only.
+**Spec Updated:** REQ-007 (criterion 5), design decision, T-026 done
+**Commit:** 7824031

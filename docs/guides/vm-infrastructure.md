@@ -230,3 +230,8 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
   to the system bundle; `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO` point at it.
   Verification is never disabled.
 - **S3**: not wired yet (the RustFS bucket is postponed, T-016/T-019).
+- **GPU**: in GPU mode JupyterLab gets one time-sliced GPU unit (`runtimeClassName: nvidia`,
+  `nvidia.com/gpu: 1`); without a GPU it runs with `runc` and requests `0`. One Deployment serves
+  both: OpenTofu writes the values to the ConfigMap `flux-system/gpu-settings` and the `apps` layer
+  substitutes `${JUPYTER_RUNTIME_CLASS}` and `${JUPYTER_GPUS}`. Check it from a terminal in
+  JupyterLab with `nvidia-smi -L`. See [gpu-passthrough.md](gpu-passthrough.md).
