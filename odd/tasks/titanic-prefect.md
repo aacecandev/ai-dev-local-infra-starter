@@ -1,0 +1,28 @@
+# Titanic dataset and synthetic data with Prefect (REQ-011)
+
+Branch `feature/REQ-011-titanic-prefect`; delivery `ask-on-risk`; runner `mise run test` (spec tests in `tests/specs/*.sh`).
+
+## Specs
+
+- **S1** "una feature que disponibilice en el s3 bucket datasets el dataset de titanic": the Titanic CSV is uploaded to the RustFS bucket `datasets` (key `titanic/titanic.csv`), idempotently (an existing object is left alone), from a pinned source verified by SHA-256.
+- **S2** "que de forma manual genere datos sinteticos si ya existe el dataset original": a Prefect deployment with no schedule, run by hand, generates synthetic rows from `titanic/titanic.csv` and writes them to `datasets` under `titanic/synthetic/`. If the original is missing, the run fails with a clear message and writes nothing.
+- **S3** Orchestrator: Prefect (user decision, 2026-12-04). Server + worker in the cluster, UI at `https://prefect.ai.local.test`, database on CloudNativePG, credentials generated in OpenBao (REQ-010 pattern).
+- **S4** Synthetic method: "SDV con GaussianCopula" (user decision, 2026-12-04).
+- **S5** Assumption: the worker reads its S3 keys from OpenBao with hvac (own RustFS user `prefect`, own OpenBao policy/role), never from its pod environment, as JupyterLab does (T-034).
+
+## Tasks
+
+| ID | Specs | Task | Route | Status | Commit |
+| --- | --- | --- | --- | --- | --- |
+| T-036 | S3, S5 | Prefect server + worker (process), CNPG DB, OpenBao `prefect` policy/role, RustFS user `prefect`, HTTPRoute, basic auth, spec test, docs | inline | done (static) | see Log |
+| T-037 | S1, S2, S4 | Flows `titanic-ingest` and `titanic-synthetic` + deployment registration Job, spec test, docs | inline | done (static) | see Log |
+| T-038 | S1-S5 | Live check on the cluster (needs OpenBao re-init for the new policy) | inline | pending | |
+
+## Log
+
+- **L1** (2026-12-04) "usa odd / necesito una feature que disponibilice en el s3 bucket datasets el dataset de titanic, y que de forma manual genere datos sinteticos si ya existe el dataset original. No se si para esto deberia utilizarse airflow, prefect o dvc"
+- **L2** User chose Prefect (over a plain Job, DVC, Airflow) and "SDV con GaussianCopula".
+- **L3** Design: process worker (flows run in the worker pod, its ServiceAccount is the OpenBao identity); Python deps (sdv 2.2.0 with CPU torch, boto3, hvac) installed by an init container into an emptyDir (no image registry in the repo); flow code in a ConfigMap; in-cluster HTTP endpoints (`rustfs-io.rustfs.svc:9000`, `openbao.openbao.svc:8200`) as the tofu modules do. Source: datasciencedojo/datasets@f0ccab6a `titanic.csv`, sha256 `4a437fde05fe5264e1701a7387ac6fb75393772ba38bb2c9c566405af5af4bd7`, 891 rows.
+- **L4** Added basic auth on the Prefect UI/API (`platform/prefect/admin`), per CLAUDE.md "authentication for non-public endpoints"; the UI can run flows.
+- **L5** RED: `tests/specs/req-011-prefect.sh` 23 FAIL before any manifest. GREEN: 28 ok, flow unit tests 8 passed (fake S3, no SDV fit), `./scripts/run.sh test` 418 ok / 0 FAIL, pre-commit clean. Not verified: a real SDV fit, the init-container install, deployment registration against a live server.
+- **L6** Commits: OpenBao/RustFS identity (high-risk item 2) alone; Prefect app, flows, docs in the next one. Next: T-038 live check, which needs OpenBao re-initialized for the `prefect` policy.

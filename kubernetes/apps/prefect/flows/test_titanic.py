@@ -1,0 +1,112 @@
+"""REQ-011 — Spec: specs/requirements.md#REQ-011 (criteria 2 and 3)."""
+
+import hashlib
+import io
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pandas as pd
+import pytest
+from botocore.exceptions import ClientError
+
+import titanic
+
+CSV = b"PassengerId,Survived,Pclass\n1,0,3\n2,1,1\n"
+
+
+class FakeBody:
+    def __init__(self, data):
+        self.data = data
+
+    def read(self):
+        return self.data
+
+
+class FakeS3:
+    def __init__(self, objects=None):
+        self.objects = dict(objects or {})
+
+    def head_object(self, Bucket, Key):
+        if (Bucket, Key) not in self.objects:
+            raise ClientError({"Error": {"Code": "404"}}, "HeadObject")
+        return {}
+
+    def get_object(self, Bucket, Key):
+        return {"Body": FakeBody(self.objects[(Bucket, Key)])}
+
+    def put_object(self, Bucket, Key, Body, ContentType):
+        self.objects[(Bucket, Key)] = Body
+
+
+@pytest.fixture
+def pinned(monkeypatch):
+    monkeypatch.setattr(titanic, "SOURCE_SHA256", hashlib.sha256(CSV).hexdigest())
+
+
+def test_req_011_ingest_uploads_original(pinned):
+    s3 = FakeS3()
+    assert titanic.ingest(s3, fetch=lambda url: CSV) is True
+    assert s3.objects[("datasets", "titanic/titanic.csv")] == CSV
+
+
+def test_req_011_ingest_is_idempotent(pinned):
+    s3 = FakeS3({("datasets", "titanic/titanic.csv"): b"existing"})
+    fetched = []
+    assert titanic.ingest(s3, fetch=lambda url: fetched.append(url) or CSV) is False
+    assert fetched == []
+    assert s3.objects[("datasets", "titanic/titanic.csv")] == b"existing"
+
+
+def test_req_011_ingest_rejects_wrong_checksum():
+    s3 = FakeS3()
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        titanic.ingest(s3, fetch=lambda url: b"tampered")
+    assert s3.objects == {}
+
+
+def test_req_011_ingest_source_is_pinned_commit():
+    assert "/f0ccab6a7ceafdff780052166fb6fab3311398eb/" in titanic.SOURCE_URL
+
+
+def test_req_011_synthetic_fails_without_original():
+    s3 = FakeS3()
+    with pytest.raises(
+        titanic.OriginalDatasetMissing, match="run the titanic-ingest deployment"
+    ):
+        titanic.synthesize(
+            s3, generate=lambda real, n: pytest.fail("must not generate")
+        )
+    assert s3.objects == {}
+
+
+def test_req_011_synthetic_writes_timestamped_csv():
+    s3 = FakeS3({("datasets", "titanic/titanic.csv"): CSV})
+    seen = {}
+
+    def generate(real, num_rows):
+        seen["rows"], seen["cols"] = num_rows, list(real.columns)
+        return real.sample(n=num_rows, replace=True, random_state=0), 0.9
+
+    now = datetime(2026, 12, 4, 10, 30, 0, tzinfo=UTC)
+    key, score = titanic.synthesize(s3, num_rows=5, generate=generate, now=now)
+    assert key == "titanic/synthetic/titanic_synthetic_20261204T103000Z.csv"
+    assert score == 0.9
+    assert seen == {"rows": 5, "cols": ["PassengerId", "Survived", "Pclass"]}
+    written = pd.read_csv(io.BytesIO(s3.objects[("datasets", key)]))
+    assert len(written) == 5
+    assert s3.objects[("datasets", "titanic/titanic.csv")] == CSV
+
+
+def test_req_011_synthetic_rejects_zero_rows():
+    with pytest.raises(ValueError, match="at least 1"):
+        titanic.synthesize(
+            FakeS3({("datasets", "titanic/titanic.csv"): CSV}), num_rows=0
+        )
+
+
+def test_req_011_synthetic_has_no_schedule_and_ingest_runs_on_registration():
+    src = (Path(__file__).parent / "register.py").read_text(encoding="utf-8")
+    assert not any(
+        k in src for k in ("schedule=", "schedules=", "cron=", "interval=", "rrule=")
+    )
+    assert 'run_deployment("titanic-ingest/titanic-ingest"' in src

@@ -1,0 +1,4 @@
+# REQ-011 — Python deps of the Titanic flows, installed into /deps by the worker init container.
+boto3==1.44.18
+hvac==2.4.0
+sdv==2.2.0
