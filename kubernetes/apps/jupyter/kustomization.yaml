@@ -15,4 +15,3 @@ configMapGenerator:
       - notebooks/titanic.ipynb
       - notebooks/titanic_eda.py
       - notebooks/titanic_model.py
-
