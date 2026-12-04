@@ -47,4 +47,19 @@ hasnt "$pol" 'secret/data/platform|"create"|"update"|"delete"|"sudo"' "policy is
 has "$jb" 'path += "auth/kubernetes/role/jupyter"' "Kubernetes auth role jupyter"
 has "$jb" 'bound_service_account_names += \["jupyter"\]' "role bound to ServiceAccount jupyter"
 has "$jb" 'bound_service_account_namespaces += \["jupyter"\]' "role bound to namespace jupyter"
+# REQ-010 / T-027: transit keys for OpenTofu state encryption and the tofu-controller runner role.
+tb="$(awk '/initialize "tofu-runner"/{f=1} f{print} f&&/^          }$/{exit}' <<<"$out")"
+has "$tb" 'path += "sys/mounts/transit"' "transit engine enabled"
+for k in gitea rustfs jupyter; do
+  has "$tb" "path += \"transit/keys/tofu-$k\"" "transit key tofu-$k for the $k module state"
+done
+tp="$(awk '/<<-EOP/{f=1; next} /EOP$/{f=0} f' <<<"$tb")"
+has "$tp" 'path "secret/data/platform/\*"' "runner writes secret/data/platform/*"
+has "$tp" 'path "secret/metadata/platform/\*"' "runner manages secret/metadata/platform/*"
+has "$tp" 'path "transit/encrypt/tofu-\*"' "runner encrypts with tofu-* keys"
+has "$tp" 'path "transit/decrypt/tofu-\*"' "runner decrypts with tofu-* keys"
+hasnt "$tp" '"sudo"|"delete"|sys/|auth/|transit/keys' "runner cannot delete, manage OpenBao or its keys"
+has "$tb" 'path += "auth/kubernetes/role/tofu-runner"' "Kubernetes auth role tofu-runner"
+has "$tb" 'bound_service_account_names += \["tf-runner"\]' "role bound to the tofu-controller runner ServiceAccount"
+has "$tb" 'bound_service_account_namespaces += \["gitea", "rustfs", "jupyter"\]' "role bound to the namespaces that hold Terraform objects"
 exit $fail
