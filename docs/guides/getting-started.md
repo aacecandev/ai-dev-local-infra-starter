@@ -79,7 +79,16 @@ Every commit then runs, from `.pre-commit-config.yaml`:
   reach this check.
 - **renovate-config-validator**: validates a Renovate config when one is added.
 
-Run them by hand with `mise exec -- pre-commit run --all-files`.
+- **ruff** (`ruff check --fix` and `ruff format`) on Python files and notebooks; settings in
+  `ruff.toml`. Code blocks in the Markdown docs are not touched.
+- **shellcheck** on shell scripts (the spec tests in `tests/specs/`).
+- **yamllint** (`--strict`) on YAML; rules in `.yamllint.yaml` (lines up to 140 characters, a
+  `---` at the start of each file).
+- **tofu fmt** (check only) on `.tf` and `.tftest.hcl` files; run `mise exec -- tofu fmt -recursive`
+  to fix them.
+
+ruff fixes files in place: when it changes something the commit stops, so review and stage the
+fix, then commit again. Run all hooks by hand with `mise exec -- pre-commit run --all-files`.
 
 ## Next: project secrets
 

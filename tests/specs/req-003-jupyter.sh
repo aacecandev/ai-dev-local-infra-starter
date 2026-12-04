@@ -41,7 +41,7 @@ has "$dep" 'nvidia.com/gpu: "?\$\{JUPYTER_GPUS\}"?$' "GPU request comes from gpu
 # apps substitutes ${VAR} in every manifest: only the gpu-settings variables may appear, unless the
 # object opts out (kustomize.toolkit.fluxcd.io/substitute: disabled).
 vars="$(awk 'BEGIN{RS="---"} !/substitute: disabled/' <<<"$out" | grep -oE '\$\{[A-Za-z0-9_:+-]+' | sort -u | tr '\n' ' ')"
-if [[ -z "$(tr ' ' '\n' <<<"$vars" | grep -vE '^(\$\{JUPYTER_(IMAGE|RUNTIME_CLASS|GPUS))?$')" ]]; then ok "apps uses only gpu-settings variables"; else no "unexpected \${...} in apps: $vars"; fi
+if ! tr ' ' '\n' <<<"$vars" | grep -qvE '^(\$\{JUPYTER_(IMAGE|RUNTIME_CLASS|GPUS))?$'; then ok "apps uses only gpu-settings variables"; else no "unexpected \${...} in apps: $vars"; fi
 # Three containers use the image: ca-bundle and seed-notebooks (REQ-013, init) and jupyter.
 for mode in "runc 0 quay.io/jupyter/scipy-notebook:2026-11-29" "nvidia 1 quay.io/jupyter/pytorch-notebook:cuda13-pytorch-2.14.1"; do
   read -r rc gpus img <<<"$mode"

@@ -31,6 +31,7 @@ has "$es" "enforced = true" "unencrypted state or plan is refused"
 out="$out
 ---
 $(mise exec -- kubectl kustomize kubernetes/apps)"
+# shellcheck disable=SC2013 # object names have no spaces
 for tf in $(awk 'BEGIN{RS="---"} /\nkind: Terraform\n/' <<<"$out" | sed -nE 's/^  name: (.*)/\1/p'); do
   t="$(doc Terraform "$tf")"
   has "$t" "namespace: flux-system" "Terraform $tf in flux-system"

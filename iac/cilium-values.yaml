@@ -1,3 +1,4 @@
+---
 # Cilium values for the single-node Talos cluster (iac/cilium.tf, REQ-002).
 
 # Replaces kube-proxy (Talos config removes it). KubePrism serves the API on
