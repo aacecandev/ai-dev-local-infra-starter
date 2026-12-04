@@ -142,6 +142,14 @@ plotly==7.2.0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     # via
     #   copulas
     #   sdmetrics
+psycopg==3.3.9 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
+    --hash=sha256:87c1d85c3e0e88e811d3c0b3808f947bd967c6faf34af6cd86fd021f77793d6c \
+    --hash=sha256:d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6
+    # via prefect-flows
+psycopg-binary==3.3.9 ; implementation_name != 'pypy' and platform_machine == 'x86_64' and sys_platform == 'linux' \
+    --hash=sha256:0953c1b94c73f97efce5b8fb1dad85cf5e4085b94902e439e27e6805ebc8be99 \
+    --hash=sha256:b2582957ef09a0315fab23cab6ff6445ad73b850bd951a936abec58cb2f3f86e
+    # via psycopg
 python-dateutil==2.9.0.post0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     --hash=sha256:37dd54208da7e1cd875388217d5e00ebd4179249f90fb72437e91a35459a0ad3 \
     --hash=sha256:a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427
@@ -228,7 +236,9 @@ tqdm==4.70.1 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
 typing-extensions==4.16.0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
-    # via torch
+    # via
+    #   psycopg
+    #   torch
 tzdata==2026.6 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     --hash=sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec \
     --hash=sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d

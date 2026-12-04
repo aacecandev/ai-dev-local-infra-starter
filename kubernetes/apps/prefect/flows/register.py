@@ -38,6 +38,9 @@ def main() -> None:
     flow.from_source(source=SOURCE, entrypoint="titanic.py:synthesize_titanic").deploy(
         name="titanic-synthetic", work_pool_name=POOL
     )
+    flow.from_source(source=SOURCE, entrypoint="titanic.py:load_titanic_db").deploy(
+        name="titanic-load-db", work_pool_name=POOL
+    )
     run_deployment("titanic-ingest/titanic-ingest", timeout=0)
 
 

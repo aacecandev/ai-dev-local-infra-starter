@@ -61,8 +61,8 @@ On the first start the storage is empty. OpenBao:
 | `admin` | Policy `admin` (everything, including `sudo`); user `admin` with the password from `BAO_ADMIN_PASSWORD` |
 | `external-secrets` | Policy `external-secrets` (read `secret/data/*`, list `secret/metadata/*`; read-only since REQ-010); Kubernetes auth role `external-secrets` for the ServiceAccount `external-secrets` in namespace `external-secrets` (token TTL 1 h) |
 | `cert-manager` | Policy `cert-manager` (update on `pki/sign/ai-local-test`); Kubernetes auth role `cert-manager` for the ServiceAccount `openbao-issuer` in namespace `cert-manager` (token TTL 10 min) |
-| `jupyter` | Policy `jupyter` (read `secret/data/jupyter/*`, list `secret/metadata/jupyter/*`, read `secret/data/platform/rustfs/jupyter` for its S3 keys; nothing else); Kubernetes auth role `jupyter` for the ServiceAccount `jupyter` in namespace `jupyter` (token TTL 1 h) |
-| `prefect` | Policy `prefect` (read `secret/data/platform/rustfs/prefect` only); Kubernetes auth role `prefect` for the ServiceAccount `prefect-worker` in namespace `prefect` (token TTL 1 h). REQ-011 |
+| `jupyter` | Policy `jupyter` (read `secret/data/jupyter/*`, list `secret/metadata/jupyter/*`, read `secret/data/platform/rustfs/jupyter` for its S3 keys and `secret/data/platform/datasets-db/reader` for the read-only database role (REQ-012); nothing else); Kubernetes auth role `jupyter` for the ServiceAccount `jupyter` in namespace `jupyter` (token TTL 1 h) |
+| `prefect` | Policy `prefect` (read `secret/data/platform/rustfs/prefect` and `secret/data/platform/datasets-db/owner` only); Kubernetes auth role `prefect` for the ServiceAccount `prefect-worker` in namespace `prefect` (token TTL 1 h). REQ-011 |
 | `tofu-runner` | Policy `tofu-runner` (create/read/update under `secret/data/platform/*` and `secret/metadata/platform/*`, denied on `secret/*/platform/tofu/*`; no delete); Kubernetes auth role `tofu-runner` for the ServiceAccount `tf-runner` in namespace `flux-system` (token TTL 30 min). REQ-010 |
 | `secrets` | KV v2 at `secret/`; `secret/platform/tofu/state` with the OpenTofu state passphrase (from `BAO_TOFU_STATE_PASSPHRASE`, REQ-010) |
 | `pki` | PKI at `pki/` (max TTL 10 years); import `ca-bundle.pem` as issuer; role `ai-local-test` (only `ai.local.test` and its subdomains, wildcards allowed, no common name required, EC P-256, max 90 days) |
@@ -131,6 +131,7 @@ Run these inside the pod after `bao login -method=userpass username=admin` (chec
 | `https://rustfs.ai.local.test/rustfs/console/` | `bao kv get secret/platform/rustfs/admin` (`accesskey` / `secretkey`) |
 | `https://s3.ai.local.test` | `bao kv get secret/platform/rustfs/admin` (admin) or `bao kv get secret/platform/rustfs/jupyter` |
 | `https://prefect.ai.local.test` | `bao kv get secret/platform/prefect/admin` (`username` / `password`) |
+| `datasets-db-rw.datasets.svc:5432` (in-cluster only, database `datasets`) | Read-only: `bao kv get secret/platform/datasets-db/reader`; owner: `bao kv get secret/platform/datasets-db/owner` |
 
 ## Changing the secrets
 
@@ -212,6 +213,8 @@ flowchart LR
 | `platform/rustfs/prefect` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-prefect`), Prefect worker with hvac (role `prefect`) |
 | `platform/prefect/db` (`username`, `password`) | `prefect` (`apps/prefect/tofu`) | CNPG `bootstrap.initdb.secret` and Prefect server (`prefect-db-connection`) |
 | `platform/prefect/admin` (`username`, `password`) | `prefect` | Prefect basic auth (`prefect-auth`): server, worker, registration Job |
+| `platform/datasets-db/owner` (`username`, `password`) | `datasets-db` (`apps/datasets-db/tofu`) | CNPG `bootstrap.initdb.secret` (`datasets-db-owner`); Prefect worker with hvac (role `prefect`) |
+| `platform/datasets-db/reader` (`username`, `password`) | `datasets-db` | CNPG managed role `reader` (`datasets-db-reader`); JupyterLab with hvac (role `jupyter`) |
 
 **How a module writes.** Generated passwords are `ephemeral "random_password"` values written
 with `vault_kv_secret_v2.data_json_wo`: they never appear in a plan or a state. Credentials read

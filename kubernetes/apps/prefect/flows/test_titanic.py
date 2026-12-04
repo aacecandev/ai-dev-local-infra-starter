@@ -26,6 +26,7 @@ class FakeBody:
 class FakeS3:
     def __init__(self, objects=None):
         self.objects = dict(objects or {})
+        self.metadata = {}
 
     def head_object(self, Bucket, Key):
         if (Bucket, Key) not in self.objects:
@@ -35,8 +36,9 @@ class FakeS3:
     def get_object(self, Bucket, Key):
         return {"Body": FakeBody(self.objects[(Bucket, Key)])}
 
-    def put_object(self, Bucket, Key, Body, ContentType):
+    def put_object(self, Bucket, Key, Body, ContentType, Metadata=None):
         self.objects[(Bucket, Key)] = Body
+        self.metadata[(Bucket, Key)] = Metadata or {}
 
 
 @pytest.fixture
@@ -180,7 +182,23 @@ def test_req_011_synthetic_flow_passes_seed_through(monkeypatch):
     monkeypatch.setattr(titanic, "s3_client", lambda: s3)
     # .fn runs the body without a Prefect run context, where get_run_logger is unavailable.
     monkeypatch.setattr(titanic, "get_run_logger", lambda: logging.getLogger("test"))
+    loads = []
+    monkeypatch.setattr(titanic, "load_titanic_db", lambda: loads.append(1))
     keys = [titanic.synthesize_titanic.fn(num_rows=20, seed=5) for _ in range(2)]
     outputs = [s3.objects[("datasets", k)] for k in keys]
     assert outputs[0] == outputs[1]
     assert "seed" in titanic.synthesize_titanic.parameters.properties
+    assert loads == [1, 1]  # REQ-012: each synthetic run ends with a database load
+    assert s3.metadata[("datasets", keys[0])]["seed"] == "5"
+
+
+def test_req_012_synthetic_object_carries_seed_and_run_id():
+    s3 = FakeS3({("datasets", "titanic/titanic.csv"): CSV})
+    key, _, _ = titanic.synthesize(
+        s3,
+        num_rows=2,
+        seed=9,
+        run_id="run-1",
+        generate=lambda real, n, seed: (real, 0.5),
+    )
+    assert s3.metadata[("datasets", key)] == {"seed": "9", "run-id": "run-1"}

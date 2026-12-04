@@ -14,7 +14,7 @@ import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from prefect import flow, get_run_logger
+from prefect import flow, get_run_logger, runtime
 
 BUCKET = "datasets"
 ORIGINAL_KEY = "titanic/titanic.csv"
@@ -117,6 +117,7 @@ def synthesize(
     seed: int | None = None,
     generate=gaussian_copula,
     now=None,
+    run_id: str | None = None,
 ):
     """Write synthetic rows next to the original. Returns (key, quality score, seed).
 
@@ -138,11 +139,14 @@ def synthesize(
     synthetic, score = generate(real, num_rows, seed)
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%S%fZ")
     key = f"{SYNTHETIC_PREFIX}titanic_synthetic_{stamp}.csv"
+    # The seed and the flow run travel with the object, so titanic-load-db can record them.
+    metadata = {"seed": str(seed)} | ({"run-id": run_id} if run_id else {})
     s3.put_object(
         Bucket=BUCKET,
         Key=key,
         Body=synthetic.to_csv(index=False).encode(),
         ContentType="text/csv",
+        Metadata=metadata,
     )
     return key, score, seed
 
@@ -156,6 +160,7 @@ def ingest_titanic() -> bool:
         BUCKET,
         ORIGINAL_KEY,
     )
+    load_titanic_db()  # REQ-012: the database follows the bucket
     return uploaded
 
 
@@ -165,8 +170,28 @@ def synthesize_titanic(num_rows: int = DEFAULT_ROWS, seed: int | None = None) ->
 
     Leave `seed` empty for new rows on every run; set it to reproduce an earlier run.
     """
-    key, score, seed = synthesize(s3_client(), num_rows, seed)
+    key, score, seed = synthesize(
+        s3_client(), num_rows, seed, run_id=runtime.flow_run.id
+    )
     get_run_logger().info(
         "Wrote s3://%s/%s (seed %d, SDV quality score %.3f)", BUCKET, key, seed, score
     )
+    load_titanic_db()  # REQ-012: the database follows the bucket
     return key
+
+
+@flow(name="titanic-load-db")
+def load_titanic_db() -> dict:
+    """Load the original and every new synthetic object into datasets-db (idempotent)."""
+    import datasets_db
+
+    with datasets_db.connect() as conn:
+        done = datasets_db.load_bucket(
+            s3_client(), conn, BUCKET, ORIGINAL_KEY, SYNTHETIC_PREFIX
+        )
+    get_run_logger().info(
+        "datasets-db: original loaded %(original)d, synthetic loaded %(synthetic)d,"
+        " already there %(skipped)d",
+        done,
+    )
+    return done
