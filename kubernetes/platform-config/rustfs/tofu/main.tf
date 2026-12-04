@@ -52,3 +52,19 @@ resource "vault_kv_secret_v2" "jupyter" {
   })
   data_json_wo_version = 1
 }
+
+# User prefect, policy datasets-rw (Tenant spec.users; REQ-011).
+ephemeral "random_password" "prefect" {
+  length  = 40
+  special = false
+}
+
+resource "vault_kv_secret_v2" "prefect" {
+  mount = "secret"
+  name  = "platform/rustfs/prefect"
+  data_json_wo = jsonencode({
+    accesskey = "prefect-datasets"
+    secretkey = ephemeral.random_password.prefect.result
+  })
+  data_json_wo_version = 1
+}

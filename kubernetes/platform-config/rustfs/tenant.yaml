@@ -34,6 +34,12 @@ spec:
         name: rustfs-jupyter
       policies:
         - datasets-rw
+    # REQ-011 / T-036: the Prefect worker (Titanic flows).
+    - name: prefect
+      credsSecret:
+        name: rustfs-prefect
+      policies:
+        - datasets-rw
   buckets:
     - name: datasets
 ---
