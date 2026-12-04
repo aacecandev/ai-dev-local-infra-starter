@@ -1,0 +1,14 @@
+---
+# yamllint rules for the repository (pre-commit hook yamllint, --strict).
+extends: default
+rules:
+  # Long values (shell one-liners, JSON policies, SQL) are common in Kubernetes manifests.
+  line-length:
+    max: 140
+  # Kubernetes and GitHub Actions use on/off and yes/no keys as plain strings.
+  truthy:
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  indentation:
+    indent-sequences: whatever

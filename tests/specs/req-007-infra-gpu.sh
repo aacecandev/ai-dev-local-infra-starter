@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # REQ-007 / T-022 — Spec: specs/requirements.md#REQ-007, specs/design.md (infra-gpu)
 # The infra-gpu layer installs the NVIDIA device plugin with time slicing on the Talos runtime.
+# shellcheck disable=SC2016,SC2034,SC2329 # checks are single-quoted strings run by eval in t()
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
