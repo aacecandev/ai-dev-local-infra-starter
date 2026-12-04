@@ -189,12 +189,13 @@ The Tenant also provisions, declaratively:
 | Policy `datasets-rw` | List, read, write and delete in `datasets` only (ConfigMap `rustfs-datasets-rw`) |
 | User `jupyter` | Access key `jupyter-datasets`, policy `datasets-rw`; it cannot create or see other buckets |
 
-Credentials are generated once in the cluster by External Secrets (`refreshPolicy: CreatedOnce`)
-and copied into OpenBao (`IfNotExists`):
+Credentials are generated in OpenBao by the tofu-controller module `rustfs`
+(`kubernetes/platform-config/rustfs/tofu`, see "Platform credentials" in [openbao.md](openbao.md))
+and read into the cluster by ExternalSecrets:
 
 | Secret (`rustfs`) | Used for | OpenBao |
 |-------------------|----------|---------|
-| `rustfs-admin` | Tenant admin (`credsSecret`) | `secret/platform/rustfs/admin` |
+| `rustfs-admin` | Tenant admin (`credsSecret`, access key `rustfs-admin`) | `secret/platform/rustfs/admin` |
 | `rustfs-jupyter` | User `jupyter` | `secret/platform/rustfs/jupyter` |
 
 ```bash
@@ -203,15 +204,12 @@ mise exec -- kubectl -n rustfs get secret rustfs-admin -o jsonpath='{.data.secre
 mise exec -- kubectl -n rustfs get tenant rustfs     # STATE Ready
 ```
 
-**Key names are fixed at creation.** The operator needs `accesskey`/`secretkey`, and user access
-keys of at least 8 characters. With `CreatedOnce`, changing a key name or template does not touch
-an existing Secret: create a new one (new name) or delete it so ESO recreates it, and delete the
-OpenBao entry too, since `IfNotExists` never overwrites it. Clusters created before the operator
-keep an unused `secret/platform/rustfs/root` entry and the orphaned PVCs `rustfs-data`/`rustfs-logs`
-of the old chart; both can be deleted.
+The operator needs the keys `accesskey`/`secretkey`, and access keys of at least 8 characters;
+the module sets both. To rotate a secret key, increment its `data_json_wo_version` in the module:
+ESO picks up the new value within 10 minutes and the operator updates the user.
 
-RustFS sits in `platform-config`, not `infra-platform`, because its Secrets come from External
-Secrets generators whose CRDs `infra-platform` installs.
+RustFS sits in `platform-config`, not `infra-platform`, because its Tenant and ExternalSecrets need
+the CRDs `infra-platform` installs (RustFS Operator, External Secrets, tofu-controller).
 
 ## Git hosting (Gitea)
 

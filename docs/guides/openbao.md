@@ -192,7 +192,8 @@ flowchart LR
 | `platform/gitea/jupyter-user` (`username`, `password`) | `gitea-users` (`apps/gitea/tofu-users`) | `gitea-token` |
 | `platform/gitea/jupyter` (`username`, `token`) | `gitea-token` (`apps/gitea/tofu-token`) | JupyterLab (`jupyter-git`) |
 | `platform/tofu/state` (`passphrase`) | self-init, from `.secrets/tofu-state-passphrase.sops` | ESO only (`flux-system/tofu-state-encryption`) |
-| `platform/rustfs/admin`, `platform/rustfs/jupyter` | still a `PushSecret` (moves to a module in T-031) | RustFS Tenant, JupyterLab (`jupyter-s3`) |
+| `platform/rustfs/admin` (`accesskey`, `secretkey`) | `rustfs` (`platform-config/rustfs/tofu`) | RustFS Tenant (`rustfs-admin`) |
+| `platform/rustfs/jupyter` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-jupyter`), JupyterLab (`jupyter-s3`) |
 | `platform/jupyter/token` | still a `PushSecret` (moves to a module in T-032) | JupyterLab |
 
 **How a module writes.** Generated passwords are `ephemeral "random_password"` values written

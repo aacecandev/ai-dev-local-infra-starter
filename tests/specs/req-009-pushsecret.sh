@@ -30,6 +30,4 @@ check_push() { # namespace secret remoteKey
   has "$ps" "updatePolicy: IfNotExists" "PushSecret $2 never overwrites an existing value"
   has "$ps" "deletionPolicy: None" "PushSecret $2 keeps the OpenBao entry when removed"
 }
-check_push rustfs rustfs-admin platform/rustfs/admin platform-config
-check_push rustfs rustfs-jupyter platform/rustfs/jupyter platform-config
 exit $fail
