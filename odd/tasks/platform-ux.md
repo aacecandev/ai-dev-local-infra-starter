@@ -14,7 +14,7 @@ Branch `feature/REQ-015-platform-ux`; delivery `ask-on-risk`; runner `./scripts/
 | ID | Specs | Task | Route | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
 | T-049 | S1 | Flux Web UI standalone (`flux-operator` chart 0.64.0, `web.serverOnly`), HTTPRoute `flux.ai.local.test`; operator's embedded UI off (`WEB_SERVER_PORT=0` patched into `install.yaml`); tests; docs | inline | done | see L3 |
-| T-050 | S2 | JupyterLab dark theme by default (`overrides.json` in the application settings directory); tests; docs | inline | in progress | |
+| T-050 | S2 | JupyterLab dark theme by default (`overrides.json` in the application settings directory); tests; docs | inline | done | see L4 |
 | T-051 | S3, S4 | Gitea org `mlops`, repository `mlops/titanic`, collaborator `jupyter` (write), branch protection on `main`; tofu module; tests; docs | inline | pending | |
 | T-052 | S1-S4 | Live check on a new cluster | inline | pending | |
 
@@ -23,3 +23,4 @@ Branch `feature/REQ-015-platform-ux`; delivery `ask-on-risk`; runner `./scripts/
 - **L1** (2026-12-04, translated) "now we continue with that, first: Flux web UI installation (link); Jupyter customization: dark interface; Gitea creation of the titanic repo (link) and other resources that may be useful".
 - **L2** Findings: Flux Operator v0.64.0 (`install.yaml`) already serves the Web UI on 9080 from the operator, which is bound to cluster-admin; the standalone chart runs it as `flux-web` with a read-only ServiceAccount (`get/list/watch` on everything plus impersonation). The operator reads `WEB_SERVER_PORT` (the chart sets it to 0 when the UI is off). JupyterLab reads defaults from `/opt/conda/share/jupyter/lab/settings/overrides.json` (the directory does not exist in the images).
 - **L3** T-049: `tofu test` 16 passed; the new assert (inline manifest `flux-operator` contains `WEB_SERVER_PORT=0`) fails without the patch (RED observed). The anchor appears exactly once in the real v0.64.0 `install.yaml`; a postcondition fails the plan if a future manifest changes it (the HTTP mocks of every test file now carry the anchor). Spec test `req-015-flux-web.sh` 10 ok (written with the manifests; RED not observed separately). Server-side dry run of the manifests OK.
+- **L4** T-050: `overrides.json` mounted as `/opt/conda/share/jupyter/lab/settings`. Checked in `quay.io/jupyter/scipy-notebook:2026-11-29` with a running JupyterLab: the themes plugin default becomes `JupyterLab Dark` (no user setting), and a user switch to `JupyterLab Light` (settings API PUT 204) is kept. Spec checks in `req-003-jupyter.sh`: RED 2 FAIL without the wiring, GREEN after. (`req-004-rustfs.sh` was also fixed in 341374d: it rejected any HelmRelease in platform-config, now it looks for the RustFS chart by name.)

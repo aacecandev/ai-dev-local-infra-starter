@@ -122,6 +122,8 @@ spec:
             - {name: ca, mountPath: /ca, readOnly: true}
             - {name: git, mountPath: /secrets/git, readOnly: true}
             - {name: openbao-token, mountPath: /var/run/secrets/openbao, readOnly: true}
+            # REQ-016: default settings (dark theme); a user's own settings still win.
+            - {name: lab-settings, mountPath: /opt/conda/share/jupyter/lab/settings, readOnly: true}
       volumes:
         - name: openbao-token
           projected:
@@ -132,6 +134,9 @@ spec:
         - name: notebooks
           configMap:
             name: jupyter-notebooks
+        - name: lab-settings
+          configMap:
+            name: jupyter-lab-settings
         - name: home
           persistentVolumeClaim:
             claimName: jupyter-home
