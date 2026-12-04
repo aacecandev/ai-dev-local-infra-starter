@@ -75,7 +75,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Requirement:** While [a Jupyter session is running], the system shall [provide read access to its OpenBao secrets]
 - **Acceptance Criteria:** From a notebook, reading an allowed secret succeeds; reading a secret outside its policy is denied.
 - **Priority:** MVP
-- **Tests:** _pending_
+- **Tests:** `tests/specs/req-009-openbao.sh` (policy and role `jupyter`), `tests/specs/req-003-jupyter.sh` (ServiceAccount, projected token, `VAULT_*`); live check in AI_INTERACTIONS.md (T-020)
 
 ### REQ-006: Jupyter push to Gitea
 - **Pattern:** Event-Driven

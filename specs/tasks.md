@@ -24,7 +24,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-017 | REQ-003 | apps: Gitea with CNPG Postgres; admin/DB credentials and the `jupyter` user API token (Job) copied to OpenBao | T-014, T-015 | done | 0ec1559, 4baef05, aacac95, 78214b1 |
 | T-018 | REQ-003 | apps: single-user JupyterLab (Deployment, ServiceAccount, PVC, HTTPRoute, local CA mounted) | T-011 | done | d00fbac, e964d73 |
 | T-019 | REQ-004 | Jupyter ↔ RustFS: ExternalSecret `jupyter-s3` from OpenBao; standard AWS env (keys, endpoint, region, CA bundle) and a path-style AWS config | T-016, T-018 | done | 57e3bfe |
-| T-020 | REQ-005 | Jupyter ↔ OpenBao: Kubernetes auth role + policy scoped to Jupyter path | T-013, T-018 | todo | |
+| T-020 | REQ-005 | Jupyter ↔ OpenBao: Kubernetes auth role `jupyter` + read-only policy on `secret/jupyter/*` (self-init); ServiceAccount `jupyter` with a projected token; `VAULT_*` env | T-013, T-018 | done | 2ae851c |
 | T-021 | REQ-006 | Jupyter ↔ Gitea: ExternalSecret with token + git credential helper | T-017, T-018 | done | d00fbac (token via credential helper) |
 | T-022 | REQ-007 | [opt-in] infra-gpu: NVIDIA device plugin with time slicing; layer declared by OpenTofu only in GPU mode | T-004 | done | e76e594, ffde7d4, 8d3e1c8, 2298a55 (PR #13) |
 | T-023 | REQ-002 | infra-base: Cilium `CiliumLoadBalancerIPPool` (`.200`-`.250` of the libvirt network) and `CiliumL2AnnouncementPolicy` (need Cilium CRDs, so after T-009) | T-006, T-009 | done | 29abc01 (PR #2) |

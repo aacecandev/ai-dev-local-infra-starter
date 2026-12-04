@@ -138,3 +138,10 @@
 **Result:** ✅ from the pod with boto3 and no configuration: put/get/list/delete in `datasets`, `list_buckets` shows only `datasets`, `create_bucket` AccessDenied. The images ship no S3 client (`%pip install boto3`).
 **Spec Updated:** REQ-004 tests, T-019 done
 **Commit:** 57e3bfe
+
+## 2026-12-04 - T-020 JupyterLab reads its own OpenBao secrets
+**H:** Continue with T-020.
+**AI:** Added the `jupyter` policy (read-only on `secret/jupyter/*`) and Kubernetes auth role to OpenBao self-init; JupyterLab runs as ServiceAccount `jupyter` with a projected 1 h token and no API token, plus `VAULT_*` env. Re-initialized OpenBao on the test cluster (approved) and forced the PushSecrets and ExternalSecrets.
+**Result:** ✅ from the pod: login 200 (policies default, jupyter), read `secret/jupyter/demo` 200, list 200, read `secret/platform/rustfs/admin` 403, write 403, login with another role 403. All PushSecrets/ExternalSecrets Ready, issuer Ready, Flux Ready.
+**Spec Updated:** REQ-005 tests, T-020 done
+**Commit:** 2ae851c
