@@ -63,3 +63,25 @@ spec:
       envFrom:
         - secretRef:
             name: tofu-state-encryption
+---
+# REQ-017 / T-051 — organization mlops, repository titanic, jupyter as a writer.
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: gitea-repos
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 1m
+  approvePlan: auto
+  path: ./kubernetes/apps/gitea/tofu-repos
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: gitea-users
+  runnerPodTemplate:
+    spec:
+      envFrom:
+        - secretRef:
+            name: tofu-state-encryption
