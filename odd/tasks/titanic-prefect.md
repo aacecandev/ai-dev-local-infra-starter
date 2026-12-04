@@ -14,9 +14,9 @@ Branch `feature/REQ-011-titanic-prefect`; delivery `ask-on-risk`; runner `mise r
 
 | ID | Specs | Task | Route | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
-| T-036 | S3, S5 | Prefect server + worker (process), CNPG DB, OpenBao `prefect` policy/role, RustFS user `prefect`, HTTPRoute, basic auth, spec test, docs | inline | done (static) | see Log |
-| T-037 | S1, S2, S4 | Flows `titanic-ingest` and `titanic-synthetic` + deployment registration Job, spec test, docs | inline | done (static) | see Log |
-| T-038 | S1-S5 | Live check on the cluster (needs OpenBao re-init for the new policy) | inline | pending | |
+| T-036 | S3, S5 | Prefect server + worker (process), CNPG DB, OpenBao `prefect` policy/role, RustFS user `prefect`, HTTPRoute, basic auth, spec test, docs | inline | done | see Log |
+| T-037 | S1, S2, S4 | Flows `titanic-ingest` and `titanic-synthetic` + deployment registration Job, spec test, docs | inline | done | see Log |
+| T-038 | S1-S5 | Live check on the cluster (needs OpenBao re-init for the new policy) | inline | done | see Log L9 |
 
 ## Log
 
@@ -28,4 +28,5 @@ Branch `feature/REQ-011-titanic-prefect`; delivery `ask-on-risk`; runner `mise r
 - **L6** Commits: OpenBao/RustFS identity (high-risk item 2) alone; Prefect app, flows, docs in the next one. Next: T-038 live check, which needs OpenBao re-initialized for the `prefect` policy.
 - **L7** Real SDV check found the flow written for the SDV 1.x API (`sdv.evaluation.single_table`, `Metadata.detect_from_dataframe`); sdv 2.2.0 takes `{table: DataFrame}`. Fixed; new test `test_req_011_gaussian_copula_real_fit` (RED on the old code, GREEN after). On the real CSV: 891 rows in 2.5 s, quality score 0.703, female/male survival 0.57/0.33. `register.py` against a local Prefect 3.9.6 server: both deployments on pool `local`, `titanic-synthetic` with `schedules: []`, one `titanic-ingest` run scheduled.
 - **L8** Native review (lenses risk, reliability; lineage review-b584a09ddeac9349) approved and acknowledged; warnings addressed: deps hash-locked (`flows/uv.lock`, exported `requirements.txt`, `pip --require-hashes --no-deps`, torch only from the explicit CPU index), spec test asserts the credentials path value and prints pytest output on failure, `register.py` retries only `ObjectNotFound`, synthetic key with microseconds, explicit seccomp on worker containers. Install verified in `prefecthq/prefect:3.9.6-python3.11` (uid 1001, read-only root): 1.4 GB, SDV fit and imports OK.
+- **L9** (2026-12-04) Live check on a new cluster (`down` + `up -- -var flux_ref=refs/heads/feature/REQ-011-titanic-prefect`, Flux at ab20e7b): all layers and Terraform `prefect`/`rustfs` Ready; `prefect-db` healthy; Job `prefect-register` Complete (3 restarts while the server started); deployments `titanic-ingest` and `titanic-synthetic` on pool `local`. Ingest 16:12 "Uploaded", 16:21 "already exists; left alone"; `titanic/titanic.csv` 60302 B, SHA-256 matches. Two manual synthetic runs wrote `titanic_synthetic_20261204T162337585945Z.csv` and `...T162954180841Z.csv` (68361 B each, quality 0.703). Role `prefect` gets 403 on `platform/rustfs/admin`; no AWS keys in the worker env; unauthenticated `POST /api/deployments/filter` returns 401 (`/api/health` is public). Not run live: synthetic without the original (would delete data; covered by unit test). Observation: both synthetic runs produced the same output (SDV samples with a fixed seed by default).
 

@@ -159,3 +159,10 @@
 **Result:** ✅ new cluster (`down` + `up`, no manual step): Flux 5/5 and 6 Terraform objects applied in ~9 min; Gitea admin 200, CNPG healthy, Tenant Ready, JupyterLab 200/403; from the pod: no AWS keys in env, S3 put/get via hvac, other bucket AccessDenied, other OpenBao entries forbidden, git push OK. 6 states encrypted with none of 6 real values; ESO policy read/list only; second reconcile NoDrift with every entry still at version 1.
 **Spec Updated:** REQ-010 tests, REQ-004 (hvac), T-029..T-034 done
 **Commit:** 41379dd, 76d103d, 148bbb8, f971216, 6267ef0
+
+## 2026-12-04 16:40 - REQ-011 Prefect with Titanic ingest and SDV synthetic data
+**H:** Make the Titanic dataset available in the `datasets` bucket and generate synthetic data by hand when the original exists; Prefect, SDV GaussianCopula.
+**AI:** Prefect server + process worker (CNPG, basic auth, OpenBao role `prefect`, RustFS user `prefect`), flows `titanic-ingest` (pinned CSV, SHA-256, idempotent) and `titanic-synthetic` (manual), hash-locked worker deps; spec test `tests/specs/req-011-prefect.sh`, guide `docs/guides/prefect.md`. Fixed the flow for the SDV 2.x table API. Verified live on a new cluster from the branch.
+**Result:** ✅
+**Spec Updated:** REQ-011
+**Commit:** ab20e7b
