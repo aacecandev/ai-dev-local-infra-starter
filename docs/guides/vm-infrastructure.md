@@ -251,7 +251,21 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
 - **TLS**: an init container adds the local CA (from a cert-manager certificate issued by OpenBao)
   to the system bundle; `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO` point at it.
   Verification is never disabled.
-- **S3**: the bucket `datasets` and the user `jupyter` exist (T-016); wiring the credentials into JupyterLab is T-019.
+- **S3** (T-019): the pod has the standard AWS settings for the bucket `datasets`, as the RustFS
+  user `jupyter` (credentials from OpenBao `platform/rustfs/jupyter`, `ExternalSecret jupyter-s3`):
+  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL=https://s3.ai.local.test`,
+  `AWS_REGION=us-east-1`, `AWS_CA_BUNDLE` (local CA) and `AWS_CONFIG_FILE` with
+  `addressing_style = path` (buckets are paths under `s3.ai.local.test`). Clients need no
+  configuration. The images do not ship an S3 client; install one in the notebook:
+
+  ```python
+  %pip install boto3            # or s3fs for pandas: pd.read_csv("s3://datasets/file.csv")
+  import boto3
+  s3 = boto3.client("s3")
+  s3.put_object(Bucket="datasets", Key="hello.txt", Body=b"hello")
+  ```
+
+  The user can read, write, list and delete in `datasets` only; creating other buckets is denied.
 - **Image and GPU** depend on the GPU mode. One Deployment serves both: OpenTofu writes the values
   to the ConfigMap `flux-system/gpu-settings` and the `apps` layer substitutes `${JUPYTER_IMAGE}`,
   `${JUPYTER_RUNTIME_CLASS}` and `${JUPYTER_GPUS}`:

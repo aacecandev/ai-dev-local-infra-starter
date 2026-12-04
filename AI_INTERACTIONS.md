@@ -131,3 +131,10 @@
 **Result:** ✅ Tenant Ready; as `jupyter`: put/get/list/delete in `datasets` 200/204, creating another bucket 403, only `datasets` listed; credentials in OpenBao. Spec tests green.
 **Spec Updated:** REQ-004 tests, design decision, T-016 done
 **Commit:** 3decf4a, 56d592c, f787548
+
+## 2026-12-04 - T-019 S3 credentials and endpoint in JupyterLab
+**H:** The access keys and endpoint should be available in the notebook.
+**AI:** ExternalSecret `jupyter-s3` reads the RustFS user from OpenBao; the pod gets the standard AWS variables, the local CA bundle and a path-style AWS config. Removed the T-018 "no S3" assertion.
+**Result:** ✅ from the pod with boto3 and no configuration: put/get/list/delete in `datasets`, `list_buckets` shows only `datasets`, `create_bucket` AccessDenied. The images ship no S3 client (`%pip install boto3`).
+**Spec Updated:** REQ-004 tests, T-019 done
+**Commit:** 57e3bfe
