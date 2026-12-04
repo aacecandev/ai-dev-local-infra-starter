@@ -5,8 +5,7 @@ resources:
   - namespace.yaml
   - database.yaml
   - admin-credentials.yaml
+  - terraform.yaml
   - ocirepository.yaml
   - helmrelease.yaml
   - httproute.yaml
-  - jupyter-credentials.yaml
-  - gitea-provision.yaml

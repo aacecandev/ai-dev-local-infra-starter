@@ -38,7 +38,11 @@ for tf in $(awk 'BEGIN{RS="---"} /\nkind: Terraform\n/' <<<"$out" | sed -nE 's/^
   path="$(sed -nE 's/^  path: \.\/(.*)/\1/p' <<<"$t")"
   mod="$(cat "$path"/*.tf)"
   hasnt "$mod" 'data_json[[:space:]]*=' "module $path writes no readable data_json"
-  hasnt "$mod" 'resource "random_password"|resource "random_string"' "module $path keeps no generated value in state"
+  # A generated value may live in a (still encrypted) state only where a provider needs it as a
+  # regular attribute, and the module must say so (REQ-010 criterion 1).
+  if grep -qE 'resource "random_(password|string)"' <<<"$mod"; then
+    has "$mod" 'REQ-010 exception:' "module $path declares why a generated value is in its state"
+  else ok "module $path keeps no generated value in state"; fi
   has "$mod" 'role += "tofu-runner"' "module $path logs in to OpenBao as tofu-runner"
 done
 exit $fail

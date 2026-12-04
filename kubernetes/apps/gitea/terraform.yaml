@@ -1,0 +1,65 @@
+---
+# REQ-010 / T-029 — Gitea admin, database and nothing else; runs in flux-system (runner tf-runner,
+# OpenBao role tofu-runner, encrypted state).
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: gitea
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 1m
+  approvePlan: auto
+  path: ./kubernetes/apps/gitea/tofu
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  runnerPodTemplate:
+    spec:
+      envFrom:
+        - secretRef:
+            name: tofu-state-encryption
+---
+# REQ-010 / T-030 — user jupyter; retries until Gitea answers with the admin from OpenBao.
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: gitea-users
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 1m
+  approvePlan: auto
+  path: ./kubernetes/apps/gitea/tofu-users
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: gitea
+  runnerPodTemplate:
+    spec:
+      envFrom:
+        - secretRef:
+            name: tofu-state-encryption
+---
+# REQ-010 / T-030 — API token of jupyter, created as jupyter.
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: gitea-token
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 1m
+  approvePlan: auto
+  path: ./kubernetes/apps/gitea/tofu-token
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: gitea-users
+  runnerPodTemplate:
+    spec:
+      envFrom:
+        - secretRef:
+            name: tofu-state-encryption
