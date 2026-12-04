@@ -180,3 +180,10 @@
 **Result:** ✅
 **Spec Updated:** REQ-013 (criterion 3), REQ-014
 **Commit:** 5bc934c
+
+## 2026-12-05 00:00 - REQ-015..017 Flux Web UI, JupyterLab dark theme, Gitea mlops/titanic
+**H:** Install the Flux Web UI (standalone), make JupyterLab dark, create the titanic repo in Gitea with useful resources.
+**AI:** Standalone read-only `flux-web` at flux.ai.local.test with the operator's embedded UI off (`WEB_SERVER_PORT=0` patched into install.yaml); a CiliumNetworkPolicy lets the Gateway through Flux's own `allow-egress` policy (found live: Policy denied for identity ingress). JupyterLab dark theme via `overrides.json`. tofu module `gitea-repos`: org `mlops`, repo `titanic`, `jupyter` writer, `main` protected. Verified locally and live.
+**Result:** ✅
+**Spec Updated:** REQ-015, REQ-016, REQ-017
+**Commit:** 97213d0
