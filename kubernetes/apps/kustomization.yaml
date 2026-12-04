@@ -7,3 +7,4 @@ resources:
   - jupyter
   - prefect
   - datasets-db
+  - mlflow

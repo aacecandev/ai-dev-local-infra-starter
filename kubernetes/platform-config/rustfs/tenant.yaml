@@ -29,6 +29,12 @@ spec:
         configMapKeyRef:
           name: rustfs-datasets-rw
           key: policy.json
+    # REQ-014 / T-045: MLflow artifacts.
+    - name: mlflow-rw
+      document:
+        configMapKeyRef:
+          name: rustfs-mlflow-rw
+          key: policy.json
   users:
     # REQ-011 / T-036: the Prefect worker (Titanic flows).
     - name: prefect
@@ -36,8 +42,15 @@ spec:
         name: rustfs-prefect
       policies:
         - datasets-rw
+    # REQ-014 / T-045: the MLflow server (proxied artifact storage).
+    - name: mlflow
+      credsSecret:
+        name: rustfs-mlflow
+      policies:
+        - mlflow-rw
   buckets:
     - name: datasets
+    - name: mlflow
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -58,6 +71,29 @@ data:
           "Effect": "Allow",
           "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"],
           "Resource": ["arn:aws:s3:::datasets/*"]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rustfs-mlflow-rw
+  namespace: rustfs
+data:
+  policy.json: |
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+          "Resource": ["arn:aws:s3:::mlflow"]
+        },
+        {
+          "Effect": "Allow",
+          "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"],
+          "Resource": ["arn:aws:s3:::mlflow/*"]
         }
       ]
     }

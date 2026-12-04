@@ -1,4 +1,4 @@
-# REQ-010 / T-031 — RustFS admin and prefect (REQ-011) credentials, generated here and stored only in
+# REQ-010 / T-031 — RustFS admin, prefect (REQ-011) and mlflow (REQ-014) credentials, generated here and stored only in
 # OpenBao (ephemeral passwords, write-only attributes). The RustFS Operator needs access keys of
 # at least 8 characters. Rotate by incrementing data_json_wo_version.
 terraform {
@@ -52,3 +52,20 @@ resource "vault_kv_secret_v2" "prefect" {
   })
   data_json_wo_version = 1
 }
+
+# User mlflow, policy mlflow-rw: the MLflow server stores artifacts (REQ-014).
+ephemeral "random_password" "mlflow" {
+  length  = 40
+  special = false
+}
+
+resource "vault_kv_secret_v2" "mlflow" {
+  mount = "secret"
+  name  = "platform/rustfs/mlflow"
+  data_json_wo = jsonencode({
+    accesskey = "mlflow-artifacts"
+    secretkey = ephemeral.random_password.mlflow.result
+  })
+  data_json_wo_version = 1
+}
+

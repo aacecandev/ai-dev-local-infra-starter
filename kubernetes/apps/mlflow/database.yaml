@@ -1,0 +1,31 @@
+---
+# REQ-014 / T-045 — PostgreSQL for MLflow: database `mlflow` (tracking backend) and
+# `mlflow_auth` (basic-auth users and permissions; a separate database because both keep their
+# own Alembic version table). The owner `app` uses credentials from OpenBao (credentials.yaml).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: mlflow-db
+  namespace: mlflow
+spec:
+  instances: 1
+  bootstrap:
+    initdb:
+      database: mlflow
+      owner: app
+      secret:
+        name: mlflow-db-credentials
+  storage:
+    size: 2Gi
+    storageClass: openebs-hostpath
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: mlflow-auth
+  namespace: mlflow
+spec:
+  name: mlflow_auth
+  owner: app
+  cluster:
+    name: mlflow-db

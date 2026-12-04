@@ -1,0 +1,78 @@
+---
+# REQ-014 / T-045 — MLflow tracking server and model registry. Basic auth (admin + one user per
+# client, T-046); artifacts in the RustFS bucket `mlflow`, served by MLflow itself
+# (--serve-artifacts), so clients only talk to https://mlflow.ai.local.test and need no S3 keys.
+# Every credential comes from an OpenBao-fed Secret (credentials.yaml); the Flask secret key is
+# injected with valuesFrom so the chart does not generate one in the cluster (REQ-010).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: mlflow
+      version: 1.11.7
+      sourceRef:
+        kind: HelmRepository
+        name: community-charts
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: Secret
+      name: mlflow-flask
+      valuesKey: secretKey
+      targetPath: flaskServerSecretKey
+  values:
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    backendStore:
+      databaseMigration: true
+      postgres:
+        enabled: true
+        host: mlflow-db-rw
+        port: 5432
+        database: mlflow
+        driver: psycopg2
+      existingDatabaseSecret:
+        name: mlflow-db-credentials
+        usernameKey: username
+        passwordKey: password
+    auth:
+      enabled: true
+      existingAdminSecret:
+        name: mlflow-admin
+        usernameKey: username
+        passwordKey: password
+      # Authenticated users can read every experiment and model; writing needs ownership or a
+      # grant (a user owns what it creates).
+      defaultPermission: READ
+      postgres:
+        enabled: true
+        host: mlflow-db-rw
+        port: 5432
+        database: mlflow_auth
+        driver: psycopg2
+        existingSecret:
+          name: mlflow-db-credentials
+          usernameKey: username
+          passwordKey: password
+    artifactRoot:
+      proxiedArtifactStorage: true
+      s3:
+        enabled: true
+        bucket: mlflow
+        existingSecret:
+          name: mlflow-s3
+          keyOfAccessKeyId: AWS_ACCESS_KEY_ID
+          keyOfSecretAccessKey: AWS_SECRET_ACCESS_KEY
+    extraEnvVars:
+      MLFLOW_S3_ENDPOINT_URL: http://rustfs-io.rustfs.svc:9000
+      AWS_DEFAULT_REGION: us-east-1
