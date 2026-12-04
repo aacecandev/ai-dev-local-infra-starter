@@ -17,6 +17,7 @@ configMapGenerator:
     namespace: prefect
     files:
       - flows/titanic.py
+      - flows/datasets_db.py
       - flows/register.py
       - flows/requirements.txt
     options:
@@ -28,5 +29,6 @@ configMapGenerator:
     namespace: prefect
     files:
       - flows/titanic.py
+      - flows/datasets_db.py
       - flows/register.py
 

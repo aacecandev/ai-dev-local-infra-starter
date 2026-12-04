@@ -305,3 +305,5 @@ Prefect runs in namespace `prefect` (`kubernetes/apps/prefect`), UI at
 `https://prefect.ai.local.test` (user and password: `bao kv get secret/platform/prefect/admin`).
 After `up` it loads `s3://datasets/titanic/titanic.csv`; `titanic-synthetic` generates SDV
 synthetic copies on demand (`num_rows`, `seed`). See [prefect.md](prefect.md).
+Both flows end by loading the bucket into the PostgreSQL database `datasets`, which JupyterLab
+reads as `reader` ([datasets-db.md](datasets-db.md)).

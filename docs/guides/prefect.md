@@ -22,8 +22,9 @@ the pod environment.
 
 | Deployment | When it runs | What it does |
 | --- | --- | --- |
-| `titanic-ingest/titanic-ingest` | Once after registration; by hand afterwards | Uploads `s3://datasets/titanic/titanic.csv` (891 rows) from a pinned commit of `datasciencedojo/datasets` after checking its SHA-256. If the object already exists it does nothing |
-| `titanic-synthetic/titanic-synthetic` | Only by hand (no schedule) | Fits a GaussianCopula on `titanic/titanic.csv` and writes `titanic/synthetic/titanic_synthetic_<UTC timestamp>.csv` (`num_rows`, default 891). `seed`: empty draws a random one, so every run gives new rows; set it to reproduce a run. Logs the seed and the SDV quality score. Fails, writing nothing, if the original is missing |
+| `titanic-ingest/titanic-ingest` | Once after registration; by hand afterwards | Uploads `s3://datasets/titanic/titanic.csv` (891 rows) from a pinned commit of `datasciencedojo/datasets` after checking its SHA-256. If the object already exists it does nothing. Ends with `titanic-load-db` |
+| `titanic-synthetic/titanic-synthetic` | Only by hand (no schedule) | Fits a GaussianCopula on `titanic/titanic.csv` and writes `titanic/synthetic/titanic_synthetic_<UTC timestamp>.csv` (`num_rows`, default 891). `seed`: empty draws a random one, so every run gives new rows; set it to reproduce a run. Logs the seed and the SDV quality score; the seed and the flow run id go in the object metadata (`seed`, `run-id`). Ends with `titanic-load-db`. Fails, writing nothing, if the original is missing |
+| `titanic-load-db/titanic-load-db` | After ingest and synthetic; by hand | Loads the bucket into `datasets-db` ([datasets-db.md](datasets-db.md)): the original when its content changes, each synthetic object once. A run with nothing new changes nothing |
 
 ## Generate synthetic data
 

@@ -28,7 +28,7 @@ VM: Talos single node (Cilium CNI, no kube-proxy)
     │                     External Secrets, cert-manager, CNPG operator, RustFS  <- infra-base  REQ-003, REQ-009
     ├── platform-config   ClusterSecretStore, cert-manager Vault ClusterIssuer (OpenBao PKI),
     │                     wildcard cert, HTTPS Gateway, buckets, DBs  <- infra-platform  REQ-008
-    └── apps              Gitea (CNPG Postgres), JupyterLab, Prefect  <- platform-config  REQ-003..006, REQ-011
+    └── apps              Gitea (CNPG Postgres), JupyterLab, Prefect, datasets-db  <- platform-config  REQ-003..006, REQ-011, REQ-012
 ```
 
 Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Each Flux layer is a `Kustomization` with `wait: true` and `dependsOn` (`<-` above), so a layer reconciles only after the one it depends on is healthy.
@@ -50,6 +50,7 @@ Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Ea
 | RustFS | infra-platform | S3 object storage; data bucket | REQ-003, REQ-004 |
 | Gitea | apps | Git hosting; Postgres via CNPG | REQ-003, REQ-006 |
 | JupyterLab | apps | Single-user notebooks with S3, OpenBao, Gitea and GPU access | REQ-003..007 |
+| datasets-db | apps | PostgreSQL (CNPG) `datasets`: Titanic tables loaded by Prefect; read-only role `reader` for JupyterLab and other apps | REQ-012 |
 | Prefect | apps | Flow orchestration: server (CNPG Postgres, basic auth) + process worker; Titanic ingest and manual SDV synthetic flows | REQ-011 |
 
 ## Data Model
@@ -60,6 +61,7 @@ Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Ea
 | Secrets | OpenBao (PVC) | Static unseal key and CA in `.secrets/` (host) and in a Talos inline Secret; no root token is kept |
 | Notebooks | Jupyter PVC | |
 | Flow runs and deployments | Prefect server, CNPG Postgres `prefect-db` | |
+| Tabular datasets | CNPG Postgres `datasets-db`, schema `titanic` | Loaded from the bucket by `titanic-load-db`; `titanic.loads` keeps it idempotent (REQ-012) |
 
 ## Interfaces
 | Endpoint | Purpose |
@@ -97,3 +99,4 @@ All endpoints are HTTPS only, terminated at the Gateway with a wildcard certific
 | 2026-12-04 | RustFS through the RustFS Operator (chart 0.0.9): `Tenant rustfs` declares the `datasets` bucket, the `datasets-rw` policy and the `jupyter` user; credentials from ESO generators, copied to OpenBao | Declarative buckets, users and policies without Jobs or scripts; fits the generate-in-cluster credential flow. STS and the operator console off | Standalone chart + curl SigV4 provisioning Job; COSI (`BucketClaim`/`BucketAccess`): driver, sidecar and upstream controller are alpha, and there is a single consumer |
 | 2026-12-04 | REQ-010: OpenBao is the source of truth. tofu-controller (`infra-platform`) runs OpenTofu modules in the cluster (every `Terraform` object and its runner in `flux-system`, declared next to its app): `ephemeral "random_password"` + `vault_kv_secret_v2.data_json_wo` (versioned with `data_json_wo_version`) for every generated credential; the Gitea provider creates the user `jupyter` and its token (`write:repository`, `read:user`) and writes it to OpenBao. Applications read with `ExternalSecret` only; CloudNativePG takes its app credentials from OpenBao (`bootstrap.initdb.secret`). Runner role `tofu-runner` (Kubernetes auth, self-init) writes `secret/platform/*`; ESO becomes read-only. States stay in the tofu-controller Kubernetes backend, encrypted by OpenTofu state encryption with a pbkdf2 passphrase: `secrets:init` generates it on the host (SOPS), OpenBao self-init stores it at `secret/platform/tofu/state` (runner role denied, ESO reads), and an ExternalSecret renders `TF_ENCRYPTION` for the runner pod. New clusters only | One writer, no drift between OpenBao and the cluster; generated values never in a state; rotation is an explicit version bump in Git. The Gitea token keeps minimal scopes and is only stored encrypted. The passphrase survives an OpenBao re-init (it lives in `.secrets/`) | Keep generating in the cluster + PushSecret (drift seen with `CreatedOnce`/`IfNotExists`); a curl seeder Job with OpenBao password policies (second mechanism next to the Gitea token); OpenTofu from the host (`up`); SSH key instead of the token (private key also in state, Gitea SSH disabled, no scopes); the `jupyter` password for git (no state, but full account access); migrating existing clusters in place (`tofu import` or rotating every app); Gitea as the state backend (it does not encrypt, OpenTofu does, and the module that configures Gitea would keep its state in Gitea); the OpenBao transit key provider (it only authenticates with a static token: someone would have to mint and rotate one for the runner) |
 | 2026-12-04 | REQ-011: Prefect (over a plain Job, DVC or Airflow) for the Titanic flows, with a UI and run history. Process worker: flow runs execute in its pod, whose ServiceAccount `prefect-worker` is the OpenBao identity (role `prefect`, reads only `platform/rustfs/prefect`). Flow code in a ConfigMap; deps hash-locked (`flows/uv.lock`) and installed by an init container into an emptyDir, since the repo has no image registry. Synthetic data: SDV GaussianCopula; `seed` empty draws a random one, a given seed reproduces a run. Policy and role stay in the OpenBao self-init (not tofu) so `tofu-runner` never gets policy-writing rights | Orchestrator with UI; least privilege |
+| 2026-12-04 | REQ-012: shared PostgreSQL `datasets-db` (over DuckDB in notebooks) because consumers beyond JupyterLab are expected. Owner `app` loads, role `reader` only SELECTs (default privileges from `postInitApplicationSQL`; `reader` gets LOGIN through `managed.roles`). The load is chained after ingest and synthetic and keyed by the S3 object (`titanic.loads`), so it is idempotent | Single SQL source; least privilege |

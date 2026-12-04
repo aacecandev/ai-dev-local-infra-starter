@@ -9,6 +9,7 @@ requires-python = "==3.11.*"
 dependencies = [
   "boto3==1.44.18",
   "hvac==2.4.0",
+  "psycopg[binary]==3.3.9",
   "sdv==2.2.0",
   "torch",
 ]
