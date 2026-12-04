@@ -21,3 +21,12 @@ configMapGenerator:
       - flows/requirements.txt
     options:
       disableNameSuffixHash: true
+  # Same files, hash-suffixed: the registration Job mounts this one, so any flow change renames
+  # it, changes the Job spec and makes Flux recreate the Job (force) to re-register the
+  # deployments with the new parameters.
+  - name: prefect-flows-register
+    namespace: prefect
+    files:
+      - flows/titanic.py
+      - flows/register.py
+

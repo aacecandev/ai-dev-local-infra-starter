@@ -23,19 +23,19 @@ the pod environment.
 | Deployment | When it runs | What it does |
 | --- | --- | --- |
 | `titanic-ingest/titanic-ingest` | Once after registration; by hand afterwards | Uploads `s3://datasets/titanic/titanic.csv` (891 rows) from a pinned commit of `datasciencedojo/datasets` after checking its SHA-256. If the object already exists it does nothing |
-| `titanic-synthetic/titanic-synthetic` | Only by hand (no schedule) | Fits a GaussianCopula on `titanic/titanic.csv` and writes `titanic/synthetic/titanic_synthetic_<UTC timestamp>.csv` (`num_rows`, default 891). Logs the SDV quality score. Fails, writing nothing, if the original is missing |
+| `titanic-synthetic/titanic-synthetic` | Only by hand (no schedule) | Fits a GaussianCopula on `titanic/titanic.csv` and writes `titanic/synthetic/titanic_synthetic_<UTC timestamp>.csv` (`num_rows`, default 891). `seed`: empty draws a random one, so every run gives new rows; set it to reproduce a run. Logs the seed and the SDV quality score. Fails, writing nothing, if the original is missing |
 
 ## Generate synthetic data
 
 UI: open `https://prefect.ai.local.test` and log in with `bao kv get secret/platform/prefect/admin`
 (see [openbao.md](openbao.md#credentials-per-url)). Then go to **Deployments**,
-`titanic-synthetic`, **Run**, and **Quick run** (or **Custom run** to change `num_rows`).
+`titanic-synthetic`, **Run**, and **Quick run** (or **Custom run** to change `num_rows` or set `seed`).
 
 CLI, from the worker pod (already authenticated against the server):
 
 ```bash
 mise exec -- kubectl -n prefect exec deploy/prefect-worker -- \
-  prefect deployment run titanic-synthetic/titanic-synthetic --param num_rows=2000
+  prefect deployment run titanic-synthetic/titanic-synthetic --param num_rows=2000 --param seed=42
 ```
 
 ## Change a flow
@@ -46,7 +46,9 @@ Edit `flows/titanic.py`, run its tests, and push:
 bash tests/specs/req-011-prefect.sh
 ```
 
-Flux updates the ConfigMap `prefect-flows`, and the next run reads the new code.
+Flux updates the ConfigMap `prefect-flows`, and the next run reads the new code. The Job
+`prefect-register` mounts a hash-suffixed copy, so Flux recreates it and the deployments are
+registered again with the new parameters.
 
 To change a dependency, edit `flows/pyproject.toml` and regenerate the lock and the exported
 requirements (in `kubernetes/apps/prefect/flows`):

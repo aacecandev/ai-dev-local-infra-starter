@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import secrets
 import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -89,8 +90,8 @@ def ingest(s3, fetch: Callable[[str], bytes] = fetch_url) -> bool:
     return True
 
 
-def gaussian_copula(real, num_rows: int):
-    """SDV GaussianCopula fit on `real`; returns (synthetic DataFrame, quality score)."""
+def gaussian_copula(real, num_rows: int, seed: int):
+    """SDV GaussianCopula fit on `real`, sampled with `seed`; returns (DataFrame, quality score)."""
     from sdv.evaluation import evaluate_quality
     from sdv.metadata import Metadata
     from sdv.single_table import GaussianCopulaSynthesizer
@@ -100,6 +101,9 @@ def gaussian_copula(real, num_rows: int):
     metadata = Metadata.detect_from_dataframes(tables)
     synthesizer = GaussianCopulaSynthesizer(metadata)
     synthesizer.fit(tables)
+    # SDV samples with a fixed seed unless one is set; sdv 2.2.0 exposes no public setter, so
+    # this private call is pinned by test_req_011_gaussian_copula_seed_controls_output.
+    synthesizer._set_random_state(seed)
     synthetic = synthesizer.sample(num_rows=num_rows)
     if isinstance(synthetic, dict):
         synthetic = synthetic["titanic"]
@@ -107,8 +111,18 @@ def gaussian_copula(real, num_rows: int):
     return synthetic, report.get_score()
 
 
-def synthesize(s3, num_rows: int = DEFAULT_ROWS, generate=gaussian_copula, now=None):
-    """Write synthetic rows next to the original. Returns (key, quality score)."""
+def synthesize(
+    s3,
+    num_rows: int = DEFAULT_ROWS,
+    seed: int | None = None,
+    generate=gaussian_copula,
+    now=None,
+):
+    """Write synthetic rows next to the original. Returns (key, quality score, seed).
+
+    Without a seed, a random one is drawn, so every run yields different rows; pass the logged
+    seed back to reproduce a run.
+    """
     import pandas as pd
 
     if num_rows < 1:
@@ -119,7 +133,9 @@ def synthesize(s3, num_rows: int = DEFAULT_ROWS, generate=gaussian_copula, now=N
         )
     body = s3.get_object(Bucket=BUCKET, Key=ORIGINAL_KEY)["Body"].read()
     real = pd.read_csv(io.BytesIO(body))
-    synthetic, score = generate(real, num_rows)
+    if seed is None:
+        seed = secrets.randbelow(2**31)
+    synthetic, score = generate(real, num_rows, seed)
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%S%fZ")
     key = f"{SYNTHETIC_PREFIX}titanic_synthetic_{stamp}.csv"
     s3.put_object(
@@ -128,7 +144,7 @@ def synthesize(s3, num_rows: int = DEFAULT_ROWS, generate=gaussian_copula, now=N
         Body=synthetic.to_csv(index=False).encode(),
         ContentType="text/csv",
     )
-    return key, score
+    return key, score, seed
 
 
 @flow(name="titanic-ingest")

@@ -131,7 +131,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Acceptance Criteria:**
   1. Prefect server and a process worker run in namespace `prefect` (restricted Pod Security), UI at `https://prefect.ai.local.test` behind basic auth (`platform/prefect/admin`), database on CloudNativePG; both credentials generated in OpenBao (`platform/prefect/db`).
   2. Deployment `titanic-ingest` runs after registration and uploads `titanic/titanic.csv` (pinned source, SHA-256 checked) to `datasets`; a second run leaves the existing object alone.
-  3. Deployment `titanic-synthetic` has no schedule. Run by hand, it writes `titanic/synthetic/titanic_synthetic_<UTC timestamp>.csv` (default 891 rows) and logs the SDV quality score. If `titanic/titanic.csv` is missing, the run fails and writes nothing.
+  3. Deployment `titanic-synthetic` has no schedule. Run by hand, it writes `titanic/synthetic/titanic_synthetic_<UTC timestamp>.csv` (default 891 rows) and logs the seed and the SDV quality score. Without a `seed` parameter each run draws a random one (different rows every run); with one, the run is reproducible (updated 2026-12-04). If `titanic/titanic.csv` is missing, the run fails and writes nothing.
   4. The worker reads the S3 keys of RustFS user `prefect` (`platform/rustfs/prefect`) from OpenBao with hvac (policy `prefect` reads that path only); no AWS keys in its pod environment.
 - **Priority:** ADVANCED
 - **Depends on:** REQ-004, REQ-010
