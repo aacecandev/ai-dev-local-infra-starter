@@ -266,6 +266,10 @@ mise exec -- kubectl -n jupyter get secret jupyter-token -o jsonpath='{.data.tok
 
   The keys only live in the notebook's memory. The user can read, write, list and delete in
   `datasets` only; creating other buckets is denied.
+- **Theme** (REQ-016): JupyterLab starts with `JupyterLab Dark`. The default comes from
+  `kubernetes/apps/jupyter/lab-settings/overrides.json`, mounted as the application settings
+  directory (`/opt/conda/share/jupyter/lab/settings`, same path in both images); choosing another
+  theme in **Settings > Theme** is saved in your home and wins over the default.
 - **Titanic notebook** (REQ-013): `~/titanic/titanic.ipynb`, `~/titanic/titanic_eda.py` and
   `~/titanic/titanic_model.py` are copied into the home when the pod starts, only if they are not there (your edits survive
   restarts; delete a file to get the original back). The notebook reads `titanic.original` and

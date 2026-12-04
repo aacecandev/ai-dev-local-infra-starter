@@ -55,6 +55,9 @@ done
 hasnt "$(doc ExternalSecret jupyter-s3)" "ExternalSecret" "no jupyter-s3 ExternalSecret"
 hasnt "$dep" "AWS_|S3_CREDENTIALS_PATH|s3.ai.local.test|aws-config" "no S3 settings or keys in the pod"
 hasnt "$out" "name: jupyter-aws-config" "no jupyter-aws-config ConfigMap"
+# REQ-016 / T-050: JupyterLab starts with the dark theme (application settings overrides).
+has "$(awk 'BEGIN{RS="---"} /kind: ConfigMap/ && /name: jupyter-lab-settings-/' <<<"$out")" '"theme": "JupyterLab Dark"' "dark theme by default (overrides.json)"
+has "$dep" "mountPath: /opt/conda/share/jupyter/lab/settings" "overrides mounted as JupyterLab's application settings"
 # T-020: identity for OpenBao (Kubernetes auth role jupyter).
 has "$(doc ServiceAccount jupyter)" "automountServiceAccountToken: false" "ServiceAccount jupyter mounts no API token by default"
 has "$dep" "serviceAccountName: jupyter" "pod runs as ServiceAccount jupyter"

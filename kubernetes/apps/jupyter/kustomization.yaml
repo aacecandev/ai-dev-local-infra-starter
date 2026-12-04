@@ -15,3 +15,8 @@ configMapGenerator:
       - notebooks/titanic.ipynb
       - notebooks/titanic_eda.py
       - notebooks/titanic_model.py
+  # REQ-016: JupyterLab defaults (dark theme), mounted as its application settings directory.
+  - name: jupyter-lab-settings
+    namespace: jupyter
+    files:
+      - lab-settings/overrides.json
