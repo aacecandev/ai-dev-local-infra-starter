@@ -52,6 +52,8 @@ locals {
     data = {
       JUPYTER_RUNTIME_CLASS = local.gpu_enabled ? "nvidia" : "runc"
       JUPYTER_GPUS          = local.gpu_enabled ? "1" : "0"
+      # Jupyter Docker Stacks: CUDA build of pytorch-notebook with a GPU, scipy-notebook without.
+      JUPYTER_IMAGE = local.gpu_enabled ? "quay.io/jupyter/pytorch-notebook:cuda13-pytorch-2.14.1" : "quay.io/jupyter/scipy-notebook:2026-11-29"
     }
   }
 

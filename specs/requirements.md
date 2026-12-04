@@ -94,7 +94,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** MVP
 - **Notes:** Documentation for the task lives in docs/guides/.
   4. Where the GPU is enabled, the system shall [advertise it as `gpu_time_slices` time-sliced `nvidia.com/gpu` units (default 4)]; without a GPU no GPU component is installed. (added 2026-12-04)
-  5. Where the GPU is enabled, the system shall [run JupyterLab with one `nvidia.com/gpu` unit and the `nvidia` RuntimeClass]; without a GPU JupyterLab runs unchanged. (added 2026-12-04)
+  5. Where the GPU is enabled, the system shall [run JupyterLab from the CUDA PyTorch image with one `nvidia.com/gpu` unit and the `nvidia` RuntimeClass]; without a GPU JupyterLab runs the SciPy image with no GPU request. (added 2026-12-04)
 - **Tests:** `tests/specs/req-007-gpu-vfio.sh`, `tests/specs/req-007-infra-gpu.sh`, `iac/tests/vm.tftest.hcl` (`gpu_enabled`), `iac/tests/flux.tftest.hcl` (`gpu_layer_only_with_gpu`, `gpu_settings_*`), `tests/specs/req-003-jupyter.sh` (T-026), `iac/tests/talos.tftest.hcl` (GPU label), `tests/specs/req-001-up-down.sh` (GPU checks)
 
 ### REQ-008: TLS for all endpoints

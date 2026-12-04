@@ -24,7 +24,8 @@ has "$(doc PushSecret jupyter-token)" "remoteKey: platform/jupyter/token" "UI to
 # Local CA
 has "$(doc Certificate jupyter-ca)" "name: openbao" "local CA obtained from a cert-manager Certificate"
 dep="$(doc Deployment jupyter)"
-has "$dep" "image: quay.io/jupyter/scipy-notebook:2026-11-29" "image pinned"
+has "$dep" 'image: \$\{JUPYTER_IMAGE\}' "image comes from gpu-settings"
+hasnt "$dep" "image: quay.io/" "no hard-coded Jupyter image"
 for v in SSL_CERT_FILE REQUESTS_CA_BUNDLE GIT_SSL_CAINFO; do
   has "$dep" "name: $v" "$v points at the bundle with the local CA"
 done
@@ -40,10 +41,10 @@ has "$(doc HTTPRoute jupyter)" "- jupyter.ai.local.test" "JupyterLab at jupyter.
 has "$dep" 'runtimeClassName: \$\{JUPYTER_RUNTIME_CLASS\}' "runtime class comes from gpu-settings"
 has "$dep" 'nvidia.com/gpu: "?\$\{JUPYTER_GPUS\}"?$' "GPU request comes from gpu-settings"
 has "$(doc ConfigMap gitea-provision)" "kustomize.toolkit.fluxcd.io/substitute: disabled" "gitea-provision script is not touched by Flux substitution"
-for mode in "runc 0" "nvidia 1"; do
-  read -r rc gpus <<<"$mode"
-  if r="$(JUPYTER_RUNTIME_CLASS=$rc JUPYTER_GPUS=$gpus mise exec -- flux envsubst --strict <<<"$(grep -v -e '^---$' -e 'substitute: disabled' <<<"$dep")" 2>&1)" \
-     && grep -q "runtimeClassName: $rc$" <<<"$r" && grep -qE "nvidia.com/gpu: \"?$gpus\"?$" <<<"$r"; then
+for mode in "runc 0 quay.io/jupyter/scipy-notebook:2026-11-29" "nvidia 1 quay.io/jupyter/pytorch-notebook:cuda13-pytorch-2.14.1"; do
+  read -r rc gpus img <<<"$mode"
+  if r="$(JUPYTER_IMAGE=$img JUPYTER_RUNTIME_CLASS=$rc JUPYTER_GPUS=$gpus mise exec -- flux envsubst --strict <<<"$(grep -v -e '^---$' -e 'substitute: disabled' <<<"$dep")" 2>&1)" \
+     && grep -q "runtimeClassName: $rc$" <<<"$r" && [[ $(grep -c "image: $img$" <<<"$r") == 2 ]] && grep -qE "nvidia.com/gpu: \"?$gpus\"?$" <<<"$r"; then
     ok "Jupyter renders with $rc / $gpus"
   else no "Jupyter renders with $rc / $gpus: $r"; fi
 done
