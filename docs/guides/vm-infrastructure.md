@@ -218,12 +218,12 @@ Secrets generators whose CRDs `infra-platform` installs.
 Gitea 1.27 (chart 12.7.0) runs in namespace `gitea` (`kubernetes/apps/gitea`) at
 `https://gitea.ai.local.test`:
 
-- Database: CloudNativePG `Cluster gitea-db` (2 GiB); Gitea reads the password from the
-  `gitea-db-app` Secret CNPG generates (copied into OpenBao at `secret/platform/gitea/db`;
-  user `app` only, no PostgreSQL superuser). No bundled PostgreSQL or Valkey: cache in memory,
+- Database: CloudNativePG `Cluster gitea-db` (2 GiB). The owner `app` is created with the
+  credentials from OpenBao (`secret/platform/gitea/db`, Secret `gitea-db-credentials`,
+  `bootstrap.initdb.secret`); Gitea logs in with the same Secret. No PostgreSQL superuser. No bundled PostgreSQL or Valkey: cache in memory,
   sessions in the database, queues on disk (10 GiB repository volume).
-- Admin `gitea_admin`, password generated once in the cluster (Secret `gitea-admin`, copied into
-  OpenBao at `secret/platform/gitea/admin`):
+- Admin `gitea_admin`, password generated in OpenBao (`secret/platform/gitea/admin`) and read into
+  the Secret `gitea-admin`:
 
   ```bash
   mise exec -- kubectl -n gitea get secret gitea-admin -o jsonpath='{.data.password}' | base64 -d; echo
@@ -231,9 +231,11 @@ Gitea 1.27 (chart 12.7.0) runs in namespace `gitea` (`kubernetes/apps/gitea`) at
 
 - Git over HTTPS only (SSH is disabled; the Gateway serves HTTP/HTTPS). Self-registration is off.
 
-A Job (`gitea-provision`) creates the user `jupyter` (not an admin) and an API token
-(`write:repository`, `read:user`) stored in Secret `gitea-jupyter-token` and copied to OpenBao
-(`secret/platform/gitea/jupyter`). It keeps a token that still works and recreates it otherwise.
+Three tofu-controller `Terraform` objects (`kubernetes/apps/gitea/terraform.yaml`, chained with
+`dependsOn`) set up the credentials, see "Platform credentials" in [openbao.md](openbao.md):
+`gitea` (admin and database), `gitea-users` (user `jupyter`, not an admin) and `gitea-token`
+(API token `write:repository`, `read:user`, written to `secret/platform/gitea/jupyter`). They
+retry every minute until Gitea answers.
 
 ## Notebooks (JupyterLab)
 
