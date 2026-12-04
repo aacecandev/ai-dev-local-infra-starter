@@ -65,7 +65,12 @@ spec:
         # between coreutils versions (1 in 9.2-9.4 would crash-loop this init container).
         - name: seed-notebooks
           image: ${JUPYTER_IMAGE}
-          command: ["sh", "-c", "mkdir -p /home/jovyan/titanic && for f in titanic.ipynb titanic_eda.py titanic_model.py; do [ -e /home/jovyan/titanic/$f ] || cp /notebooks/$f /home/jovyan/titanic/$f; done"]
+          command: ["sh", "-c"]
+          args:
+            - >-
+              mkdir -p /home/jovyan/titanic &&
+              for f in titanic.ipynb titanic_eda.py titanic_model.py; do
+              [ -e /home/jovyan/titanic/$f ] || cp /notebooks/$f /home/jovyan/titanic/$f; done
           securityContext: *restricted
           volumeMounts:
             - {name: home, mountPath: /home/jovyan}
