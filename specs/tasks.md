@@ -57,4 +57,6 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-050 | REQ-016 | JupyterLab dark theme by default (`overrides.json`); tests; docs | T-049 | done | |
 | T-051 | REQ-017 | Gitea org `mlops`, repo `mlops/titanic`, collaborator `jupyter` (write), branch protection on `main` (tofu module); tests; docs | T-050 | done | |
 | T-052 | REQ-015, REQ-016, REQ-017 | Live check on a new cluster | T-051 | done | |
+| T-053 | REQ-018 | Homepage (`kubernetes/apps/homepage`): config in Git (services grouped Platform/Data/ML), HTTPRoute `home.ai.local.test`; spec test ties the buttons to the HTTPRoute hostnames; docs | T-052 | done | |
+| T-054 | REQ-018 | Live check | T-053 | pending | |
 

@@ -73,6 +73,7 @@ Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Ea
 | `https://prefect.ai.local.test` | Prefect UI/API (basic auth) |
 | `https://mlflow.ai.local.test` | MLflow UI/API (basic auth) |
 | `https://flux.ai.local.test` | Flux Web UI (read-only, anonymous) |
+| `https://home.ai.local.test` | Homepage: a button for every service above (REQ-018) |
 | `https://bao.ai.local.test` | OpenBao UI/API |
 | `https://s3.ai.local.test` / `https://rustfs.ai.local.test` | RustFS S3 API / console |
 

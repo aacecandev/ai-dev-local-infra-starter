@@ -80,6 +80,10 @@ The VM boots Talos in maintenance mode. The same apply then configures it (T-005
   config after Cilium (`iac/flux.tf`). Flux syncs `kubernetes/flux/cluster` from the public GitHub
   repository, branch `main`, with no credentials. To test a branch before merging it:
   `mise run tofu:apply -- -var flux_ref=refs/heads/<branch>` (the branch must be pushed).
+- Homepage (REQ-018): `https://home.ai.local.test`, a start page with a button for every service
+  exposed through an HTTPRoute (`kubernetes/apps/homepage/config/services.yaml`, grouped into
+  Platform, Data and ML). It only links: no widgets, no cluster or Docker access. Adding a route
+  without its button fails `tests/specs/req-018-homepage.sh`.
 - Flux Web UI (REQ-015): `https://flux.ai.local.test`, read-only and anonymous (no reconcile,
   suspend, resume, restart or delete). It runs standalone as `flux-web`
   (`kubernetes/platform-config/flux-web`, chart `flux-operator` with `web.serverOnly`) with its

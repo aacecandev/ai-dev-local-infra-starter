@@ -209,3 +209,15 @@ All requirements use EARS syntax with brackets. Template:
 - **Depends on:** REQ-006, REQ-010
 - **Tests:** `tests/specs/req-017-gitea-titanic.sh`
 
+### REQ-018: Homepage with a button per exposed service
+- **Pattern:** Ubiquitous
+- **Requirement:** The system shall [serve a start page at `https://home.ai.local.test` with one button for every service exposed through an HTTPRoute]
+- **Rationale:** One entry point to every UI and API of the platform (translated user request: "install Homepage with Flux, with a button for each of the services we expose with HTTPRoute").
+- **Acceptance Criteria:**
+  1. Homepage (`ghcr.io/gethomepage/homepage`, pinned) is deployed by Flux in namespace `homepage` (restricted Pod Security, read-only root filesystem, no Kubernetes API token, no cluster integration).
+  2. Every HTTPRoute hostname of every Flux layer (except Homepage's own) has a button whose link is `https://<hostname>`, and every button points at an existing route; the spec test fails otherwise.
+  3. Homepage answers only for `home.ai.local.test` (`HOMEPAGE_ALLOWED_HOSTS`); its readiness probe sends that Host.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-008
+- **Tests:** `tests/specs/req-018-homepage.sh`
+
