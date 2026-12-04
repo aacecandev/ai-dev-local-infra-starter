@@ -155,11 +155,11 @@ All requirements use EARS syntax with brackets. Template:
 - **Requirement:** When [the environment is brought up], the system shall [provide a JupyterLab notebook that runs EDA and data visualization on the Titanic data in `datasets-db` and trains a model with code importable by a training flow]
 - **Rationale:** Explore and train interactively first; the same training code is promoted to a Prefect flow with MLflow later (steps 2 and 3).
 - **Acceptance Criteria:**
-  1. `titanic.ipynb` and `titanic_model.py` are in the JupyterLab home after `up`; an existing copy is not overwritten.
-  2. The notebook reads `titanic.original` and `titanic.synthetic` from `datasets-db` as `jupyter`, shows EDA (shape, types, missing values, survival rates) and plots, writes engineered features to schema `features`, trains a model through `titanic_model.py` and reports its test metrics. (updated 2026-12-04, T-043)
+  1. `titanic.ipynb`, `titanic_eda.py` and `titanic_model.py` are in the JupyterLab home after `up`; an existing copy is not overwritten.
+  2. The notebook reads `titanic.original` and `titanic.synthetic` from `datasets-db` as `jupyter`, cleans them with `titanic_eda.py` (duplicates, invalid target or class, impossible values, imputation; same rules for synthetic rows), shows EDA (shape, types, missing values, survival rates) and plots, writes engineered features to schema `features`, trains a model through `titanic_model.py` and reports its test metrics. (updated 2026-12-04, T-043)
   3. The trained model is saved under the JupyterLab home (until MLflow exists).
-  4. `titanic_model.py` has no notebook or cluster dependency (DataFrame in, fitted model and metrics out), so a flow can import it unchanged.
+  4. `titanic_eda.py` (cleaning) and `titanic_model.py` (training) have no notebook or cluster dependency (DataFrame in, DataFrame or fitted model and metrics out), so a flow can import them unchanged. (updated 2026-12-04, T-044)
 - **Priority:** ADVANCED
 - **Depends on:** REQ-012
-- **Tests:** `tests/specs/req-013-titanic-notebook.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`
+- **Tests:** `tests/specs/req-013-titanic-notebook.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`, `kubernetes/apps/jupyter/notebooks/test_titanic_eda.py`
 

@@ -7,6 +7,7 @@ Branch `feature/REQ-012-datasets-db`; delivery `ask-on-risk`; runner `./scripts/
 - **S1** (step 1) "Postgres `datasets-db` + flow `titanic-load-db`": tables `titanic.original` and `titanic.synthetic` (with `seed`, `run_id`). One source for the rest ("other applications too, but I don't know which ones").
 - **S2** The load is idempotent: `titanic.original` is replaced in one transaction; each synthetic file is loaded once (keyed by its S3 key). It runs by hand and after `titanic-ingest` and `titanic-synthetic`, so the database follows the bucket.
 - **S3** Credentials generated in OpenBao by tofu; the Prefect worker writes `titanic` as the database owner; JupyterLab "must have read access to the raw data, and write access to a different table (or is it a schema?) where it can do, for example, feature engineering for a feature store": role `jupyter` reads `titanic` and owns schema `features`; role `reader` (assumption: kept for the unknown other apps) reads both. All read with hvac, never from the pod environment. (rewritten 2026-12-04, L5)
+- **S8** (translated) "The notebook is missing the dataset cleaning. And you have to put the notebook code (the cleaning code) in a file titanic_eda.py": `titanic_eda.clean()` with the cleaning rules; the notebook calls it on real and synthetic rows.
 - **S7** "Jupyter must no longer have S3 access, only Prefect, to load the data": no RustFS user, S3 keys or S3 settings for JupyterLab.
 - **S4** (between step 1 and step 2) "a Jupyter notebook, one file, that must be loaded when the environment comes up. This notebook will do EDA and data visualization and train the model. First it keeps the model locally, and once we have MLflow, it will store it there."
 - **S5** "That training code is what must be promoted to step 3": training lives in an importable module next to the notebook, so the step 3 flow reuses it unchanged.
@@ -20,7 +21,8 @@ Branch `feature/REQ-012-datasets-db`; delivery `ask-on-risk`; runner `./scripts/
 | T-040 | S1, S2 | Flow `titanic-load-db` (+ seed/run metadata on synthetic objects), chained after ingest and synthetic; tests against a real Postgres | inline | done | see L3 |
 | T-041 | S4, S5, S6 | Notebook `titanic.ipynb` + module `titanic_model.py`, loaded on Jupyter start; reads `datasets-db`; saves the model locally | inline | done | see L4 |
 | T-043 | S3, S7 | Remove JupyterLab S3 access; role `jupyter` + schema `features`; notebook writes features | inline | done | see L7 |
-| T-042 | S1-S7 | Live check on a new cluster | inline | pending | |
+| T-044 | S4, S5, S8 | Cleaning step in the notebook; its code in `titanic_eda.py` (seeded and tested like `titanic_model.py`) | inline | done | see L9 |
+| T-042 | S1-S8 | Live check on a new cluster | inline | pending | |
 
 ## Log
 
@@ -33,3 +35,5 @@ Branch `feature/REQ-012-datasets-db`; delivery `ask-on-risk`; runner `./scripts/
 
 - **L7** T-043: spec tests RED (req-004 3, req-003 2, req-009 2, req-012 10 FAIL) then GREEN; grant test against PostgreSQL (jupyter reads titanic, cannot INSERT/UPDATE/CREATE there, creates and writes features.passenger; reader reads features but cannot write; app cannot create in features). Notebook executed in the scipy image against a TLS Postgres bootstrapped with the SQL taken from the manifest, as `jupyter`: features.passenger 891 rows, 4 figures, same metrics; `jupyter` gets "permission denied" deleting titanic.original. All user quotes in odd/ and specs/ translated to English. Suite 466 ok.
 - **L8** Native review of T-043 (lineage from base 7e173cbc): consent declined by the user; T-043 checked by its own tests only.
+- **L9** (2026-12-04, translated) "The notebook is missing the dataset cleaning. And you have to put the notebook code (the cleaning code) in a file titanic_eda.py". T-044: `titanic_eda.py` (`clean()`, `missing_values()`), 9 tests RED (module missing) then GREEN; on the real data: 15 fares of 0 to missing, 177 ages, 15 fares and 2 ports imputed, no rows dropped. Notebook (25 cells) executed in the scipy image against the TLS Postgres as `jupyter`: cleaning report for real and synthetic, only `cabin` missing after cleaning, 4 figures, real→real accuracy 0.810 / ROC AUC 0.849, synthetic→real 0.754 / 0.812.
+

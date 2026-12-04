@@ -6,12 +6,13 @@ resources:
   - secrets.yaml
   - local-ca.yaml
   - deployment.yaml
-# REQ-013: notebook and training module, copied into the home by the init container
+# REQ-013: notebook, cleaning/EDA module and training module, copied into the home by the init container
 # seed-notebooks (only when absent). Hash suffix: a change rolls the pod.
 configMapGenerator:
   - name: jupyter-notebooks
     namespace: jupyter
     files:
       - notebooks/titanic.ipynb
+      - notebooks/titanic_eda.py
       - notebooks/titanic_model.py
 

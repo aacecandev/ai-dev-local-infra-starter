@@ -18,7 +18,7 @@ dep="$(doc Deployment jupyter)"
 # --- criterion 1: in the home after up, never overwritten -----------------------------------
 seed="$(grep -A6 "name: seed-notebooks" -B6 <<<"$dep" | tr -s " \n" " ")"
 # shellcheck disable=SC2016 # literal $f, as written in the manifest
-if grep -qF '[ -e /home/jovyan/titanic/$f ] || cp /notebooks/$f /home/jovyan/titanic/$f' <<<"$seed"; then
+if grep -qF 'for f in titanic.ipynb titanic_eda.py titanic_model.py; do [ -e /home/jovyan/titanic/$f ] || cp /notebooks/$f /home/jovyan/titanic/$f' <<<"$seed"; then
   ok "init container copies only missing files"
 else no "init container copies only missing files"; fi
 hasnt "$seed" "cp -n" "no cp -n (its exit status differs between coreutils versions)"
@@ -26,12 +26,15 @@ has "$dep" "name: jupyter-notebooks-[a-z0-9]+$" "notebooks ConfigMap mounted (ha
 cm="$(awk 'BEGIN{RS="---"} /kind: ConfigMap/ && /name: jupyter-notebooks-/' <<<"$out")"
 has "$cm" "titanic.ipynb:" "ConfigMap carries the notebook"
 has "$cm" "titanic_model.py:" "ConfigMap carries the training module"
+has "$cm" "titanic_eda.py:" "ConfigMap carries the cleaning module"
 
 # --- criterion 2, 3: what the notebook does -------------------------------------------------
 src="$(cat $nb/titanic.ipynb)"
 has "$src" "DATASETS_DB_CREDENTIALS_PATH" "notebook reads its database credentials from OpenBao"
 has "$src" "FROM titanic.original" "notebook reads the real data"
 has "$src" "FROM titanic.synthetic" "notebook reads the synthetic data"
+has "$src" "eda.clean\\(raw_real\\)" "notebook cleans the real data with titanic_eda"
+has "$src" "eda.clean\\(raw_synthetic\\)" "notebook cleans the synthetic data the same way"
 has "$src" "sns\\." "notebook plots with seaborn"
 has "$src" "tm.train\\(" "notebook trains through titanic_model"
 has "$src" "tm.save\\(" "notebook saves the model locally"
@@ -40,13 +43,13 @@ if mise exec -- uv run -q --no-project --with nbformat python -c \
   ok "notebook is valid nbformat"
 else no "notebook is valid nbformat"; fi
 
-# --- criteria 2-4: training module, with the versions of the JupyterLab image ---------------
+# --- criteria 2-4: cleaning and training modules, with the versions of the JupyterLab image ---------------
 if log="$(cd $nb && PYTHONDONTWRITEBYTECODE=1 mise exec -- uv run -q --no-project --python 3.13 \
   --with scikit-learn==1.9.1 --with pandas==3.1.1 --with joblib==1.6.0 --with pytest \
   python -m pytest -q -p no:cacheprovider 2>&1)"; then
-  ok "titanic_model tests pass"
+  ok "titanic_eda and titanic_model tests pass"
 else
-  no "titanic_model tests pass"
+  no "titanic_eda and titanic_model tests pass"
   tail -20 <<<"$log"
 fi
 exit $fail
