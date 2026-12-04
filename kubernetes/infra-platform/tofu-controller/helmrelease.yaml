@@ -1,0 +1,22 @@
+---
+# REQ-010 / T-028 — tofu-controller: runs the OpenTofu modules that generate platform
+# credentials in OpenBao. Every Terraform object and its runner (ServiceAccount tf-runner,
+# OpenBao role tofu-runner) live in flux-system; the modules sit next to their apps.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tofu-controller
+  namespace: flux-system
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: tofu-controller
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    # No AWS here.
+    awsPackage:
+      install: false
