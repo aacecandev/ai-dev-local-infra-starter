@@ -42,7 +42,7 @@ has "$(doc Password rustfs-admin)" "- accesskey" "root generator creates accessk
 has "$(doc ExternalSecret rustfs-admin)" "refreshPolicy: CreatedOnce" "root credentials generated once"
 js="$(doc ExternalSecret rustfs-jupyter)"
 has "$js" "refreshPolicy: CreatedOnce" "jupyter credentials generated once"
-has "$js" 'accesskey: jupyter' "jupyter access key is the user name"
+has "$js" 'accesskey: [a-z0-9-]{8,}$' "jupyter access key has at least 8 characters (RustFS minimum)"
 ps="$(doc PushSecret rustfs-admin)"
 has "$ps" "remoteKey: platform/rustfs/admin" "admin credentials copied to OpenBao (new entry; platform/rustfs/root held the RUSTFS_* keys)"
 has "$(doc PushSecret rustfs-jupyter)" "remoteKey: platform/rustfs/jupyter" "jupyter credentials copied to OpenBao"
