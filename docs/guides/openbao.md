@@ -118,6 +118,18 @@ There is no root token. Log in as `admin` (password in `.secrets/openbao-admin-p
 with `userpass`, as in check 3. The `admin` policy can do everything, including creating new
 policies and roles.
 
+### Credentials per URL
+
+Run these inside the pod after `bao login -method=userpass username=admin` (check 3 above):
+
+| URL | Credentials |
+| --- | --- |
+| `https://bao.ai.local.test` | User `admin`; password: `(cd .secrets && sops decrypt --input-type json --output-type binary openbao-admin-password.sops)` (on the host) |
+| `https://gitea.ai.local.test` | `bao kv get secret/platform/gitea/admin` |
+| `https://jupyter.ai.local.test` | `bao kv get -field=token secret/platform/jupyter/token` |
+| `https://rustfs.ai.local.test/rustfs/console/` | `bao kv get secret/platform/rustfs/admin` (`accesskey` / `secretkey`) |
+| `https://s3.ai.local.test` | `bao kv get secret/platform/rustfs/admin` (admin) or `bao kv get secret/platform/rustfs/jupyter` |
+
 ## Changing the secrets
 
 | Change | What to do |
