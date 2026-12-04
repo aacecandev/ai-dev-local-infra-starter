@@ -1,0 +1,32 @@
+---
+# REQ-004 / T-016 — RustFS Operator: runs RustFS as Tenant objects and provisions their
+# policies, users and buckets (the Tenant lives in platform-config/rustfs).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: rustfs-operator
+  namespace: rustfs-system
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: rustfs-operator
+      version: 0.0.9
+      sourceRef:
+        kind: HelmRepository
+        name: rustfs-operator
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    # STS needs a TLS certificate for in-cluster Service names; the local CA only signs
+    # ai.local.test. Clients use access keys instead.
+    sts:
+      enabled: false
+    # The operator's own management UI; the RustFS console is at rustfs.ai.local.test.
+    console:
+      enabled: false
+    # No Grafana in this cluster.
+    dashboard:
+      enabled: false

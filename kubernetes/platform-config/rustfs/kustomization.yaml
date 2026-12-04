@@ -4,7 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - root-credentials.yaml
-  - helmrepository.yaml
-  - helmrelease.yaml
+  - tenant.yaml
+  - jupyter-credentials.yaml
   - httproutes.yaml
   - pushsecret.yaml

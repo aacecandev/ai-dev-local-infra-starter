@@ -7,3 +7,4 @@ resources:
   - external-secrets
   - cert-manager
   - cloudnative-pg
+  - rustfs-operator
