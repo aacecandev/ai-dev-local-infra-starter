@@ -16,7 +16,7 @@ out="$(mise exec -- kubectl kustomize kubernetes/apps)"
 dep="$(doc Deployment jupyter)"
 
 # --- criterion 1: in the home after up, never overwritten -----------------------------------
-seed="$(grep -A6 "name: seed-notebooks" -B6 <<<"$dep" | tr -s " \n" " ")"
+seed="$(grep -A6 "name: seed-notebooks" -B12 <<<"$dep" | tr -s " \n" " ")"
 # shellcheck disable=SC2016 # literal $f, as written in the manifest
 if grep -qF 'for f in titanic.ipynb titanic_eda.py titanic_model.py; do [ -e /home/jovyan/titanic/$f ] || cp /notebooks/$f /home/jovyan/titanic/$f' <<<"$seed"; then
   ok "init container copies only missing files"
