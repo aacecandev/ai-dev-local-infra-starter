@@ -1,0 +1,28 @@
+# REQ-011 — dependencies of the Titanic flows. `uv lock` pins every transitive package with
+# hashes; torch comes only from the CPU index (explicit), everything else only from PyPI.
+# Regenerate requirements.txt (installed by the worker init container) after a change:
+#   uv lock && uv export --frozen --no-dev --no-emit-project -o requirements.txt
+[project]
+name = "prefect-flows"
+version = "0.1.0"
+requires-python = "==3.11.*"
+dependencies = [
+  "boto3==1.44.18",
+  "hvac==2.4.0",
+  "sdv==2.2.0",
+  "torch",
+]
+
+[dependency-groups]
+dev = ["prefect==3.9.6", "pytest"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

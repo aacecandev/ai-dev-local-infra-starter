@@ -120,7 +120,7 @@ def synthesize(s3, num_rows: int = DEFAULT_ROWS, generate=gaussian_copula, now=N
     body = s3.get_object(Bucket=BUCKET, Key=ORIGINAL_KEY)["Body"].read()
     real = pd.read_csv(io.BytesIO(body))
     synthetic, score = generate(real, num_rows)
-    stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
+    stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%S%fZ")
     key = f"{SYNTHETIC_PREFIX}titanic_synthetic_{stamp}.csv"
     s3.put_object(
         Bucket=BUCKET,

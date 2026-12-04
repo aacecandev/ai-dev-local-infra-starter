@@ -8,6 +8,7 @@ import time
 from prefect import flow
 from prefect.client.orchestration import get_client
 from prefect.deployments import run_deployment
+from prefect.exceptions import ObjectNotFound
 
 SOURCE = "/opt/flows"
 POOL = "local"
@@ -17,7 +18,7 @@ async def pool_exists() -> bool:
     async with get_client() as client:
         try:
             await client.read_work_pool(POOL)
-        except Exception:  # noqa: BLE001 - not created yet by the worker
+        except ObjectNotFound:  # created by the worker on its first start
             return False
     return True
 

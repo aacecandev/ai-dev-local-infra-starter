@@ -89,7 +89,7 @@ def test_req_011_synthetic_writes_timestamped_csv():
 
     now = datetime(2026, 12, 4, 10, 30, 0, tzinfo=UTC)
     key, score = titanic.synthesize(s3, num_rows=5, generate=generate, now=now)
-    assert key == "titanic/synthetic/titanic_synthetic_20261204T103000Z.csv"
+    assert key == "titanic/synthetic/titanic_synthetic_20261204T103000000000Z.csv"
     assert score == 0.9
     assert seen == {"rows": 5, "cols": ["PassengerId", "Survived", "Pclass"]}
     written = pd.read_csv(io.BytesIO(s3.objects[("datasets", key)]))
