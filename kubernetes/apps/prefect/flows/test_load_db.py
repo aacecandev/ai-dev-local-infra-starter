@@ -29,10 +29,14 @@ BOOTSTRAP = [
 ]
 POST_INIT = [
     "CREATE ROLE reader LOGIN PASSWORD 'reader'",
+    "CREATE ROLE jupyter LOGIN PASSWORD 'jupyter'",
     "CREATE SCHEMA titanic AUTHORIZATION app",
-    "GRANT CONNECT ON DATABASE datasets TO reader",
-    "GRANT USAGE ON SCHEMA titanic TO reader",
-    "ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA titanic GRANT SELECT ON TABLES TO reader",
+    "CREATE SCHEMA features AUTHORIZATION jupyter",
+    "GRANT CONNECT ON DATABASE datasets TO jupyter, reader",
+    "GRANT USAGE ON SCHEMA titanic TO jupyter, reader",
+    "GRANT USAGE ON SCHEMA features TO reader",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA titanic GRANT SELECT ON TABLES TO jupyter, reader",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE jupyter IN SCHEMA features GRANT SELECT ON TABLES TO reader",
 ]
 
 
@@ -77,6 +81,7 @@ def pg():
         yield {
             "owner": f"{base} user=app password=app",
             "reader": f"{base} user=reader password=reader",
+            "jupyter": f"{base} user=jupyter password=jupyter",
         }
     finally:
         subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
@@ -88,6 +93,8 @@ def owner(pg):
         conn.execute(
             "DROP TABLE IF EXISTS titanic.synthetic, titanic.original, titanic.loads"
         )
+        with psycopg.connect(pg["jupyter"], autocommit=True) as jupyter:
+            jupyter.execute("DROP TABLE IF EXISTS features.passenger")
         yield conn
 
 
@@ -202,3 +209,39 @@ def test_req_012_reader_can_select_but_not_write(pg, owner):
         ):
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 reader.execute(sql)
+
+
+def test_req_004_jupyter_reads_raw_and_owns_features(pg, owner):
+    """T-043: jupyter reads titanic, cannot write it, and does feature engineering in features."""
+    load(FakeS3({"titanic/titanic.csv": (ORIGINAL, {})}), owner)
+    with psycopg.connect(pg["jupyter"], autocommit=True) as jupyter:
+        assert (
+            jupyter.execute("SELECT count(*) FROM titanic.original").fetchone()[0] == 3
+        )
+        for sql in (
+            "INSERT INTO titanic.original (passenger_id) VALUES (99)",
+            "UPDATE titanic.original SET age = 1",
+            "CREATE TABLE titanic.x (a int)",
+        ):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                jupyter.execute(sql)
+        jupyter.execute(
+            "CREATE TABLE features.passenger AS"
+            " SELECT passenger_id, sib_sp + parch + 1 AS family_size FROM titanic.original"
+        )
+        jupyter.execute("INSERT INTO features.passenger VALUES (100, 1)")
+        assert (
+            jupyter.execute("SELECT count(*) FROM features.passenger").fetchone()[0]
+            == 4
+        )
+    with psycopg.connect(pg["reader"], autocommit=True) as reader:
+        assert (
+            reader.execute("SELECT count(*) FROM features.passenger").fetchone()[0] == 4
+        )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            reader.execute("INSERT INTO features.passenger VALUES (101, 1)")
+    with (
+        psycopg.connect(pg["owner"], autocommit=True) as app,
+        pytest.raises(psycopg.errors.InsufficientPrivilege),
+    ):
+        app.execute("CREATE TABLE features.y (a int)")

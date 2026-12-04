@@ -48,16 +48,9 @@ Run it again with `--param seed=463246438` (and the same `num_rows`) to get the 
 
 ## Read the data from JupyterLab
 
-The RustFS user `jupyter` has the same `datasets-rw` policy, so a notebook reads both files with
-the S3 client it already has (see "Notebooks" in [vm-infrastructure.md](vm-infrastructure.md)):
-
-```python
-import pandas as pd
-
-real = pd.read_csv(s3.get_object(Bucket="datasets", Key="titanic/titanic.csv")["Body"])
-keys = [o["Key"] for o in s3.list_objects_v2(Bucket="datasets", Prefix="titanic/synthetic/")["Contents"]]
-synthetic = pd.read_csv(s3.get_object(Bucket="datasets", Key=sorted(keys)[-1])["Body"])
-```
+JupyterLab has no S3 access: `titanic-load-db` copies every object into the database `datasets`,
+and notebooks read it there ([datasets-db.md](datasets-db.md#query-from-jupyterlab)). The
+Titanic notebook (`~/titanic/titanic.ipynb`) does it for you.
 
 ## Change a flow
 

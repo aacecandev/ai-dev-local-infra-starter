@@ -95,22 +95,16 @@ spec:
             - {name: GIT_CONFIG_VALUE_1, value: jupyter}
             - {name: GIT_CONFIG_KEY_2, value: user.email}
             - {name: GIT_CONFIG_VALUE_2, value: jupyter@ai.local.test}
-            # T-019, T-034: RustFS bucket datasets. Endpoint settings are standard AWS variables; the
-            # keys of the RustFS user jupyter stay in OpenBao and are read with hvac (role jupyter).
-            - {name: S3_CREDENTIALS_PATH, value: platform/rustfs/jupyter}
-            - {name: AWS_ENDPOINT_URL, value: https://s3.ai.local.test}
-            - {name: AWS_REGION, value: us-east-1}
-            - {name: AWS_CA_BUNDLE, value: /ca/bundle.pem}
-            - {name: AWS_CONFIG_FILE, value: /etc/aws/config}
             # T-020: OpenBao, read-only on secret/jupyter/* (hvac and the bao/vault CLI read VAULT_ADDR).
             - {name: VAULT_ADDR, value: https://bao.ai.local.test}
             - {name: VAULT_CACERT, value: /ca/bundle.pem}
             - {name: VAULT_ROLE, value: jupyter}
             - {name: VAULT_K8S_TOKEN_PATH, value: /var/run/secrets/openbao/token}
-            # REQ-012: datasets-db as the read-only role reader; the password stays in OpenBao.
+            # REQ-012, REQ-004 / T-043: datasets-db as role jupyter (reads titanic, owns features); no
+            # S3 access. The password stays in OpenBao.
             - {name: DATASETS_DB_HOST, value: datasets-db-rw.datasets.svc}
             - {name: DATASETS_DB_NAME, value: datasets}
-            - {name: DATASETS_DB_CREDENTIALS_PATH, value: platform/datasets-db/reader}
+            - {name: DATASETS_DB_CREDENTIALS_PATH, value: platform/datasets-db/jupyter}
           securityContext: *restricted
           readinessProbe:
             httpGet: {path: /api, port: http}
@@ -119,7 +113,6 @@ spec:
             - {name: home, mountPath: /home/jovyan}
             - {name: ca, mountPath: /ca, readOnly: true}
             - {name: git, mountPath: /secrets/git, readOnly: true}
-            - {name: aws-config, mountPath: /etc/aws, readOnly: true}
             - {name: openbao-token, mountPath: /var/run/secrets/openbao, readOnly: true}
       volumes:
         - name: openbao-token
@@ -128,9 +121,6 @@ spec:
               - serviceAccountToken:
                   path: token
                   expirationSeconds: 3600
-        - name: aws-config
-          configMap:
-            name: jupyter-aws-config
         - name: notebooks
           configMap:
             name: jupyter-notebooks

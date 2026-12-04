@@ -50,13 +50,13 @@ Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Ea
 | RustFS | infra-platform | S3 object storage; data bucket | REQ-003, REQ-004 |
 | Gitea | apps | Git hosting; Postgres via CNPG | REQ-003, REQ-006 |
 | JupyterLab | apps | Single-user notebooks with S3, OpenBao, Gitea and GPU access | REQ-003..007 |
-| datasets-db | apps | PostgreSQL (CNPG) `datasets`: Titanic tables loaded by Prefect; read-only role `reader` for JupyterLab and other apps | REQ-012 |
+| datasets-db | apps | PostgreSQL (CNPG) `datasets`: raw Titanic tables (`titanic`) loaded by Prefect; role `jupyter` reads them and owns `features`; read-only `reader` for other apps | REQ-012 |
 | Prefect | apps | Flow orchestration: server (CNPG Postgres, basic auth) + process worker; Titanic ingest and manual SDV synthetic flows | REQ-011 |
 
 ## Data Model
 | Data | Store | Notes |
 |------|-------|-------|
-| Datasets and artifacts | RustFS bucket `datasets` | Accessed from Jupyter and Prefect flows via S3 SDK; `titanic/titanic.csv` and `titanic/synthetic/` (REQ-011) |
+| Datasets and artifacts | RustFS bucket `datasets` | Written and read only by the Prefect flows (S3 SDK); JupyterLab has no S3 access (REQ-004); `titanic/titanic.csv` and `titanic/synthetic/` (REQ-011) |
 | Git repositories | Gitea (PVC) + CNPG Postgres | |
 | Secrets | OpenBao (PVC) | Static unseal key and CA in `.secrets/` (host) and in a Talos inline Secret; no root token is kept |
 | Notebooks | Jupyter PVC | `~/titanic/` seeded from `kubernetes/apps/jupyter/notebooks` on start, never overwritten; local model `~/titanic/models/` until MLflow (REQ-013) |
@@ -101,3 +101,4 @@ All endpoints are HTTPS only, terminated at the Gateway with a wildcard certific
 | 2026-12-04 | REQ-011: Prefect (over a plain Job, DVC or Airflow) for the Titanic flows, with a UI and run history. Process worker: flow runs execute in its pod, whose ServiceAccount `prefect-worker` is the OpenBao identity (role `prefect`, reads only `platform/rustfs/prefect`). Flow code in a ConfigMap; deps hash-locked (`flows/uv.lock`) and installed by an init container into an emptyDir, since the repo has no image registry. Synthetic data: SDV GaussianCopula; `seed` empty draws a random one, a given seed reproduces a run. Policy and role stay in the OpenBao self-init (not tofu) so `tofu-runner` never gets policy-writing rights | Orchestrator with UI; least privilege |
 | 2026-12-04 | REQ-012: shared PostgreSQL `datasets-db` (over DuckDB in notebooks) because consumers beyond JupyterLab are expected. Owner `app` loads, role `reader` only SELECTs (default privileges from `postInitApplicationSQL`; `reader` gets LOGIN through `managed.roles`). The load is chained after ingest and synthetic and keyed by the S3 object (`titanic.loads`), so it is idempotent | Single SQL source; least privilege |
 | 2026-12-04 | REQ-013: the notebook ships from Git in a ConfigMap and an init container copies it with `cp -n` (fresh environments get it, user edits survive restarts). Training code lives in `titanic_model.py` (DataFrame in, fitted pipeline and metrics out, no cluster imports) so the step 3 training flow promotes it unchanged | Interactive first, same code in production |
+| 2026-12-04 | REQ-004 changed (T-043): JupyterLab loses its S3 access (RustFS user, keys, S3 settings); only Prefect loads data. Notebooks read raw data in schema `titanic` and write derived data in schema `features` (a schema, not a table, so JupyterLab can create any number of feature tables without touching the raw ones), as role `jupyter`; `reader` stays for other apps | One writer per layer: Prefect for raw, JupyterLab for features |
