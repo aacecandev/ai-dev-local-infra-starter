@@ -83,4 +83,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-076 | REQ-028 | `titanic-load-db` rebuilds `titanic.joined` and starts `titanic-train` when it changed; tests | T-075 | done | |
 | T-077 | REQ-028 | Fixed real test split; `titanic-train` and the notebook train on `joined`; promotion by ROC AUC on real test rows; tests; docs | T-076 | done | |
 | T-078 | REQ-028 | `mise run titanic:synthetic [rows] [seed]`; docs | T-077 | done | |
-| T-079 | REQ-028 | Live check on a new cluster | T-078 | pending | |
+| T-079 | REQ-028 | Live check on a new cluster | T-078 | done | |
