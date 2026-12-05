@@ -47,6 +47,7 @@ has "$wf" "runs-on: kaniko" "builds in a kaniko job pod"
 has "$wf" "harbor.ai.local.test/mlops/" "pushes to the Harbor project mlops"
 has "$wf" "provenance: \"false\"" "plain image, no provenance index"
 hasnt "$wf" "skip-tls-verify|insecure" "TLS verification stays on"
+has "$(cat images/hello/Dockerfile 2>/dev/null)" "^FROM [^ ]+@sha256:" "test image images/hello with a pinned base (T-065)"
 
 # --- criterion 3: Harbor project and robot --------------------------------------------------
 tf="$(cat kubernetes/apps/harbor/tofu-ci/main.tf)"
