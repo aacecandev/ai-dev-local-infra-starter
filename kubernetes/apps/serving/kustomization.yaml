@@ -1,0 +1,11 @@
+---
+# REQ-025 — inference API for the Titanic champion, deployed by image automation in the cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - credentials.yaml
+  - ca.yaml
+  - image.yaml
+  - resourceset.yaml
+  - httproute.yaml

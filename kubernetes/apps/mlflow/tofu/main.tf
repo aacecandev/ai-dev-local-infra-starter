@@ -1,4 +1,4 @@
-# REQ-014 / T-045 — MLflow credentials (database owner, admin, users jupyter and prefect, Flask secret key),
+# REQ-014 / T-045 — MLflow credentials (database owner, admin, users jupyter, prefect and serving, Flask secret key),
 # generated here and stored only in OpenBao (REQ-010). Rotate by incrementing
 # data_json_wo_version, then (docs/guides/mlflow.md, "Rotate credentials"):
 # - jupyter: delete the mlflow-users Job; Flux recreates it and it sets the new password;
@@ -85,6 +85,22 @@ resource "vault_kv_secret_v2" "prefect" {
   data_json_wo = jsonencode({
     username = "prefect"
     password = ephemeral.random_password.prefect.result
+  })
+  data_json_wo_version = 1
+}
+
+ephemeral "random_password" "serving" {
+  length  = 32
+  special = false
+}
+
+# MLflow user serving (inference API, REQ-025): no grant, it reads through the default READ.
+resource "vault_kv_secret_v2" "serving" {
+  mount = "secret"
+  name  = "platform/mlflow/serving"
+  data_json_wo = jsonencode({
+    username = "serving"
+    password = ephemeral.random_password.serving.result
   })
   data_json_wo_version = 1
 }

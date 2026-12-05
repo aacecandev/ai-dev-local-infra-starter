@@ -146,6 +146,7 @@ Run these inside the pod after `bao login -method=userpass username=admin` (chec
 | `https://prefect.ai.local.test` | `bao kv get secret/platform/prefect/admin` (`username` / `password`) |
 | `https://mlflow.ai.local.test` | Admin: `bao kv get secret/platform/mlflow/admin`; JupyterLab's user: `bao kv get secret/platform/mlflow/jupyter` |
 | `https://harbor.ai.local.test` | `bao kv get secret/platform/harbor/admin` (`username` / `password`) |
+| `https://serving.ai.local.test` | None: the inference API has no authentication on the local network (REQ-025) |
 | `https://flux.ai.local.test` | None: read-only and anonymous (REQ-015) |
 | `https://home.ai.local.test` | None: Homepage only links the services above (REQ-018) |
 | `datasets-db-rw.datasets.svc:5432` (in-cluster only, database `datasets`) | JupyterLab: `bao kv get secret/platform/datasets-db/jupyter`; read-only: `.../datasets-db/reader`; owner: `.../datasets-db/owner` |
@@ -235,6 +236,7 @@ flowchart LR
 | `platform/mlflow/db` (`username`, `password`) | `mlflow` (`apps/mlflow/tofu`) | CNPG `bootstrap.initdb.secret` and MLflow backend and auth databases (`mlflow-db-credentials`) |
 | `platform/mlflow/admin` (`username`, `password`) | `mlflow` | MLflow admin (`mlflow-admin`): UI, `mlflow-users` Job |
 | `platform/mlflow/jupyter` (`username`, `password`) | `mlflow` | MLflow user `jupyter`: `mlflow-users` Job (`mlflow-jupyter`), JupyterLab with hvac (role `jupyter`) |
+| `platform/mlflow/serving` (`username`, `password`) | `mlflow` | MLflow user `serving` (no grant, default READ): `mlflow-users` Job (`mlflow-serving`), inference API (`mlflow-serving` in namespace `serving`) (REQ-025) |
 | `platform/mlflow/flask` (`secretKey`) | `mlflow` | MLflow Flask secret key (`mlflow-flask`, chart `valuesFrom`) |
 | `platform/rustfs/mlflow` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-mlflow`), MLflow artifacts (`mlflow-s3`) |
 | `platform/harbor/db` (`username`, `password`) | `harbor` (`apps/harbor/tofu`) | CNPG `bootstrap.initdb.secret` and Harbor database `registry` (`harbor-db-credentials`) |
@@ -242,6 +244,7 @@ flowchart LR
 | `platform/harbor/internal` (`secretKey`, `secret`, `CSRF_KEY`, `JOBSERVICE_SECRET`, `REGISTRY_HTTP_SECRET`) | `harbor` | Harbor encryption key and service secrets (`harbor-internal`) |
 | `platform/harbor/registry` (`REGISTRY_PASSWD`, `REGISTRY_HTPASSWD`) | `harbor` | Registry user of Harbor core and jobservice (`harbor-registry-credentials`) |
 | `platform/harbor/ci-robot` (`username`, `password`) | `harbor-ci` (`apps/harbor/tofu-ci`) | Harbor robot of the release pipeline (REQ-024); also Gitea org `mlops` secret `HARBOR_PASSWORD` (the password stays in that module's encrypted state, the Gitea provider has no write-only attribute) |
+| `platform/harbor/pull-robot` (`username`, `password`) | `harbor-ci` | Harbor robot `cluster-pull` (pull only, project `mlops`): pods and the tag lookup in namespace `serving` (`harbor-pull`) (REQ-025) |
 | `platform/rustfs/harbor` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-harbor`), Harbor image and chart storage (`harbor-s3`) |
 | `platform/datasets-db/reader` (`username`, `password`) | `datasets-db` | CNPG managed role `reader` (`datasets-db-reader`); for other applications, no policy reads it yet |
 

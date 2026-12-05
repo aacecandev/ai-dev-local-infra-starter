@@ -31,3 +31,6 @@
     - MLflow:
         href: https://mlflow.ai.local.test
         description: Experiments and model registry
+    - Titanic API:
+        href: https://serving.ai.local.test
+        description: Survival predictions from the champion model

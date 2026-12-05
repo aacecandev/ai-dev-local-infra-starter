@@ -170,3 +170,9 @@ def test_keeps_serving_when_a_reload_fails(tracking, monkeypatch):
         assert c.get("/healthz").status_code == 200
         assert c.get("/model").json()["version"] == v1
         assert c.post("/predict", json={"passengers": [PASSENGER]}).status_code == 200
+
+
+def test_root_leads_to_the_docs(tracking):
+    with api() as c:
+        r = c.get("/", follow_redirects=False)
+        assert r.status_code == 307 and r.headers["location"] == "/docs"

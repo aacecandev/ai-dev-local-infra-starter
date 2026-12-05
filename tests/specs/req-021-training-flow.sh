@@ -26,7 +26,7 @@ if [[ ! -e kubernetes/apps/jupyter/notebooks/titanic_model.py ]]; then ok "no se
 has "$(cat kubernetes/apps/mlflow/tofu/main.tf)" 'name *= "platform/mlflow/prefect"' "tofu writes platform/mlflow/prefect"
 has "$(doc ExternalSecret mlflow-prefect)" "key: platform/mlflow/prefect" "mlflow-prefect from OpenBao"
 job="$(doc Job mlflow-users)"
-has "$(grep -A1 'name: MLFLOW_USERS' <<<"$job")" "value: jupyter prefect$" "users Job creates jupyter and prefect"
+has "$(grep -A1 'name: MLFLOW_USERS' <<<"$job")" "value: jupyter prefect( |$)" "users Job creates jupyter and prefect"
 has "$(grep -A1 'name: MLFLOW_MODELS' <<<"$job")" "value: titanic-survival$" "users Job creates titanic-survival"
 has "$(grep -A1 'name: MLFLOW_MODEL_EDITORS' <<<"$job")" "value: jupyter prefect$" "both clients can add versions"
 pol="$(sed -n '/initialize "prefect"/,/^          }$/p' kubernetes/infra-platform/openbao/helmrelease.yaml)"

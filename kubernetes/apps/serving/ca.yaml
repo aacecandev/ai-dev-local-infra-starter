@@ -1,0 +1,19 @@
+---
+# REQ-025 / T-068 — only used for its `ca.crt`: Flux's tag lookup trusts harbor.ai.local.test
+# with it (image.yaml, certSecretRef).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: serving-ca
+  namespace: serving
+spec:
+  secretName: serving-ca
+  dnsNames:
+    - serving-ca.ai.local.test
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  duration: 2160h
+  issuerRef:
+    kind: ClusterIssuer
+    name: openbao

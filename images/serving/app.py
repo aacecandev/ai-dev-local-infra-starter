@@ -22,6 +22,7 @@ import mlflow
 import mlflow.sklearn
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, BeforeValidator, Field
 
 log = logging.getLogger("serving")
@@ -126,6 +127,11 @@ def create_app(reload_seconds: float | None = None) -> FastAPI:
         if model is None:
             raise HTTPException(503, f"no {champion.name}@{champion.alias} loaded yet")
         return model, version, run_id
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        """Homepage links the bare host: send people to the interactive docs."""
+        return RedirectResponse("/docs")
 
     @app.get("/healthz")
     def healthz(request: Request) -> dict:
