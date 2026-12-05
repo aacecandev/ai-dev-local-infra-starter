@@ -216,3 +216,10 @@
 **Spec Updated:** REQ-026, REQ-027
 **Commit:** d26a067 (branch `feature/REQ-026-monitoring`)
 
+## 2026-12-05 - REQ-028 Training on original + synthetic data, evaluated on real passengers
+**H:** Close the loop: `titanic-load-db` builds `titanic.joined` (original + synthetic), the flow and the notebook train on it, a mise task triggers the synthetic generation; evaluate only on real passengers; make SDV produce more realistic data.
+**AI:** Compared four generators over 5 seeds (report `docs/experiments/2026-12-05-synthesizers.md`): TVAE on the cleaned features is the most realistic and useful (quality 0.836, TSTR ROC AUC 0.819; CTGAN looks realistic but trains a model worse than chance); mixing synthetic rows never beats real-only beyond noise. `titanic.joined` rebuilt atomically by every load that brings rows; training tests on a fixed 20 % of the real passengers and promotes only when that score improves (or the real data changed); `mise run titanic:synthetic`. Live: 712 synthetic rows -> joined 1603 -> v2 ROC AUC 0.8466 < 0.8492, champion kept; notebook ran on joined.
+**Result:** ✅
+**Spec Updated:** REQ-011, REQ-021 (criterion 4 superseded), REQ-028
+**Commit:** 6c12d81 (branch `feature/REQ-028-joined-training`)
+
