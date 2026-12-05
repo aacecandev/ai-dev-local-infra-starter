@@ -161,7 +161,7 @@ All requirements use EARS syntax with brackets. Template:
   4. `titanic_eda.py` (cleaning) and `titanic_model.py` (training) have no notebook or cluster dependency (DataFrame in, DataFrame or fitted model and metrics out), so a flow can import them unchanged. (updated 2026-12-04, T-044)
 - **Priority:** ADVANCED
 - **Depends on:** REQ-012
-- **Tests:** `tests/specs/req-013-titanic-notebook.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`, `kubernetes/apps/jupyter/notebooks/test_titanic_eda.py`
+- **Tests:** `tests/specs/req-013-titanic-notebook.sh`, `kubernetes/apps/titanic-code/test_titanic_model.py`, `kubernetes/apps/titanic-code/test_titanic_eda.py`
 
 ### REQ-014: MLflow tracking server and model registry
 - **Pattern:** Event-Driven
@@ -174,7 +174,7 @@ All requirements use EARS syntax with brackets. Template:
   4. The Titanic notebook logs parameters, metrics and the fitted pipeline to MLflow and registers the model `titanic-survival`, through `titanic_model.py`.
 - **Priority:** ADVANCED
 - **Depends on:** REQ-010, REQ-013
-- **Tests:** `tests/specs/req-014-mlflow.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`
+- **Tests:** `tests/specs/req-014-mlflow.sh`, `kubernetes/apps/titanic-code/test_titanic_model.py`
 
 ### REQ-015: Flux Web UI
 - **Pattern:** Ubiquitous
@@ -247,4 +247,18 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** ADVANCED
 - **Depends on:** none
 - **Tests:** `tests/specs/req-020-renovate.sh`; `renovate --platform=local --dry-run=extract` (manual, see the guide)
+
+### REQ-021: Training flow with promotion in MLflow
+- **Pattern:** Event-Driven
+- **Requirement:** When [new Titanic rows are loaded into `datasets-db`, or an operator runs it], the system shall [retrain the model with the notebook's cleaning and training code, register the new version of `titanic-survival` in MLflow as the user `prefect`, and set the alias `champion` on it when it beats the current champion]
+- **Rationale:** Step 3 of the MLOps path: training moves from the notebook to an orchestrated, repeatable flow; `champion` is what serving (step 4) loads.
+- **Acceptance Criteria:**
+  1. `titanic_eda.py` and `titanic_model.py` exist once (`kubernetes/apps/titanic-code/`) and reach both JupyterLab and the Prefect worker unchanged.
+  2. Deployment `titanic-train`: reads `titanic.original`, cleans with `titanic_eda.clean()`, trains on a fixed stratified split with `titanic_model.train()`, logs and registers a new version with `titanic_model.log_to_mlflow()`.
+  3. `titanic-load-db` runs `titanic-train` when it loaded new rows; `titanic-train` also runs by hand.
+  4. The new version gets the alias `champion` when there is none or when its ROC AUC on the held-out real rows is higher than the champion's on the same rows; otherwise the alias stays.
+  5. MLflow user `prefect` (credentials `platform/mlflow/prefect`, read by policy `prefect`); the registered model `titanic-survival` exists and both `jupyter` and `prefect` can add versions to it.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-012, REQ-013, REQ-014
+- **Tests:** `tests/specs/req-021-training-flow.sh`, `kubernetes/apps/prefect/flows/test_train.py`
 

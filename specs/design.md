@@ -60,7 +60,7 @@ Cilium and Flux are installed by Talos, not by Flux: Flux needs a CNI to run. Ea
 | Datasets and artifacts | RustFS bucket `datasets` | Written and read only by the Prefect flows (S3 SDK); JupyterLab has no S3 access (REQ-004); `titanic/titanic.csv` and `titanic/synthetic/` (REQ-011) |
 | Git repositories | Gitea (PVC) + CNPG Postgres | |
 | Secrets | OpenBao (PVC) | Static unseal key and CA in `.secrets/` (host) and in a Talos inline Secret; no root token is kept |
-| Notebooks | Jupyter PVC | `~/titanic/` seeded from `kubernetes/apps/jupyter/notebooks` on start, never overwritten; models go to MLflow (REQ-014; until then `~/titanic/models/`, REQ-013) |
+| Notebooks | Jupyter PVC | `~/titanic/` seeded on start from `kubernetes/apps/jupyter/notebooks` (notebook) and `kubernetes/apps/titanic-code` (modules, shared with the Prefect worker, REQ-021), never overwritten; models go to MLflow (REQ-014; until then `~/titanic/models/`, REQ-013) |
 | Runs, metrics and models | MLflow: CNPG `mlflow-db` (`mlflow`, `mlflow_auth`), RustFS bucket `mlflow` | Artifacts proxied by MLflow; clients need no S3 access (REQ-014) |
 | Flow runs and deployments | Prefect server, CNPG Postgres `prefect-db` | |
 | Tabular datasets | CNPG Postgres `datasets-db`, schema `titanic` | Loaded from the bucket by `titanic-load-db`; `titanic.loads` keeps it idempotent (REQ-012) |

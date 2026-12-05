@@ -65,5 +65,5 @@ fi
 # --- criterion 4: notebook ------------------------------------------------------------------
 nb=kubernetes/apps/jupyter/notebooks
 has "$(cat $nb/titanic.ipynb)" "tm.log_to_mlflow\\(" "notebook logs the run through titanic_model"
-has "$(cat $nb/titanic_model.py)" 'REGISTERED_MODEL = "titanic-survival"' "model registered as titanic-survival"
+has "$(cat kubernetes/apps/titanic-code/titanic_model.py)" 'REGISTERED_MODEL = "titanic-survival"' "model registered as titanic-survival"
 exit $fail
