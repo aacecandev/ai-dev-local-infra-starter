@@ -15,7 +15,7 @@ dependencies = [
   "skops==0.16.0",
   "pandas==2.3.3",
   "numpy==2.4.6",
-  "scipy==1.17.1",
+  "scipy==1.18.1",
   "prometheus-client==0.24.1",
   "psycopg[binary]==3.3.9",
 ]
