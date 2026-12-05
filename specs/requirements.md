@@ -202,7 +202,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Requirement:** When [the platform is up], the system shall [provide the Gitea repository `mlops/titanic`, owned by the organization `mlops`, writable by `jupyter`]
 - **Rationale:** A home in Git for the Titanic code (notebook, cleaning and training modules) that later steps (training flow, DVC) can use.
 - **Acceptance Criteria:**
-  1. Organization `mlops` and repository `mlops/titanic` (private, initialized with a README and a Python `.gitignore`, default branch `main`), created by a tofu-controller module.
+  1. Organization `mlops` and repository `mlops/titanic` (private, default branch `main`), created by a tofu-controller module as a one-time copy (migration, not a mirror) of https://github.com/aacecandev/ai-dev-local-infra-starter. (updated 2026-12-05, REQ-022 / T-063)
   2. `jupyter` is a collaborator with write permission; from JupyterLab, `git clone https://gitea.ai.local.test/mlops/titanic.git` and a push to `main` succeed without entering credentials.
   3. Branch `main` rejects force pushes and deletion.
 - **Priority:** ADVANCED
