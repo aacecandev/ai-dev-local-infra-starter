@@ -9,7 +9,7 @@ version = "0.1.0"
 requires-python = "==3.11.*"
 dependencies = [
   "fastapi==0.128.0",
-  "uvicorn==0.40.0",
+  "uvicorn==0.55.0",
   "mlflow-skinny==3.16.0",
   "scikit-learn==1.9.1",
   "skops==0.16.0",
