@@ -13,7 +13,7 @@ doc() { awk -v k="kind: $1" -v n="  name: $2" 'BEGIN{RS="---"} index($0, "\n" k 
 out="$(mise exec -- kubectl kustomize kubernetes/apps)"
 has "$(doc Namespace homepage)" "pod-security.kubernetes.io/enforce: restricted" "namespace homepage is restricted"
 dep="$(doc Deployment homepage)"
-has "$dep" "image: ghcr.io/gethomepage/homepage:v[0-9]+\.[0-9]+\.[0-9]+$" "image pinned"
+has "$dep" "image: ghcr.io/gethomepage/homepage:v[0-9]+\.[0-9]+\.[0-9]+(@sha256:[0-9a-f]{64})?$" "image pinned"
 has "$dep" "value: home.ai.local.test" "HOMEPAGE_ALLOWED_HOSTS is the route host"
 has "$(grep -A8 'readinessProbe' <<<"$dep")" "value: home.ai.local.test" "probe sends the allowed Host (the pod IP would get 400)"
 has "$dep" "readOnlyRootFilesystem: true" "read-only root filesystem"

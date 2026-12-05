@@ -122,7 +122,7 @@ run "gpu_settings_without_gpu" {
   command = plan
 
   assert {
-    condition     = yamldecode(local.flux_manifests[2].contents).metadata == { name = "gpu-settings", namespace = "flux-system" } && yamldecode(local.flux_manifests[2].contents).data == { JUPYTER_RUNTIME_CLASS = "runc", JUPYTER_GPUS = "0", JUPYTER_IMAGE = "quay.io/jupyter/scipy-notebook:2026-11-29" }
+    condition     = yamldecode(local.flux_manifests[2].contents).metadata == { name = "gpu-settings", namespace = "flux-system" } && yamldecode(local.flux_manifests[2].contents).data == { JUPYTER_RUNTIME_CLASS = "runc", JUPYTER_GPUS = "0", JUPYTER_IMAGE = var.jupyter_image }
     error_message = "without GPU Jupyter runs scipy-notebook with runc and requests no GPU"
   }
 }

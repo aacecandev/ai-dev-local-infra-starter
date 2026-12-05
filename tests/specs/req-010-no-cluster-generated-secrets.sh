@@ -19,7 +19,7 @@ $(mise exec -- kubectl kustomize "kubernetes/$layer")"
 done
 hasnt "$all" "^kind: PushSecret$" "no PushSecret in any layer"
 hasnt "$all" "^kind: Password$|generators.external-secrets.io" "no External Secrets generator in any layer"
-hasnt "$all" "creationPolicy: Owner\$(.|\n)*generatorRef" "no ExternalSecret backed by a generator"
+hasnt "$all" "generatorRef" "no ExternalSecret backed by a generator"
 
 ip="$(mise exec -- kubectl kustomize kubernetes/infra-platform)"
 pol="$(awk '/sys\/policies\/acl\/external-secrets/{p=1} p{print} p&&/^ *EOP$/{exit}' <<<"$ip")"

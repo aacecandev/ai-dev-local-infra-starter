@@ -42,8 +42,8 @@ run "cilium_inline_manifests" {
     error_message = "inline manifests patch must be part of the machine configuration"
   }
   assert {
-    condition     = data.http.gateway_api_crds.url == "https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml"
-    error_message = "Gateway API standard CRDs v1.6.3"
+    condition     = data.http.gateway_api_crds.url == "https://github.com/kubernetes-sigs/gateway-api/releases/download/${local.gateway_api_version}/standard-install.yaml"
+    error_message = "Gateway API standard CRDs from the pinned release"
   }
   assert {
     condition     = data.helm_template.cilium.chart == "cilium" && data.helm_template.cilium.version == "1.20.5" && data.helm_template.cilium.namespace == "kube-system" && data.helm_template.cilium.kube_version == "1.37.3"
