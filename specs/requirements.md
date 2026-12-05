@@ -126,7 +126,7 @@ All requirements use EARS syntax with brackets. Template:
 
 ### REQ-011: Titanic dataset and synthetic data with Prefect
 - **Pattern:** Event-Driven
-- **Requirement:** When [the platform is up], the system shall [make the Titanic dataset available in the RustFS bucket `datasets`]; when [a user runs the synthetic-data deployment by hand and the original dataset exists], the system shall [write SDV GaussianCopula synthetic rows to the same bucket]
+- **Requirement:** When [the platform is up], the system shall [make the Titanic dataset available in the RustFS bucket `datasets`]; when [a user runs the synthetic-data deployment by hand and the original dataset exists], the system shall [write SDV synthetic rows to the same bucket] (updated 2026-12-05, REQ-028: TVAE fitted on the cleaned features, was GaussianCopula on the raw CSV)
 - **Rationale:** A known tabular dataset and a reproducible synthetic copy give notebooks and pipelines data to work with from the first `up`, through an orchestrator with a UI and run history (Prefect, decision 2026-12-04).
 - **Acceptance Criteria:**
   1. Prefect server and a process worker run in namespace `prefect` (restricted Pod Security), UI at `https://prefect.ai.local.test` behind basic auth (`platform/prefect/admin`), database on CloudNativePG; both credentials generated in OpenBao (`platform/prefect/db`).
@@ -339,4 +339,17 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** ADVANCED
 - **Depends on:** REQ-012, REQ-021, REQ-025, REQ-026
 - **Tests:** `tests/specs/req-027-drift.sh`, `images/serving/tests/test_prediction_log.py`, `kubernetes/apps/prefect/flows/test_drift.py`
+
+### REQ-028: Training on original and synthetic data, evaluated on real passengers
+- **Pattern:** Event-Driven
+- **Requirement:** When [synthetic passengers are generated and loaded], the system shall [rebuild `titanic.joined` (original plus synthetic), retrain on it, evaluate only on a fixed set of real passengers, and promote the new version only when it predicts them better]
+- **Rationale:** Closes the loop: new data reaches training without a hand-made step, and synthetic rows can only replace the champion if they help on real passengers.
+- **Acceptance Criteria:**
+  1. Synthetic passengers come from TVAE fitted on the cleaned features (`titanic_eda.clean()`, the 7 features and `survived`, explicit types); the choice is backed by a comparison report (`docs/experiments/2026-12-05-synthesizers.md`).
+  2. `titanic-load-db` rebuilds `titanic.joined` (original rows plus every synthetic row, column `source`) on every load and starts `titanic-train` when it changed.
+  3. `titanic-train` and the notebook hold out a fixed 20 % of `titanic.original` as the test set and train on `titanic.joined` minus those rows; the new version gets `champion` only when there is none or its ROC AUC on that real test set is higher (the data fingerprint alone no longer promotes). Replaces REQ-021 criterion 4.
+  4. `mise run titanic:synthetic [rows] [seed]` starts the synthetic generation (which loads the database and retrains).
+- **Priority:** ADVANCED
+- **Depends on:** REQ-011, REQ-012, REQ-013, REQ-021
+- **Tests:** `tests/specs/req-028-joined-training.sh`, `kubernetes/apps/prefect/flows/test_synthetic.py`
 
