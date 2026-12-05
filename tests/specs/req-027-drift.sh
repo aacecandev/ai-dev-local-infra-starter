@@ -62,7 +62,10 @@ fi
 # --- criterion 3: Grafana -------------------------------------------------------------------
 plat="$(mise exec -- kubectl kustomize kubernetes/platform-config)"
 hr="$(awk 'BEGIN{RS="---"} /\nkind: HelmRelease\n/ && /\n  name: kube-prometheus-stack\n/' <<<"$plat")"
-ds="$(awk 'BEGIN{RS="---"} /\nkind: ExternalSecret\n/ && /\n  name: grafana-datasets-reader\n/' <<<"$plat")"
+# In the apps layer: the reader credentials are generated there, and a not-ready object in
+# platform-config would block it (wait: true) while apps waits for platform-config.
+ds="$(awk 'BEGIN{RS="---"} /\nkind: ExternalSecret\n/ && /\n  name: grafana-datasets-reader\n/' <<<"$out")"
+hasnt "$plat" "name: grafana-datasets-reader" "datasource Secret not in platform-config"
 has "$ds" "type: grafana-postgresql-datasource" "Grafana datasource for datasets-db"
 has "$ds" 'grafana_datasource: "1"' "rendered as a Secret the datasource sidecar loads"
 has "$ds" "key: platform/datasets-db/reader" "reader credentials from OpenBao"

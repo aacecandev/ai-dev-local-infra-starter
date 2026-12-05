@@ -62,7 +62,7 @@ Each run adds a row to `serving.drift` (window, rows compared, drifted features,
 drift, per-feature results, MLflow run). Compared runs log the HTML report (`drift-report.html`)
 and their numbers to MLflow, experiment **titanic-monitoring**.
 
-Grafana reads `datasets-db` as role `reader` (datasource **datasets**, delivered as a Secret rendered by External Secrets and loaded by Grafana's datasource sidecar, so Grafana never waits for the apps layer that creates those credentials): the **Titanic inference
+Grafana reads `datasets-db` as role `reader` (datasource **datasets**, delivered as a Secret rendered by External Secrets from `kubernetes/apps/datasets-db/grafana-datasource.yaml` and loaded by Grafana's datasource sidecar; it lives in the apps layer with the module that generates those credentials, so neither Grafana nor `platform-config` waits for them): the **Titanic inference
 API** dashboard shows the last result, the drifted share over 7 days, the per-feature table and
 the stored predictions per hour. The Grafana alert **TitanicDatasetDrift** (folder MLOps) fires when
 the last compared run found dataset drift.
