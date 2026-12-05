@@ -71,6 +71,6 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-064 | REQ-024 | `scripts/next-version.sh`; `.gitea/workflows/release.yaml` (tag, release, Kaniko builds of `images/*` to Harbor); Harbor project `mlops` + robot account, secret in OpenBao and the Gitea org; local CA in job pods; spec test; docs | T-063 | done | |
 | T-065 | REQ-022, REQ-023, REQ-024 | Live check on a new cluster: tags and releases `v0.1.0`, `v0.1.1`; `mlops/hello:0.1.1` built by Kaniko and pushed to Harbor; pulling into pods deferred to step 4 (node CA) | T-064 | done | |
 | T-066 | REQ-025 | Talos nodes trust the local CA (`TrustedRootsConfig` from `.secrets/ca.crt`); tofu test | T-065 | done | |
-| T-067 | REQ-025 | API `images/serving/` (FastAPI, champion reload); tests against MLflow; pipeline builds with the repository as context | T-066 | pending | |
+| T-067 | REQ-025 | API `images/serving/` (FastAPI, champion reload); tests against a real MLflow registry | T-066 | done | |
 | T-068 | REQ-025 | Deploy: pull robot, MLflow user `serving`, namespace `serving`, ResourceSetInputProvider + ResourceSet, HTTPRoute, Homepage, docs; `images/hello` removed; spec test | T-067 | pending | |
 | T-069 | REQ-025 | Live check on a new cluster | T-068 | pending | |

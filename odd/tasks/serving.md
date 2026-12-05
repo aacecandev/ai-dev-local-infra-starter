@@ -14,7 +14,7 @@ Branch `feature/REQ-025-serving`; delivery `ask-on-risk`; runner `./scripts/run.
 | ID | Specs | Task | Route | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
 | T-066 | S3 | Talos nodes trust the local CA (`TrustedRootsConfig` from `.secrets/ca.crt`); tofu test | inline | done (live in T-069) | see L3 |
-| T-067 | S1, S4 | API `images/serving/` (FastAPI: `/healthz`, `/model`, `/predict`; champion reload); tests against a real MLflow; pipeline builds with the repository as context | inline | pending | |
+| T-067 | S1, S4 | API `images/serving/` (FastAPI: `/healthz`, `/model`, `/predict`; champion reload); tests against a real MLflow | inline | done | see L4 |
 | T-068 | S2, S4 | Deploy: Harbor pull robot and MLflow user `serving` (READ); namespace `serving`, `ResourceSetInputProvider` + `ResourceSet`, HTTPRoute, Homepage, docs; `images/hello` removed; spec test | inline | pending | |
 | T-069 | S1-S4 | Live check on a new cluster | inline | pending | |
 
@@ -23,3 +23,4 @@ Branch `feature/REQ-025-serving`; delivery `ask-on-risk`; runner `./scripts/run.
 - **L1** (2026-12-05, translated) "yes" to step 4 as proposed: an API loading `models:/titanic-survival@champion` from MLflow with its Dockerfile under `images/`, built and pushed by the Gitea pipeline, the local CA on the nodes (Talos `machine.registries.config`), deployed by Flux with an HTTPRoute and a Homepage button, `images/hello/` removed.
 - **L2** (2026-12-05) Image delivery: option 1, Flux image automation inside the cluster (no commits). Flux Operator CRDs `resourcesetinputproviders` and `resourcesets` are already installed; the image-reflector/automation controllers are not, and are not needed.
 - **L3** T-066: tofu test RED (assertion on `local.trusted_roots_patch`), then GREEN (16/16 iac tests). Talos 1.14 `TrustedRootsConfig` (multi-document) instead of `machine.registries.config.*.tls.ca`: it adds the CA to the node's system trust, which containerd uses; validated with `talosctl gen config --config-patch` + `talosctl validate -m metal`. Patch-count assertions updated (5 without GPU, 6 with).
+- **L4** T-067: 11 tests RED (no module), then GREEN. They train with the real `titanic_model` and register versions in a real MLflow (SQLite store; full `mlflow` only in the dev group, the image has `mlflow-skinny` like the worker). Found: model versions come back as int from the SQLite store, normalized to strings. The image builds with Docker (582 MB, Python 3.11 slim by digest, hashes, UID 65532) and answers 503 on `/healthz` when MLflow is unreachable. The pipeline keeps `images/<name>` as the build context: the API is self-contained (it only needs the feature names, not the training modules).
