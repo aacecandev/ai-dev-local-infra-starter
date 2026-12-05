@@ -107,4 +107,4 @@ Monitoring (Prometheus, Grafana, API metrics, prediction log, data drift, how to
 4. Implement in `src/`, run `./scripts/run.sh test` until green
 
 ## Layout
-`iac/` OpenTofu (libvirt VM, Talos, Cilium, Flux) · `kubernetes/` Flux layers · `src/` code · `tests/` unit/integration/e2e/specs · `specs/` specifications · `docs/` documentation · `scripts/` automation · `config/` · `ci/`
+`iac/` OpenTofu (libvirt VM, Talos, Cilium, Flux) · `kubernetes/` Flux layers · `images/` container images · `tests/` specs · `specs/` specifications · `docs/` documentation · `scripts/` automation

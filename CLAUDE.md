@@ -80,14 +80,15 @@ requirement_structure:
 ## 📁 Directory Structure
 ```
 project/
-├── src/                 # Source code
-├── tests/               # unit/, integration/, e2e/, specs/ (spec compliance)
+├── iac/                 # OpenTofu (libvirt VM, Talos, Cilium, Flux)
+├── kubernetes/          # Flux layers (GitOps manifests)
+├── images/              # Container images and their code
+├── tests/               # specs/ (spec compliance)
 ├── specs/               # SPECIFICATIONS (CRITICAL)
 ├── docs/                # api/, architecture/, guides/
 ├── .claude/             # commands/, hooks/, knowledge/
 ├── scripts/             # run.sh automation entry point
-├── ci/                  # CI/CD configuration
-├── config/              # Application configuration
+├── .github/workflows/   # CI/CD configuration
 └── AI_INTERACTIONS.md   # AI development log
 ```
 
