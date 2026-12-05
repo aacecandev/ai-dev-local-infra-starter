@@ -1,0 +1,85 @@
+---
+# REQ-022 / T-061 — Harbor registry (images and Helm charts). Storage: S3 on the RustFS bucket
+# `harbor`, reached in-cluster with redirects off, so clients only talk to
+# https://harbor.ai.local.test. Database on CNPG, Redis internal, Trivy off. Every credential comes
+# from an OpenBao-fed Secret (credentials.yaml) and the token certificate from the OpenBao issuer
+# (certificate.yaml), so the chart generates nothing in the cluster (REQ-010).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: harbor
+  namespace: harbor
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: harbor
+      version: 1.19.4
+      sourceRef:
+        kind: HelmRepository
+        name: harbor
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    # TLS ends at the Gateway; the chart's nginx serves plain HTTP on the Service harbor.
+    expose:
+      type: clusterIP
+      tls:
+        enabled: false
+      clusterIP:
+        name: harbor
+    externalURL: https://harbor.ai.local.test
+    existingSecretAdminPassword: harbor-admin
+    existingSecretAdminPasswordKey: HARBOR_ADMIN_PASSWORD
+    existingSecretSecretKey: harbor-internal
+    persistence:
+      enabled: true
+      persistentVolumeClaim:
+        jobservice:
+          jobLog:
+            storageClass: openebs-hostpath
+        redis:
+          storageClass: openebs-hostpath
+      imageChartStorage:
+        disableredirect: true
+        type: s3
+        s3:
+          region: us-east-1
+          bucket: harbor
+          existingSecret: harbor-s3
+          regionendpoint: http://rustfs-io.rustfs.svc:9000
+          secure: false
+          v4auth: true
+          rootdirectory: /registry
+    database:
+      type: external
+      external:
+        host: harbor-db-rw
+        port: "5432"
+        username: app
+        coreDatabase: registry
+        existingSecret: harbor-db-credentials
+        sslmode: require
+    redis:
+      type: internal
+    trivy:
+      enabled: false
+    core:
+      existingSecret: harbor-internal
+      existingXsrfSecret: harbor-internal
+      existingXsrfSecretKey: CSRF_KEY
+      secretName: harbor-token
+    jobservice:
+      existingSecret: harbor-internal
+      existingSecretKey: JOBSERVICE_SECRET
+    registry:
+      existingSecret: harbor-internal
+      existingSecretKey: REGISTRY_HTTP_SECRET
+      # Behind the TLS-terminating Gateway: absolute http:// Location headers would break pushes.
+      relativeurls: true
+      credentials:
+        existingSecret: harbor-registry-credentials

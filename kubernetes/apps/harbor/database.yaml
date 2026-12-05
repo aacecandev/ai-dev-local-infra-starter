@@ -1,0 +1,19 @@
+---
+# REQ-022 / T-061 — PostgreSQL for Harbor: database `registry`, owner `app` with credentials
+# from OpenBao (credentials.yaml).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: harbor-db
+  namespace: harbor
+spec:
+  instances: 1
+  bootstrap:
+    initdb:
+      database: registry
+      owner: app
+      secret:
+        name: harbor-db-credentials
+  storage:
+    size: 2Gi
+    storageClass: openebs-hostpath

@@ -1,0 +1,21 @@
+---
+# REQ-022 / T-061 — Key and certificate Harbor core signs registry tokens with (core.secretName).
+# Issued by OpenBao, so the chart does not generate a CA on every render (REQ-010). RSA: the
+# token service signs with RS256 (the PKI role accepts any key type). cert-manager renews it
+# before it expires; restart harbor-core afterwards so it signs with the new key.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-token
+  namespace: harbor
+spec:
+  secretName: harbor-token
+  dnsNames:
+    - harbor.ai.local.test
+  privateKey:
+    algorithm: RSA
+    size: 4096
+  duration: 2160h
+  issuerRef:
+    kind: ClusterIssuer
+    name: openbao

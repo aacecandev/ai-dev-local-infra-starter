@@ -1,0 +1,12 @@
+---
+# REQ-022 — Harbor registry (images and Helm charts) on RustFS.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - credentials.yaml
+  - certificate.yaml
+  - database.yaml
+  - helmrepository.yaml
+  - helmrelease.yaml
+  - httproute.yaml

@@ -11,6 +11,9 @@
     - Gitea:
         href: https://gitea.ai.local.test
         description: Git repositories
+    - Harbor:
+        href: https://harbor.ai.local.test
+        description: Container image and Helm chart registry
 - Data:
     - RustFS console:
         href: https://rustfs.ai.local.test
