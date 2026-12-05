@@ -3,7 +3,7 @@
 # Git hooks (.pre-commit-config.yaml)
 gitleaks = "8.28.0"
 pre-commit = "4.7.0"
-opentofu = "1.13.10"
+opentofu = "1.13.11"
 talosctl = "1.14.7"
 kubectl = "1.37.3"
 flux2 = "2.10.1"
