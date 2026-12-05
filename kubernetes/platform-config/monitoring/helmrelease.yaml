@@ -42,6 +42,8 @@ spec:
         podMonitorSelectorNilUsesHelmValues: false
         ruleSelectorNilUsesHelmValues: false
         storageSpec:
+          # openebs-hostpath volumes cannot take a subPath here (kubelet fails to create it).
+          disableMountSubPath: true
           volumeClaimTemplate:
             spec:
               storageClassName: openebs-hostpath
@@ -64,27 +66,12 @@ spec:
         dashboards:
           enabled: true
           searchNamespace: ALL
+        # REQ-027: the datasource "datasets" arrives as a Secret (credentials.yaml) once the apps
+        # layer has generated the reader credentials; the sidecar loads it then, so Grafana
+        # itself never waits for it.
         datasources:
           enabled: true
         # REQ-027: alert rules from ConfigMaps labelled grafana_alert (the drift alert).
         alerts:
           enabled: true
           searchNamespace: ALL
-      # REQ-027: datasets-db as the read-only role reader (drift results, predictions). Grafana
-      # expands $__env{...} at start from the grafana-datasets-reader Secret (OpenBao).
-      envFromSecrets:
-        - name: grafana-datasets-reader
-      additionalDataSources:
-        - name: datasets
-          uid: datasets
-          type: grafana-postgresql-datasource
-          access: proxy
-          url: datasets-db-rw.datasets.svc:5432
-          user: $__env{DATASETS_READER_USER}
-          secureJsonData:
-            password: $__env{DATASETS_READER_PASSWORD}
-          jsonData:
-            database: datasets
-            sslmode: require
-            postgresVersion: 1700
-          editable: false

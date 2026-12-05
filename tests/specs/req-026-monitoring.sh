@@ -19,6 +19,7 @@ has "$(doc Namespace monitoring)" "pod-security.kubernetes.io/enforce: privilege
 has "$hr" "version: [0-9]+\.[0-9]+\.[0-9]+$" "chart pinned"
 has "$hr" "retention: 7d" "Prometheus keeps 7 days"
 has "$hr" "storageClassName: openebs-hostpath" "Prometheus data on openebs-hostpath"
+has "$hr" "disableMountSubPath: true" "no subPath on the openebs-hostpath volume (kubelet cannot create it)"
 for s in serviceMonitorSelectorNilUsesHelmValues ruleSelectorNilUsesHelmValues podMonitorSelectorNilUsesHelmValues; do
   has "$hr" "$s: false" "Prometheus picks up every $s object"
 done
