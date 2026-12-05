@@ -20,10 +20,8 @@ specs/
 ├── mvp-summary.md                  # MVP vs Advanced feature separation
 ├── testing-requirements.md         # Test coverage requirements
 ├── performance-benchmarks.md       # Performance targets and metrics
-├── user-testing-strategy.md        # User validation approach
 ├── system-monitoring.md            # Operational monitoring strategy
 ├── hooks.md                        # Development lifecycle automation
-├── agents.md                       # Multi-agent orchestration
 ├── context.md                      # Data classification and context management
 └── github-actions-requirements.md  # CI/CD automation specs
 ```
