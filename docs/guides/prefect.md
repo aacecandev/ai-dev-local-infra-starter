@@ -32,6 +32,11 @@ the pod environment.
 
 ## Generate synthetic data
 
+From the host (REQ-028): `mise run titanic:synthetic` (891 rows, random seed), or
+`mise run titanic:synthetic -- <rows> [seed]`. It starts `titanic-synthetic` in the cluster; the
+run loads the rows into datasets-db, rebuilds `titanic.joined` and starts `titanic-train`, which
+registers a new version and promotes it only if it predicts the real test passengers better.
+
 UI: open `https://prefect.ai.local.test` and log in with `bao kv get secret/platform/prefect/admin`
 (see [openbao.md](openbao.md#credentials-per-url)). Then go to **Deployments**,
 `titanic-synthetic`, **Run**, and **Quick run** (or **Custom run** to change `num_rows` or set `seed`).
