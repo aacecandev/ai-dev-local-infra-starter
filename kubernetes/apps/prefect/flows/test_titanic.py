@@ -112,9 +112,15 @@ def test_req_011_synthetic_rejects_zero_rows():
 
 def test_req_011_synthetic_has_no_schedule_and_ingest_runs_on_registration():
     src = (Path(__file__).parent / "register.py").read_text(encoding="utf-8")
-    assert not any(
-        k in src for k in ("schedule=", "schedules=", "cron=", "interval=", "rrule=")
-    )
+    # Only titanic-drift (REQ-027) is scheduled; every other deployment runs on demand.
+    calls = src.split("flow.from_source(")[1:]  # one chunk per deployment
+    for call in calls:
+        scheduled = any(
+            k in call
+            for k in ("schedule=", "schedules=", "cron=", "interval=", "rrule=")
+        )
+        assert scheduled == ('name="titanic-drift"' in call), call
+    assert any('name="titanic-synthetic"' in c for c in calls)
     assert 'run_deployment("titanic-ingest/titanic-ingest"' in src
 
 

@@ -19,6 +19,7 @@ configMapGenerator:
       - flows/titanic.py
       - flows/datasets_db.py
       - flows/train.py
+      - flows/drift.py
       - flows/register.py
       - flows/requirements.txt
     options:
@@ -32,4 +33,5 @@ configMapGenerator:
       - flows/titanic.py
       - flows/datasets_db.py
       - flows/train.py
+      - flows/drift.py
       - flows/register.py

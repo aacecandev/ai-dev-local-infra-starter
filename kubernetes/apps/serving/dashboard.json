@@ -1,59 +1,359 @@
 {
   "title": "Titanic inference API",
   "uid": "titanic-serving",
-  "tags": ["mlops", "serving"],
+  "tags": [
+    "mlops",
+    "serving"
+  ],
   "timezone": "browser",
   "refresh": "30s",
-  "time": {"from": "now-6h", "to": "now"},
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
   "schemaVersion": 39,
   "panels": [
     {
-      "type": "stat", "title": "Champion version", "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "targets": [{"expr": "max by (version) (serving_model_info{namespace=\"serving\"})", "legendFormat": "v{{version}}", "instant": true}],
-      "options": {"textMode": "name", "reduceOptions": {"calcs": ["lastNotNull"]}}
-    },
-    {
-      "type": "stat", "title": "Model loaded", "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "targets": [{"expr": "max(serving_model_loaded{namespace=\"serving\"})", "instant": true}],
-      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "no champion", "color": "red"}, "1": {"text": "yes", "color": "green"}}}]}}
-    },
-    {
-      "type": "stat", "title": "5xx ratio (5m)", "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "targets": [{"expr": "sum(rate(serving_requests_total{namespace=\"serving\",status=~\"5..\"}[5m])) / sum(rate(serving_requests_total{namespace=\"serving\"}[5m]))"}],
-      "fieldConfig": {"defaults": {"unit": "percentunit"}}
-    },
-    {
-      "type": "stat", "title": "Reloads (24h)", "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "targets": [{"expr": "sum by (outcome) (increase(serving_model_reloads_total{namespace=\"serving\"}[24h]))", "legendFormat": "{{outcome}}"}]
-    },
-    {
-      "type": "timeseries", "title": "Requests per second", "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "targets": [{"expr": "sum by (endpoint, status) (rate(serving_requests_total{namespace=\"serving\"}[5m]))", "legendFormat": "{{endpoint}} {{status}}"}],
-      "fieldConfig": {"defaults": {"unit": "reqps"}}
-    },
-    {
-      "type": "timeseries", "title": "Latency p50 / p95", "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "type": "stat",
+      "title": "Champion version",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
-        {"expr": "histogram_quantile(0.5, sum by (le) (rate(serving_request_duration_seconds_bucket{namespace=\"serving\",endpoint=\"/predict\"}[5m])))", "legendFormat": "p50"},
-        {"expr": "histogram_quantile(0.95, sum by (le) (rate(serving_request_duration_seconds_bucket{namespace=\"serving\",endpoint=\"/predict\"}[5m])))", "legendFormat": "p95"}
+        {
+          "expr": "max by (version) (serving_model_info{namespace=\"serving\"})",
+          "legendFormat": "v{{version}}",
+          "instant": true
+        }
       ],
-      "fieldConfig": {"defaults": {"unit": "s"}}
+      "options": {
+        "textMode": "name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
     },
     {
-      "type": "bargauge", "title": "Predicted survival probability (1h)", "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "targets": [{"expr": "sum by (le) (increase(serving_prediction_probability_bucket{namespace=\"serving\"}[1h]))", "legendFormat": "<= {{le}}", "format": "heatmap", "instant": true}]
+      "type": "stat",
+      "title": "Model loaded",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "max(serving_model_loaded{namespace=\"serving\"})",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "no champion",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "yes",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      }
     },
     {
-      "type": "timeseries", "title": "Predictions by outcome", "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
-      "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "targets": [{"expr": "sum by (survived) (rate(serving_predictions_total{namespace=\"serving\"}[5m]))", "legendFormat": "survived={{survived}}"}]
+      "type": "stat",
+      "title": "5xx ratio (5m)",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(serving_requests_total{namespace=\"serving\",status=~\"5..\"}[5m])) / sum(rate(serving_requests_total{namespace=\"serving\"}[5m]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Reloads (24h)",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (outcome) (increase(serving_model_reloads_total{namespace=\"serving\"}[24h]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Requests per second",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (endpoint, status) (rate(serving_requests_total{namespace=\"serving\"}[5m]))",
+          "legendFormat": "{{endpoint}} {{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Latency p50 / p95",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(serving_request_duration_seconds_bucket{namespace=\"serving\",endpoint=\"/predict\"}[5m])))",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(serving_request_duration_seconds_bucket{namespace=\"serving\",endpoint=\"/predict\"}[5m])))",
+          "legendFormat": "p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Predicted survival probability (1h)",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (le) (increase(serving_prediction_probability_bucket{namespace=\"serving\"}[1h]))",
+          "legendFormat": "<= {{le}}",
+          "format": "heatmap",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Predictions by outcome",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (survived) (rate(serving_predictions_total{namespace=\"serving\"}[5m]))",
+          "legendFormat": "survived={{survived}}"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Dataset drift (last run)",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "datasets"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "datasets"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT CASE WHEN dataset_drift THEN 1 ELSE 0 END AS drift FROM serving.drift WHERE status = 'ok' ORDER BY run_at DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "no drift",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "DRIFT",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Drifted feature share (7 days)",
+      "gridPos": {
+        "x": 6,
+        "y": 20,
+        "w": 18,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "datasets"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "datasets"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT run_at AS time, drift_share FROM serving.drift WHERE status = 'ok' AND run_at > now() - interval '7 days' ORDER BY run_at"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "Features in the last run",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "datasets"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "datasets"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT f.key AS feature, f.value->>'method' AS test, (f.value->>'score')::float AS score, (f.value->>'drifted')::boolean AS drifted FROM (SELECT columns FROM serving.drift WHERE status = 'ok' ORDER BY run_at DESC LIMIT 1) d, jsonb_each(d.columns) f ORDER BY drifted DESC, feature"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Predictions stored per hour",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "datasets"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "datasets"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT date_trunc('hour', created_at) AS time, count(*) AS predictions FROM serving.predictions WHERE created_at > now() - interval '7 days' GROUP BY 1 ORDER BY 1"
+        }
+      ]
     }
   ]
 }
