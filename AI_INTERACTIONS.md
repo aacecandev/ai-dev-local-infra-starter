@@ -194,3 +194,18 @@
 **Result:** ✅
 **Spec Updated:** REQ-021
 **Commit:** bbe86d0
+
+## 2026-12-05 - REQ-022..024 Harbor, Gitea Actions in Kubernetes mode, release pipeline
+**H:** Step 4 prerequisites: Harbor on RustFS with credentials in OpenBao, Gitea Actions with a runner token, a semantic-versioning pipeline, `mlops/titanic` cloned from GitHub; runner in Kubernetes mode, builds with actions (`osscontainertools/kaniko-action`), a Harbor robot account.
+**AI:** Harbor 1.19.4 (S3 on RustFS, CNPG, every secret from tofu; OpenBao PKI role accepts RSA for the token certificate); Gitea Actions with a global token from OpenBao and runner 6.1.0 in Kubernetes mode (job pods, baseline namespace, local CA); `scripts/next-version.sh` + `.gitea/workflows/release.yaml` (tag, release, Kaniko builds to Harbor with a project robot); titanic as a one-time migration. Live run found two bugs (version read only from the newest commit; runner registered with an http URL), fixed with tests.
+**Result:** ✅ (pulls into pods deferred to step 4)
+**Spec Updated:** REQ-017, REQ-022, REQ-023, REQ-024
+**Commit:** 9a668c4 (main, PR #43)
+
+## 2026-12-05 - REQ-025 Inference API for the Titanic champion
+**H:** Step 4: an API serving `models:/titanic-survival@champion`, built by the pipeline, deployed by Flux image automation without commits, nodes trusting the local CA; document how to test a champion change and measure it.
+**AI:** Talos `TrustedRootsConfig`; FastAPI `images/serving` following the alias every 60 s (12 tests with the real training code and a real MLflow registry); `ResourceSetInputProvider` (`OCIArtifactTag`) + `ResourceSet` deploying `tag@digest`; pull-only Harbor robot and MLflow user `serving` (no grant: default READ). Live: commit → `serving:0.1.0` → deployment with no commit; champion switches served in 15 s and 43.9 s without restarts. Report: `docs/experiments/2026-12-05-serving-champion-switch.md`.
+**Result:** ✅
+**Spec Updated:** REQ-025
+**Commit:** ace5221 (PR #44)
+

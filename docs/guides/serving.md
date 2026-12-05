@@ -50,6 +50,85 @@ kubectl -n serving get deploy serving -o jsonpath='{.spec.template.spec.containe
 
 Until the first `serving` image exists the provider exports nothing and there is no Deployment.
 
+## Test a champion change and measure the time
+
+The API checks the alias every `RELOAD_SECONDS` (60 by default), so a new champion should be
+served within that period plus the model load (a few seconds), by the same pod. The host must
+trust the local CA (`mise run ca:trust`); otherwise add `--cacert` with `.secrets/ca.crt` to every
+`curl`.
+
+1. What is served now:
+
+   ```bash
+   curl -s https://serving.ai.local.test/model
+   # {"name":"titanic-survival","alias":"champion","version":"1","run_id":"..."}
+   kubectl -n serving get pods            # note the pod name and RESTARTS
+   ```
+
+2. Get a second version. A manual training registers one; on the same data it is not promoted,
+   so the alias stays where it is (REQ-021):
+
+   ```bash
+   kubectl -n prefect exec deploy/prefect-worker -- \
+     prefect deployment run titanic-train/titanic-train --param trigger=manual
+   ```
+
+   Wait until it exists (`https://mlflow.ai.local.test/#/models/titanic-survival`, or):
+
+   ```bash
+   ADMIN_PASSWORD="$(kubectl -n mlflow get secret mlflow-admin -o jsonpath='{.data.password}' | base64 -d)"
+   curl -s -u "admin:$ADMIN_PASSWORD" \
+     'https://mlflow.ai.local.test/api/2.0/mlflow/registered-models/get?name=titanic-survival' \
+     | jq -r '.registered_model.latest_versions[].version'
+   ```
+
+   (`mise run bao:secrets -- platform/mlflow/admin` shows the same password from OpenBao.)
+
+3. Move the alias and measure until the API serves the new version:
+
+   ```bash
+   NEW=2
+   start=$(date +%s.%N)
+   curl -s -u "admin:$ADMIN_PASSWORD" -X POST -H 'Content-Type: application/json' \
+     -d "{\"name\":\"titanic-survival\",\"alias\":\"champion\",\"version\":\"$NEW\"}" \
+     https://mlflow.ai.local.test/api/2.0/mlflow/registered-models/alias
+   until curl -s https://serving.ai.local.test/model | grep -q "\"version\":\"$NEW\""; do sleep 1; done
+   awk -v s="$start" -v e="$(date +%s.%N)" 'BEGIN { printf "served after %.1f s\n", e - s }'
+   ```
+
+4. Check that nothing restarted and that predictions come from the new version:
+
+   ```bash
+   kubectl -n serving get pods            # same pod, same RESTARTS
+   curl -s https://serving.ai.local.test/predict -H 'Content-Type: application/json' \
+     -d '{"passengers":[{"pclass":1,"sex":"female","age":29,"sib_sp":0,"parch":0,"fare":80,"embarked":"S"}]}'
+   # {"model":{"name":"titanic-survival","version":"2"}, ...}
+   ```
+
+5. Put the alias back (repeat step 3 with `NEW=1`), or let the next `titanic-train` decide.
+
+Expected: between 0 and `RELOAD_SECONDS` plus a few seconds, depending on where the 60 s cycle
+stands when the alias moves. On 2026-12-05 it took 15 s (v1 → v2) and 43.9 s (v2 → v1)
+([report](../experiments/2026-12-05-serving-champion-switch.md)). For quicker checks, lower
+`RELOAD_SECONDS` in `kubernetes/apps/serving/resourceset.yaml`; every check is one MLflow API call.
+
+## Test a new image version
+
+1. Make a releasable change under `images/serving/` and commit it as `fix:` or `feat:`.
+2. Push it to `main` of `mlops/titanic` (procedure in
+   [gitea-actions.md](gitea-actions.md#test-the-release-pipeline)); the pipeline pushes
+   `mlops/serving:<version>`.
+3. Within 5 minutes the provider exports the new tag and the Deployment rolls out:
+
+   ```bash
+   kubectl -n serving get resourcesetinputprovider serving-image -o jsonpath='{.status.exportedInputs}'; echo
+   kubectl -n serving rollout status deploy/serving
+   kubectl -n serving get deploy serving -o jsonpath='{.spec.template.spec.containers[0].image}'; echo
+   ```
+
+   To skip the wait: `kubectl -n serving annotate resourcesetinputprovider serving-image
+   reconcile.fluxcd.io/requestedAt="$(date +%s)" --overwrite`.
+
 ## Credentials
 
 | What | Where |
@@ -77,4 +156,4 @@ Keep `scikit-learn`, `skops` and `mlflow-skinny` at the versions of the training
 | --- | --- |
 | No Deployment | `kubectl -n serving describe resourcesetinputprovider serving-image`: no tag yet, or the pull secret / CA is wrong |
 | Pod `ImagePullBackOff` with `x509` | The node does not trust the local CA: the Talos `TrustedRootsConfig` is missing (re-apply `iac/`) |
-| `/healthz` 503 | No champion yet, or MLflow unreachable: `kubectl -n serving logs deploy/serving` |
+| `/healthz` 503 | No champion yet, or MLflow unreachable: `kubectl -n serving logs deploy/serving` (warnings and errors only: reloads at INFO are not printed yet) |
