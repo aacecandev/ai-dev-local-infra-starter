@@ -109,6 +109,10 @@ class BootstrapTest(unittest.TestCase):
         self.assertEqual(self.go(http), 0)
         self.assertEqual(http.dispatches(), [])
 
+    def test_req_030_a_non_json_answer_is_retried(self):
+        http = FakeHttp([ValueError("Expecting value"), TAGGED], [NO_RUNS])
+        self.assertEqual(self.go(http), 0)
+
     def test_req_030_harbor_uses_the_pull_robot_basic_auth(self):
         http = FakeHttp([TAGGED], [NO_RUNS])
         self.go(http)

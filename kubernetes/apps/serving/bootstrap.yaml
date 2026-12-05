@@ -51,8 +51,6 @@ spec:
           image: python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
           command: [python, -I, /scripts/bootstrap_image.py]
           env:
-            - name: PYTHONDONTWRITEBYTECODE
-              value: "1"
             - name: GITEA_TOKEN
               valueFrom: {secretKeyRef: {name: gitea-release-bot, key: token}}
           resources:
