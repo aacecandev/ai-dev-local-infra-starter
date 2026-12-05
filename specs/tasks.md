@@ -84,3 +84,27 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-077 | REQ-028 | Fixed real test split; `titanic-train` and the notebook train on `joined`; promotion by ROC AUC on real test rows; tests; docs | T-076 | done | | [joined-training](features/req28-joined-training.md) |
 | T-078 | REQ-028 | `mise run titanic:synthetic [rows] [seed]`; docs | T-077 | done | | [joined-training](features/req28-joined-training.md) |
 | T-079 | REQ-028 | Live check on a new cluster | T-078 | done | | [joined-training](features/req28-joined-training.md) |
+| T-057 | REQ-021 | Shared `kubernetes/apps/titanic-code/` (cleaning and training modules + tests), one ConfigMap per namespace; JupyterLab seeds from it | T-056 | done | | [training-flow](features/training-flow.md) |
+| T-058 | REQ-021 | MLflow user `prefect`; registered model `titanic-survival` with EDIT for `jupyter` and `prefect` (users Job); OpenBao policy `prefect`; worker MLflow settings | T-057 | done | | [training-flow](features/training-flow.md) |
+| T-059 | REQ-021 | Flow `titanic-train` + promotion to `champion`, chained after `titanic-load-db`; tests against PostgreSQL and MLflow; docs | T-058 | done | | [training-flow](features/training-flow.md) |
+| T-060 | REQ-021 | Live check on a new cluster | T-059 | done | | [training-flow](features/training-flow.md) |
+| T-061 | REQ-022 | Harbor (chart 1.19.4): S3 on RustFS bucket `harbor` (own user and policy), CNPG `harbor-db`, internal Redis, Trivy off, credentials from OpenBao, token certificate from the OpenBao issuer, HTTPRoute `harbor.ai.local.test`, Homepage button; spec test; docs | T-060 | done | | [build-platform](features/build-platform.md) |
+| T-062 | REQ-023 | Gitea Actions on; global runner token from OpenBao; runner in Kubernetes mode (`kubernetes/apps/gitea-actions`, baseline namespace, pod-only RBAC); spec test; docs | T-061 | done | | [build-platform](features/build-platform.md) |
+| T-063 | REQ-017, REQ-022 | `mlops/titanic` becomes a one-time migration of this GitHub repository (`migration_service = "git"`, not a mirror); spec test; docs | T-062 | done | | [build-platform](features/build-platform.md) |
+| T-064 | REQ-024 | `scripts/next-version.sh`; `.gitea/workflows/release.yaml` (tag, release, Kaniko builds of `images/*` to Harbor); Harbor project `mlops` + robot account, secret in OpenBao and the Gitea org; local CA in job pods; spec test; docs | T-063 | done | | [build-platform](features/build-platform.md) |
+| T-065 | REQ-022, REQ-023, REQ-024 | Live check on a new cluster: tags and releases `v0.1.0`, `v0.1.1`; `mlops/hello:0.1.1` built by Kaniko and pushed to Harbor; pulling into pods deferred to step 4 (node CA) | T-064 | done | | [build-platform](features/build-platform.md) |
+| T-066 | REQ-025 | Talos nodes trust the local CA (`TrustedRootsConfig` from `.secrets/ca.crt`); tofu test | T-065 | done | | [serving](features/serving.md) |
+| T-067 | REQ-025 | API `images/serving/` (FastAPI, champion reload); tests against a real MLflow registry | T-066 | done | | [serving](features/serving.md) |
+| T-068 | REQ-025 | Deploy: pull robot, MLflow user `serving`, namespace `serving`, ResourceSetInputProvider + ResourceSet, HTTPRoute, Homepage, docs; `images/hello` removed; spec test | T-067 | done | | [serving](features/serving.md) |
+| T-069 | REQ-025 | Live check on a new cluster | T-068 | done | | [serving](features/serving.md) |
+| T-070 | REQ-026 | kube-prometheus-stack in `monitoring`, Grafana admin from OpenBao, HTTPRoutes, Homepage, docs; spec test | T-069 | done | | [monitoring](features/monitoring.md) |
+| T-071 | REQ-026 | API `/metrics` and reload logs, ServiceMonitor, dashboard, PrometheusRules; tests | T-070 | done | | [monitoring](features/monitoring.md) |
+| T-072 | REQ-027 | `serving.predictions` (bootstrap SQL), role `serving` insert-only, API background writes; tests against PostgreSQL | T-071 | done | | [monitoring](features/monitoring.md) |
+| T-073 | REQ-027 | Flow `titanic-drift` (Evidently), `serving.drift`, report in MLflow, Grafana datasource, panel and alert; tests | T-072 | done | | [monitoring](features/monitoring.md) |
+| T-074 | REQ-026, REQ-027 | Live check on a new cluster with drifted traffic | T-073 | done | | [monitoring](features/monitoring.md) |
+| T-075 | REQ-028 | Synthesizer comparison (script + report); generator on cleaned features with TVAE; tests | T-074 | done | | [joined-training](features/joined-training.md) |
+| T-076 | REQ-028 | `titanic-load-db` rebuilds `titanic.joined` and starts `titanic-train` when it changed; tests | T-075 | done | | [joined-training](features/joined-training.md) |
+| T-077 | REQ-028 | Fixed real test split; `titanic-train` and the notebook train on `joined`; promotion by ROC AUC on real test rows; tests; docs | T-076 | done | | [joined-training](features/joined-training.md) |
+| T-078 | REQ-028 | `mise run titanic:synthetic [rows] [seed]`; docs | T-077 | done | | [joined-training](features/joined-training.md) |
+| T-079 | REQ-028 | Live check on a new cluster | T-078 | done | | [joined-training](features/joined-training.md) |
+| T-080 | REQ-029 | ResourceSet `apps` generating one Flux Kustomization per application with `dependsOn`; tests; architecture doc | T-079 | in progress | | [per-app-flux](features/req29-per-app-flux.md) |
