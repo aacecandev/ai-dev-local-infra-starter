@@ -287,34 +287,5 @@ def test_req_021_flow_wires_login_data_and_training(monkeypatch):
     assert calls == ["login", "read", ("train", "frame", "new-data")]
 
 
-def test_req_021_load_starts_training_only_when_the_original_changed(monkeypatch):
-    import datasets_db
-    import titanic
-
-    started = []
-    monkeypatch.setattr(titanic, "s3_client", lambda: None)
-    monkeypatch.setattr(
-        titanic, "get_run_logger", lambda: __import__("logging").getLogger("t")
-    )
-
-    class Conn:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_):
-            return False
-
-    monkeypatch.setattr(datasets_db, "connect", Conn)
-    monkeypatch.setattr(
-        "prefect.deployments.run_deployment",
-        lambda name, parameters, timeout: started.append((name, parameters, timeout)),
-    )
-    for done, expected in (
-        ({"original": 0, "synthetic": 1, "skipped": 1}, []),
-        ({"original": 1, "synthetic": 0, "skipped": 0},
-         [("titanic-train/titanic-train", {"trigger": "new-data"}, 0)]),
-    ):  # fmt: skip
-        started.clear()
-        monkeypatch.setattr(datasets_db, "load_bucket", lambda *a, d=done: d)
-        titanic.load_titanic_db.fn()
-        assert started == expected
+# REQ-021's "train only when the original changed" became REQ-028's "train when the original or
+# synthetic rows changed": test_titanic.py::test_req_028_load_rebuilds_joined_and_retrains_when_it_changed.
