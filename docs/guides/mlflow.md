@@ -17,7 +17,8 @@ The UI and API are at `https://mlflow.ai.local.test`, behind basic auth.
 | User | Who | Can | Password |
 | --- | --- | --- | --- |
 | `admin` | You, in the UI | Everything, including users and permissions | `bao kv get secret/platform/mlflow/admin` |
-| `jupyter` | JupyterLab (Titanic notebook) | Create experiments, runs and registered models; manage what it creates; read the rest | `secret/platform/mlflow/jupyter`, read with hvac (policy `jupyter`) |
+| `jupyter` | JupyterLab (Titanic notebook) | Create experiments, runs and registered models; manage what it creates; add versions and aliases to `titanic-survival`; read the rest | `secret/platform/mlflow/jupyter`, read with hvac (policy `jupyter`) |
+| `prefect` | Prefect worker (`titanic-train`, REQ-021) | Same as `jupyter` | `secret/platform/mlflow/prefect`, read with hvac (policy `prefect`) |
 
 Every authenticated user can read every experiment and model (`defaultPermission: READ`);
 writing needs ownership (a user owns what it creates) or a grant from the admin. Requests without
@@ -27,6 +28,16 @@ list it in `MLFLOW_USERS`.
 
 Clients never touch the bucket: MLflow stores and serves the artifacts itself
 (`--serve-artifacts`), so JupyterLab keeps no S3 access (REQ-004).
+
+## Models and the champion alias
+
+The Job `mlflow-users` also creates the registered model `titanic-survival` and gives `jupyter`
+and `prefect` EDIT on it (MLflow 3.16 permissions API), so both can add versions and set aliases
+whoever registered first. The notebook adds versions by hand; `titanic-train` (REQ-021) adds one
+after each training and moves the alias **`champion`** to it when its ROC AUC on the held-out rows
+beats the current champion's on the same rows. Serving (next step) loads
+`models:/titanic-survival@champion`. To pin a version by hand, set the alias in the UI (model page
+> version > **Aliases**) as `admin`, `jupyter` or `prefect`.
 
 ## Use it from JupyterLab
 

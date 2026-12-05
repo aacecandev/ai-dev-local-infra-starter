@@ -10,6 +10,9 @@ dependencies = [
   "boto3==1.44.18",
   "hvac==2.4.0",
   "psycopg[binary]==3.3.9",
+  # REQ-021: training flow (titanic_model.log_to_mlflow, skops model format).
+  "mlflow-skinny==3.16.0",
+  "skops==0.16.0",
   "sdv==2.2.0",
   "torch",
 ]
