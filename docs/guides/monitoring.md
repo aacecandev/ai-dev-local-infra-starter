@@ -94,21 +94,17 @@ kube-proxy (Cilium), so the chart's scrapes of those are off; their default dash
 The host must trust the local CA (`mise run ca:trust`); otherwise add `--cacert .secrets/ca.crt`
 to every `curl`. Times are for a fresh cluster with a champion already loaded (REQ-025).
 
-1. **Normal traffic**: send passengers like the training data (about 2 minutes):
+1. **Normal traffic**: send 200 real passengers, sampled from the training data itself (a few
+   repeated passengers would not look like it: Evidently compares distributions):
 
    ```bash
-   send() {  # send <count> <json passenger>
-     for _ in $(seq "$1"); do
-       curl -s -o /dev/null https://serving.ai.local.test/predict \
-         -H 'Content-Type: application/json' -d "{\"passengers\":[$2]}"
-     done
-   }
-   for _ in $(seq 20); do
-     send 1 '{"pclass":3,"sex":"male","age":28,"sib_sp":0,"parch":0,"fare":8,"embarked":"S"}'
-     send 1 '{"pclass":1,"sex":"female","age":38,"sib_sp":1,"parch":0,"fare":71,"embarked":"C"}'
-     send 1 '{"pclass":2,"sex":"male","age":35,"sib_sp":0,"parch":0,"fare":13,"embarked":"S"}'
-     send 1 '{"pclass":3,"sex":"female","age":22,"sib_sp":1,"parch":1,"fare":15,"embarked":"Q"}'
-   done
+   kubectl -n datasets exec datasets-db-1 -c postgres -- psql -U postgres -d datasets -tAc \
+     "SELECT json_build_object('pclass',pclass,'sex',sex,'age',age,'sib_sp',sib_sp,'parch',parch,'fare',fare,'embarked',embarked)
+      FROM titanic.original ORDER BY random() LIMIT 200" > /tmp/normal.jsonl
+   while read -r passenger; do
+     curl -s -o /dev/null https://serving.ai.local.test/predict \
+       -H 'Content-Type: application/json' -d "{\"passengers\":[$passenger]}"
+   done < /tmp/normal.jsonl
    ```
 
 2. **Metrics**: within 30 s Prometheus has them; the dashboard shows requests, latency and the
@@ -122,7 +118,7 @@ to every `curl`. Times are for a fresh cluster with a champion already loaded (R
    Grafana: `https://grafana.ai.local.test`, dashboard **Titanic inference API**
    (admin: `mise run bao:secrets -- platform/grafana/admin`).
 
-3. **Prediction log**: the 80 passengers are in `serving.predictions`:
+3. **Prediction log**: the 200 passengers are in `serving.predictions`:
 
    ```bash
    kubectl -n datasets exec datasets-db-1 -c postgres -- psql -U postgres -d datasets -tc \
@@ -137,19 +133,20 @@ to every `curl`. Times are for a fresh cluster with a champion already loaded (R
      'SELECT run_at, status, rows_current, drifted_columns, drift_share, dataset_drift FROM serving.drift ORDER BY id DESC LIMIT 1'
    ```
 
-   Expected: `status ok`, `dataset_drift f`. Few repeated passengers can still move one or two
-   features; dataset drift needs at least four of the seven.
+   Expected: `status ok`, `dataset_drift f`, no drifted feature (on 2026-12-05: every p-value
+   above 0.05).
 
-5. **Drift on purpose**: send passengers unlike the training data, more than the normal ones so
-   they dominate the 24 h window:
+5. **Drift on purpose**: send passengers unlike the training data, as many as the normal ones:
 
    ```bash
-   send 200 '{"pclass":1,"sex":"female","age":72,"sib_sp":0,"parch":0,"fare":260,"embarked":"C"}'
+   for _ in $(seq 200); do
+     curl -s -o /dev/null https://serving.ai.local.test/predict -H 'Content-Type: application/json' \
+       -d '{"passengers":[{"pclass":1,"sex":"female","age":72,"sib_sp":0,"parch":0,"fare":260,"embarked":"C"}]}'
+   done
    kubectl -n prefect exec deploy/prefect-worker -- prefect deployment run titanic-drift/titanic-drift
    ```
 
-   Read `serving.drift` again: `dataset_drift t`, with `age`, `fare`, `sex`, `pclass` and
-   `embarked` among the drifted features.
+   Read `serving.drift` again: `dataset_drift t` (on 2026-12-05: all seven features drifted).
 
 6. **Report and alert**:
    - MLflow: `https://mlflow.ai.local.test`, experiment **titanic-monitoring**, the last
