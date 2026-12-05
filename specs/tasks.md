@@ -74,3 +74,5 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-067 | REQ-025 | API `images/serving/` (FastAPI, champion reload); tests against a real MLflow registry | T-066 | done | |
 | T-068 | REQ-025 | Deploy: pull robot, MLflow user `serving`, namespace `serving`, ResourceSetInputProvider + ResourceSet, HTTPRoute, Homepage, docs; `images/hello` removed; spec test | T-067 | done | |
 | T-069 | REQ-025 | Live check on a new cluster | T-068 | done | |
+| T-070 | REQ-026 | kube-prometheus-stack in `monitoring`, Grafana admin from OpenBao, HTTPRoutes, Homepage, docs; spec test | T-069 | done | |
+| T-071 | REQ-026 | API `/metrics` and reload logs, ServiceMonitor, dashboard, PrometheusRules; tests | T-070 | pending | |

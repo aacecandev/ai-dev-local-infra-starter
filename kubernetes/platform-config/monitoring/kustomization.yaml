@@ -1,0 +1,11 @@
+---
+# REQ-026 — monitoring platform: Prometheus, Alertmanager, Grafana (kube-prometheus-stack).
+# Here, before the apps layer, so apps can ship ServiceMonitors, PrometheusRules and dashboards.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - credentials.yaml
+  - helmrepository.yaml
+  - helmrelease.yaml
+  - httproutes.yaml

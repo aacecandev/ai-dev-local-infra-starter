@@ -1,0 +1,8 @@
+---
+# Privileged: node-exporter reads the host (hostNetwork, hostPID, host filesystem).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

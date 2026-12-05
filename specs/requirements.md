@@ -315,3 +315,16 @@ All requirements use EARS syntax with brackets. Template:
 - **Depends on:** REQ-014, REQ-021, REQ-022, REQ-024
 - **Tests:** `tests/specs/req-025-serving.sh`, `iac/tests/talos.tftest.hcl`, `images/serving/tests/`
 
+### REQ-026: Monitoring platform and inference API metrics
+- **Pattern:** Ubiquitous
+- **Requirement:** The system shall [collect metrics of the cluster and of the inference API in Prometheus, show them in Grafana and alert when the API has no champion loaded or its errors rise]
+- **Rationale:** Step 5 of the MLOps path: know whether the served model is up, which version it is and how it behaves.
+- **Acceptance Criteria:**
+  1. HelmRelease `kube-prometheus-stack` (pinned) in namespace `monitoring`: Prometheus (7 days, `openebs-hostpath`), Alertmanager, Grafana with its admin from OpenBao (`platform/grafana/admin`) and dashboards from ConfigMaps of any namespace; Prometheus picks up ServiceMonitors and PrometheusRules of every namespace; scrape targets Talos does not expose are off.
+  2. HTTPRoutes `grafana.ai.local.test` and `prometheus.ai.local.test`, Homepage buttons, credentials in the OpenBao guide.
+  3. The API exposes `/metrics`: requests by endpoint and status, latency, loaded champion version, reloads by outcome, predicted probabilities; model reloads appear in its logs.
+  4. ServiceMonitor for the API, a Grafana dashboard, and PrometheusRules: no champion loaded, 5xx ratio above 5 %, API down.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-010, REQ-025
+- **Tests:** `tests/specs/req-026-monitoring.sh`, `images/serving/tests/`
+
