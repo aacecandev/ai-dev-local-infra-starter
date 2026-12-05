@@ -4,6 +4,6 @@
 src = [
   ".",
   "kubernetes/apps/prefect/flows",
-  "kubernetes/apps/jupyter/notebooks",
+  "kubernetes/apps/titanic-code",
   "kubernetes/apps/mlflow/users",
 ]

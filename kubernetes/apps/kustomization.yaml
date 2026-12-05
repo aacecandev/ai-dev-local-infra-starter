@@ -9,3 +9,4 @@ resources:
   - datasets-db
   - mlflow
   - homepage
+  - titanic-code
