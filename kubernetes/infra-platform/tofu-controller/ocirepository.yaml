@@ -10,6 +10,7 @@ spec:
   url: oci://ghcr.io/flux-iac/charts/tofu-controller
   ref:
     tag: 0.17.0
+    digest: sha256:d18189aa9ef11d5134eb9198bbb350856d53e78eb23193e57de96aeab2d8795d
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
