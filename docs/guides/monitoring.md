@@ -89,7 +89,103 @@ next to its manifests, as `kubernetes/apps/serving` does (`monitoring.yaml`, `da
 Talos binds etcd, the scheduler and the controller manager to localhost and the cluster has no
 kube-proxy (Cilium), so the chart's scrapes of those are off; their default dashboards stay empty.
 
-## Try it
+## Test it end to end
+
+The host must trust the local CA (`mise run ca:trust`); otherwise add `--cacert .secrets/ca.crt`
+to every `curl`. Times are for a fresh cluster with a champion already loaded (REQ-025).
+
+1. **Normal traffic**: send passengers like the training data (about 2 minutes):
+
+   ```bash
+   send() {  # send <count> <json passenger>
+     for _ in $(seq "$1"); do
+       curl -s -o /dev/null https://serving.ai.local.test/predict \
+         -H 'Content-Type: application/json' -d "{\"passengers\":[$2]}"
+     done
+   }
+   for _ in $(seq 20); do
+     send 1 '{"pclass":3,"sex":"male","age":28,"sib_sp":0,"parch":0,"fare":8,"embarked":"S"}'
+     send 1 '{"pclass":1,"sex":"female","age":38,"sib_sp":1,"parch":0,"fare":71,"embarked":"C"}'
+     send 1 '{"pclass":2,"sex":"male","age":35,"sib_sp":0,"parch":0,"fare":13,"embarked":"S"}'
+     send 1 '{"pclass":3,"sex":"female","age":22,"sib_sp":1,"parch":1,"fare":15,"embarked":"Q"}'
+   done
+   ```
+
+2. **Metrics**: within 30 s Prometheus has them; the dashboard shows requests, latency and the
+   champion version:
+
+   ```bash
+   curl -s https://serving.ai.local.test/metrics | grep -E '^serving_(model_info|predictions_total|prediction_log_rows_total)'
+   curl -s 'https://prometheus.ai.local.test/api/v1/query?query=sum(serving_requests_total)' | jq '.data.result[0].value[1]'
+   ```
+
+   Grafana: `https://grafana.ai.local.test`, dashboard **Titanic inference API**
+   (admin: `mise run bao:secrets -- platform/grafana/admin`).
+
+3. **Prediction log**: the 80 passengers are in `serving.predictions`:
+
+   ```bash
+   kubectl -n datasets exec datasets-db-1 -c postgres -- psql -U postgres -d datasets -tc \
+     'SELECT count(*) FROM serving.predictions'
+   ```
+
+4. **No drift yet**: run the drift flow now (it also runs every hour) and read its result:
+
+   ```bash
+   kubectl -n prefect exec deploy/prefect-worker -- prefect deployment run titanic-drift/titanic-drift
+   kubectl -n datasets exec datasets-db-1 -c postgres -- psql -U postgres -d datasets -c \
+     'SELECT run_at, status, rows_current, drifted_columns, drift_share, dataset_drift FROM serving.drift ORDER BY id DESC LIMIT 1'
+   ```
+
+   Expected: `status ok`, `dataset_drift f`. Few repeated passengers can still move one or two
+   features; dataset drift needs at least four of the seven.
+
+5. **Drift on purpose**: send passengers unlike the training data, more than the normal ones so
+   they dominate the 24 h window:
+
+   ```bash
+   send 200 '{"pclass":1,"sex":"female","age":72,"sib_sp":0,"parch":0,"fare":260,"embarked":"C"}'
+   kubectl -n prefect exec deploy/prefect-worker -- prefect deployment run titanic-drift/titanic-drift
+   ```
+
+   Read `serving.drift` again: `dataset_drift t`, with `age`, `fare`, `sex`, `pclass` and
+   `embarked` among the drifted features.
+
+6. **Report and alert**:
+   - MLflow: `https://mlflow.ai.local.test`, experiment **titanic-monitoring**, the last
+     `titanic-drift` run: metrics `drift_share`, `dataset_drift` and the artifact
+     `drift-report.html` (per-feature distributions).
+   - Grafana: dashboard panels **Dataset drift (last run)** and **Features in the last run**; Alerting,
+     folder **MLOps**, rule **TitanicDatasetDrift** firing within 5 minutes (its evaluation
+     interval).
+
+7. **Back to normal**: the window is 24 h, so the drift clears a day after the drifted traffic
+   stops, or right away by removing those rows:
+
+   ```bash
+   kubectl -n datasets exec datasets-db-1 -c postgres -- psql -U postgres -d datasets -c \
+     "DELETE FROM serving.predictions WHERE age = 72 AND fare = 260"
+   kubectl -n prefect exec deploy/prefect-worker -- prefect deployment run titanic-drift/titanic-drift
+   ```
+
+8. **Alerts of the API**: stop it and watch `ServingDown` (Prometheus, Alerts) after 5 minutes:
+
+   ```bash
+   kubectl -n serving scale deploy/serving --replicas=0   # Flux restores it at the next ResourceSet reconciliation
+   ```
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| No `serving` target in Prometheus | `kubectl -n serving get servicemonitor serving`; the Service needs the label `app.kubernetes.io/name: serving` |
+| Dashboard drift panels "No data" | Datasource **datasets** (Grafana, Connections): the `grafana-datasets-reader` Secret, `serving.drift` exists only after the first drift run |
+| `titanic-drift` always `skipped` | Fewer than 50 predictions in the last 24 h |
+| `serving_prediction_log_rows_total{outcome="dropped"}` grows | The API cannot write to datasets-db: `kubectl -n serving logs deploy/serving \| grep 'cannot store'` |
+| Alert rule missing in Grafana | `kubectl -n monitoring get configmap titanic-drift-alert`; Grafana logs of the alerts sidecar |
+
+## Try it quickly
+
 
 ```bash
 for i in $(seq 20); do
