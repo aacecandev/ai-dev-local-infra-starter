@@ -6,5 +6,6 @@ resources:
   - external-secrets
   - flux-web
   - gateway
+  - monitoring
   - rustfs
   - tofu

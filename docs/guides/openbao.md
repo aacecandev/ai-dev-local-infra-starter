@@ -148,6 +148,8 @@ Run these inside the pod after `bao login -method=userpass username=admin` (chec
 | `https://harbor.ai.local.test` | `bao kv get secret/platform/harbor/admin` (`username` / `password`) |
 | `https://serving.ai.local.test` | None: the inference API has no authentication on the local network (REQ-025) |
 | `https://flux.ai.local.test` | None: read-only and anonymous (REQ-015) |
+| `https://grafana.ai.local.test` | `bao kv get secret/platform/grafana/admin` (`username` / `password`) |
+| `https://prometheus.ai.local.test` | None: read-only on the local network (REQ-026) |
 | `https://home.ai.local.test` | None: Homepage only links the services above (REQ-018) |
 | `datasets-db-rw.datasets.svc:5432` (in-cluster only, database `datasets`) | JupyterLab: `bao kv get secret/platform/datasets-db/jupyter`; read-only: `.../datasets-db/reader`; owner: `.../datasets-db/owner` |
 
@@ -245,6 +247,7 @@ flowchart LR
 | `platform/harbor/registry` (`REGISTRY_PASSWD`, `REGISTRY_HTPASSWD`) | `harbor` | Registry user of Harbor core and jobservice (`harbor-registry-credentials`) |
 | `platform/harbor/ci-robot` (`username`, `password`) | `harbor-ci` (`apps/harbor/tofu-ci`) | Harbor robot of the release pipeline (REQ-024); also Gitea org `mlops` secret `HARBOR_PASSWORD` (the password stays in that module's encrypted state, the Gitea provider has no write-only attribute) |
 | `platform/harbor/pull-robot` (`username`, `password`) | `harbor-ci` | Harbor robot `cluster-pull` (pull only, project `mlops`): pods and the tag lookup in namespace `serving` (`harbor-pull`) (REQ-025) |
+| `platform/grafana/admin` (`username`, `password`) | `monitoring` (`platform-config/monitoring/tofu`) | Grafana admin (`grafana-admin`) (REQ-026) |
 | `platform/rustfs/harbor` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-harbor`), Harbor image and chart storage (`harbor-s3`) |
 | `platform/datasets-db/reader` (`username`, `password`) | `datasets-db` | CNPG managed role `reader` (`datasets-db-reader`); for other applications, no policy reads it yet |
 

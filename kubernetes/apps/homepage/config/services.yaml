@@ -8,6 +8,12 @@
     - Flux:
         href: https://flux.ai.local.test
         description: GitOps state (read-only)
+    - Grafana:
+        href: https://grafana.ai.local.test
+        description: Dashboards (cluster, inference API, drift)
+    - Prometheus:
+        href: https://prometheus.ai.local.test
+        description: Metrics and alerts (read-only)
     - Gitea:
         href: https://gitea.ai.local.test
         description: Git repositories
