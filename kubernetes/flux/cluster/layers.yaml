@@ -65,6 +65,9 @@ metadata:
 spec:
   dependsOn:
     - name: platform-config
+  # REQ-029 migration: keep the application objects when this Kustomization is removed; the
+  # per-application Kustomizations of the ResourceSet apps adopt them. Reconcile before removing.
+  deletionPolicy: Orphan
   interval: 30m
   retryInterval: 1m
   timeout: 10m
