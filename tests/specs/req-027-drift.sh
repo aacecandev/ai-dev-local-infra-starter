@@ -62,10 +62,13 @@ fi
 # --- criterion 3: Grafana -------------------------------------------------------------------
 plat="$(mise exec -- kubectl kustomize kubernetes/platform-config)"
 hr="$(awk 'BEGIN{RS="---"} /\nkind: HelmRelease\n/ && /\n  name: kube-prometheus-stack\n/' <<<"$plat")"
-has "$hr" "type: grafana-postgresql-datasource" "Grafana datasource for datasets-db"
-has "$hr" 'DATASETS_READER_PASSWORD' "datasource password from the environment"
-has "$hr" "name: grafana-datasets-reader" "environment from the grafana-datasets-reader Secret"
-has "$(awk 'BEGIN{RS="---"} /\nkind: ExternalSecret\n/ && /grafana-datasets-reader/' <<<"$plat")" "key: platform/datasets-db/reader" "reader credentials from OpenBao"
+ds="$(awk 'BEGIN{RS="---"} /\nkind: ExternalSecret\n/ && /\n  name: grafana-datasets-reader\n/' <<<"$plat")"
+has "$ds" "type: grafana-postgresql-datasource" "Grafana datasource for datasets-db"
+has "$ds" 'grafana_datasource: "1"' "rendered as a Secret the datasource sidecar loads"
+has "$ds" "key: platform/datasets-db/reader" "reader credentials from OpenBao"
+# The reader credentials come from the apps layer, which runs after this one: Grafana must not
+# wait for them (a Secret it mounts or reads at start would block platform-config forever).
+hasnt "$hr" "grafana-datasets-reader|envFromSecrets|additionalDataSources" "Grafana does not depend on the reader Secret at start"
 alert="$(awk 'BEGIN{RS="---"} /\nkind: ConfigMap\n/ && /grafana_alert: "1"/' <<<"$plat")"
 has "$alert" "title: TitanicDatasetDrift" "Grafana alert on dataset drift"
 has "$alert" "FROM serving.drift" "alert reads the drift results"

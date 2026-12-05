@@ -62,7 +62,7 @@ Each run adds a row to `serving.drift` (window, rows compared, drifted features,
 drift, per-feature results, MLflow run). Compared runs log the HTML report (`drift-report.html`)
 and their numbers to MLflow, experiment **titanic-monitoring**.
 
-Grafana reads `datasets-db` as role `reader` (datasource **datasets**): the **Titanic inference
+Grafana reads `datasets-db` as role `reader` (datasource **datasets**, delivered as a Secret rendered by External Secrets and loaded by Grafana's datasource sidecar, so Grafana never waits for the apps layer that creates those credentials): the **Titanic inference
 API** dashboard shows the last result, the drifted share over 7 days, the per-feature table and
 the stored predictions per hour. The Grafana alert **TitanicDatasetDrift** (folder MLOps) fires when
 the last compared run found dataset drift.
@@ -179,7 +179,8 @@ to every `curl`. Times are for a fresh cluster with a champion already loaded (R
 | Symptom | Check |
 | --- | --- |
 | No `serving` target in Prometheus | `kubectl -n serving get servicemonitor serving`; the Service needs the label `app.kubernetes.io/name: serving` |
-| Dashboard drift panels "No data" | Datasource **datasets** (Grafana, Connections): the `grafana-datasets-reader` Secret, `serving.drift` exists only after the first drift run |
+| Dashboard drift panels "No data" | Datasource **datasets** (Grafana, Connections). It arrives as the Secret `grafana-datasource-datasets` once the apps layer created the reader credentials: `kubectl -n monitoring get externalsecret grafana-datasets-reader`. `serving.drift` exists only after the first drift run |
+| Prometheus pod `CreateContainerConfigError`, `failed to create subPath directory` | `disableMountSubPath: true` must stay in `prometheusSpec.storageSpec`: openebs-hostpath volumes take no subPath |
 | `titanic-drift` always `skipped` | Fewer than 50 predictions in the last 24 h |
 | `serving_prediction_log_rows_total{outcome="dropped"}` grows | The API cannot write to datasets-db: `kubectl -n serving logs deploy/serving \| grep 'cannot store'` |
 | Alert rule missing in Grafana | `kubectl -n monitoring get configmap titanic-drift-alert`; Grafana logs of the alerts sidecar |
