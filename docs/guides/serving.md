@@ -156,4 +156,4 @@ Keep `scikit-learn`, `skops` and `mlflow-skinny` at the versions of the training
 | --- | --- |
 | No Deployment | `kubectl -n serving describe resourcesetinputprovider serving-image`: no tag yet, or the pull secret / CA is wrong |
 | Pod `ImagePullBackOff` with `x509` | The node does not trust the local CA: the Talos `TrustedRootsConfig` is missing (re-apply `iac/`) |
-| `/healthz` 503 | No champion yet, or MLflow unreachable: `kubectl -n serving logs deploy/serving` (warnings and errors only: reloads at INFO are not printed yet) |
+| `/healthz` 503 | No champion yet, or MLflow unreachable: `kubectl -n serving logs deploy/serving` (reloads at INFO, REQ-026) |

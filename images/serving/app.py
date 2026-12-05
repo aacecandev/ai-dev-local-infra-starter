@@ -5,6 +5,9 @@ alias `champion` in MLflow (set by the training flow, REQ-021). The model is loa
 the alias is checked every RELOAD_SECONDS: when it moves, the new version is loaded and swapped
 in, so a new champion needs no restart. A failed check keeps serving the loaded version.
 
+Metrics at /metrics (REQ-026): requests and latency by endpoint, the loaded champion, reloads by
+outcome, predicted probabilities. Reloads are logged at INFO on stderr.
+
 Settings (environment): MLFLOW_TRACKING_URI, MLFLOW_TRACKING_USERNAME/PASSWORD (user `serving`,
 READ on the model), MODEL_NAME (titanic-survival), MODEL_ALIAS (champion), RELOAD_SECONDS (60).
 """
@@ -16,13 +19,22 @@ import contextlib
 import logging
 import os
 import threading
+import time
 from typing import Annotated, Literal
 
 import mlflow
 import mlflow.sklearn
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
+)
 from pydantic import BaseModel, BeforeValidator, Field
 
 log = logging.getLogger("serving")
@@ -57,11 +69,64 @@ class PredictRequest(BaseModel):
     passengers: list[Passenger] = Field(min_length=1, max_length=1000)
 
 
+class Metrics:
+    """Prometheus metrics of one app (its own registry, so several apps in tests stay apart)."""
+
+    def __init__(self):
+        self.registry = CollectorRegistry()
+        r = self.registry
+        self.requests = Counter(
+            "serving_requests", "HTTP requests.", ["endpoint", "status"], registry=r
+        )
+        self.latency = Histogram(
+            "serving_request_duration_seconds",
+            "Request latency.",
+            ["endpoint"],
+            registry=r,
+        )
+        self.loaded = Gauge(
+            "serving_model_loaded", "1 when a champion is loaded.", registry=r
+        )
+        self.info = Gauge(
+            "serving_model_info",
+            "The loaded champion (value 1).",
+            ["name", "version"],
+            registry=r,
+        )
+        self.reloads = Counter(
+            "serving_model_reloads",
+            "Alias checks that loaded a version or failed.",
+            ["outcome"],
+            registry=r,
+        )
+        self.probability = Histogram(
+            "serving_prediction_probability",
+            "Predicted survival probabilities.",
+            buckets=[i / 10 for i in range(1, 11)],
+            registry=r,
+        )
+        self.predictions = Counter(
+            "serving_predictions", "Predictions by outcome.", ["survived"], registry=r
+        )
+
+
+def _log_to_stderr() -> None:
+    """uvicorn configures only its own loggers: give `serving` an INFO handler once."""
+    if not log.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(
+            logging.Formatter("%(levelname)s:     %(name)s: %(message)s")
+        )
+        log.addHandler(handler)
+    log.setLevel(logging.INFO)
+
+
 class Champion:
     """The loaded champion; refresh() follows the alias and swaps the model atomically."""
 
-    def __init__(self, name: str, alias: str):
+    def __init__(self, name: str, alias: str, metrics: Metrics | None = None):
         self.name, self.alias = name, alias
+        self.metrics = metrics or Metrics()
         self._lock = threading.Lock()
         self.version: str | None = None
         self.run_id: str | None = None
@@ -74,6 +139,7 @@ class Champion:
             )
         except Exception as err:  # noqa: BLE001 - keep serving whatever is loaded
             log.warning("cannot read %s@%s: %s", self.name, self.alias, err)
+            self.metrics.reloads.labels("failed").inc()
             return
         version = str(current.version)  # an int from some stores, a string from others
         if version == self.version:
@@ -82,9 +148,17 @@ class Champion:
             model = mlflow.sklearn.load_model(f"models:/{self.name}/{version}")
         except Exception as err:  # noqa: BLE001
             log.error("cannot load %s v%s: %s", self.name, version, err)
+            self.metrics.reloads.labels("failed").inc()
             return
         with self._lock:
+            previous = self.version
             self.model, self.version, self.run_id = model, version, current.run_id
+        m = self.metrics
+        if previous is not None:
+            m.info.remove(self.name, previous)
+        m.info.labels(self.name, version).set(1)
+        m.loaded.set(1)
+        m.reloads.labels("loaded").inc()
         log.info("serving %s v%s (run %s)", self.name, version, current.run_id)
 
     def snapshot(self):
@@ -98,9 +172,12 @@ def create_app(reload_seconds: float | None = None) -> FastAPI:
         if reload_seconds is None
         else reload_seconds
     )
+    _log_to_stderr()
+    metrics = Metrics()
     champion = Champion(
         os.environ.get("MODEL_NAME", "titanic-survival"),
         os.environ.get("MODEL_ALIAS", "champion"),
+        metrics,
     )
 
     @contextlib.asynccontextmanager
@@ -121,6 +198,24 @@ def create_app(reload_seconds: float | None = None) -> FastAPI:
 
     app = FastAPI(title="Titanic survival", version="1", lifespan=lifespan)
     app.state.champion = champion
+
+    @app.middleware("http")
+    async def measure(request: Request, call_next):
+        start = time.perf_counter()
+        response = await call_next(request)
+        endpoint = (
+            request.scope.get("route").path if request.scope.get("route") else "other"
+        )
+        if endpoint != "/metrics":
+            metrics.requests.labels(endpoint, str(response.status_code)).inc()
+            metrics.latency.labels(endpoint).observe(time.perf_counter() - start)
+        return response
+
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus() -> Response:
+        return Response(
+            generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST
+        )
 
     def loaded(request: Request):
         model, version, run_id = request.app.state.champion.snapshot()
@@ -154,6 +249,9 @@ def create_app(reload_seconds: float | None = None) -> FastAPI:
         rows = pd.DataFrame([p.model_dump() for p in body.passengers])[FEATURES]
         rows[["age", "fare"]] = rows[["age", "fare"]].astype(float)
         probability = model.predict_proba(rows)[:, 1]
+        for p in probability:
+            metrics.probability.observe(float(p))
+            metrics.predictions.labels("true" if p >= 0.5 else "false").inc()
         return {
             "model": {"name": champion.name, "version": version},
             "predictions": [

@@ -14,7 +14,7 @@ Branch `feature/REQ-026-monitoring`; delivery `ask-on-risk`; runner `./scripts/r
 | ID | Specs | Task | Route | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
 | T-070 | S2, S4 | kube-prometheus-stack in `monitoring` (Talos-aware scrape targets, Prometheus on openebs-hostpath, Grafana admin from OpenBao, dashboards from ConfigMaps), HTTPRoutes, Homepage, docs; spec test | inline | done (live in T-074) | see L2 |
-| T-071 | S2, S3 | API `/metrics`, reload logs, ServiceMonitor, dashboard, PrometheusRules; tests | inline | pending | |
+| T-071 | S2, S3 | API `/metrics`, reload logs, ServiceMonitor, dashboard, PrometheusRules; tests | inline | done (live in T-074) | see L3 |
 | T-072 | S2, S4 | Predictions stored in `datasets-db` (`serving.predictions`, role `serving` insert-only), best effort; tests | inline | pending | |
 | T-073 | S2, S4 | Flow `titanic-drift` (Evidently): recent inputs vs `titanic.original`, report in MLflow, result table, Grafana panel and alert; tests | inline | pending | |
 | T-074 | S1-S4 | Live check on a new cluster, with drifted traffic on purpose | inline | pending | |
@@ -23,3 +23,4 @@ Branch `feature/REQ-026-monitoring`; delivery `ask-on-risk`; runner `./scripts/r
 
 - **L1** (2026-12-05, translated) "it is merged, let's continue with step 5"; scope question answered with option 2 (service and model monitoring plus data drift with a Prefect flow and Evidently).
 - **L2** T-070: `req-026-monitoring.sh` RED (20 FAIL), then GREEN; suite green. kube-prometheus-stack 94.5.0 in `platform-config/monitoring` (before apps, so apps can ship ServiceMonitors and dashboards). Namespace privileged for node-exporter. Rendered Secrets: the Alertmanager config (no credential) and the Prometheus ServiceAccount token (Kubernetes); the operator's admission webhook certificate is made by the chart's patch Job at install (a TLS key for an in-cluster webhook, not a credential). Grafana admin from `platform/grafana/admin` (tofu). Service names checked with `helm template`. Guide comes with T-071.
+- **L3** T-071: 3 API tests RED, then GREEN (15 in total): metrics per app in its own registry (`/metrics` itself not counted), reloads `loaded`/`failed` (a missing alias counts as failed), `serving` logger with its own INFO handler. Spec criteria 3-4 RED (9 FAIL), then GREEN: ServiceMonitor, PrometheusRules `ServingDown`, `ServingNoChampion`, `ServingHighErrorRatio`, dashboard ConfigMap (label `grafana_dashboard`). Image rebuilt with Docker: `/metrics` answers and the warning is on stderr. `docs/guides/monitoring.md` written.

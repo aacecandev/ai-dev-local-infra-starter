@@ -176,3 +176,79 @@ def test_root_leads_to_the_docs(tracking):
     with api() as c:
         r = c.get("/", follow_redirects=False)
         assert r.status_code == 307 and r.headers["location"] == "/docs"
+
+
+def metric(text: str, sample_name: str, **labels) -> float:
+    """Value of one Prometheus sample in a /metrics text, 0 when absent."""
+    for line in text.splitlines():
+        if line.startswith("#") or not line.startswith(sample_name):
+            continue
+        head, _, value = line.rpartition(" ")
+        sample, _, rest = head.partition("{")
+        if sample != sample_name:
+            continue
+        found = dict(
+            part.split("=", 1) for part in rest.rstrip("}").split(",") if "=" in part
+        )
+        if all(found.get(k) == f'"{v}"' for k, v in labels.items()):
+            return float(value)
+    return 0.0
+
+
+def test_metrics_describe_requests_model_and_predictions(tracking):
+    version, _ = register()
+    champion(tracking, version)
+    with api() as c:
+        c.post("/predict", json={"passengers": [PASSENGER, PASSENGER]})
+        c.post("/predict", json={"passengers": [{**PASSENGER, "pclass": 9}]})
+        text = c.get("/metrics").text
+        assert (
+            metric(text, "serving_requests_total", endpoint="/predict", status="200")
+            == 1
+        )
+        assert (
+            metric(text, "serving_requests_total", endpoint="/predict", status="422")
+            == 1
+        )
+        assert (
+            metric(text, "serving_request_duration_seconds_count", endpoint="/predict")
+            == 2
+        )
+        assert metric(text, "serving_model_loaded") == 1
+        assert (
+            metric(
+                text, "serving_model_info", name=tm.REGISTERED_MODEL, version=version
+            )
+            == 1
+        )
+        assert metric(text, "serving_model_reloads_total", outcome="loaded") == 1
+        assert metric(text, "serving_prediction_probability_count") == 2
+        assert metric(text, "serving_predictions_total", survived="true") == 2
+
+
+def test_metrics_without_champion_and_failed_reloads(tracking, monkeypatch):
+    import app
+
+    register()
+    application = app.create_app(reload_seconds=0)
+    with TestClient(application) as c:
+        assert metric(c.get("/metrics").text, "serving_model_loaded") == 0
+
+        def broken(*args, **kwargs):
+            raise mlflow.exceptions.MlflowException("registry unavailable")
+
+        monkeypatch.setattr(mlflow.MlflowClient, "get_model_version_by_alias", broken)
+        application.state.champion.refresh()
+        text = c.get("/metrics").text
+        assert metric(text, "serving_model_reloads_total", outcome="failed") == 2
+
+
+def test_reloads_are_logged(tracking):
+    import logging
+
+    import app
+
+    app.create_app(reload_seconds=0)
+    logger = logging.getLogger("serving")
+    assert logger.getEffectiveLevel() <= logging.INFO
+    assert logger.handlers or logging.getLogger().handlers
