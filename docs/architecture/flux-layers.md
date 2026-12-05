@@ -16,7 +16,8 @@ FluxInstance (iac/flux.tf)
     ├── infra-base        kubernetes/infra-base
     │   └── infra-platform    kubernetes/infra-platform      dependsOn: infra-base
     │       └── platform-config   kubernetes/platform-config  dependsOn: infra-platform
-    │           └── apps              kubernetes/apps          dependsOn: platform-config
+    │           └── <one per app>     kubernetes/apps/<name>   dependsOn: platform-config + apps it needs
+    ├── ResourceSet apps  kubernetes/flux/cluster/apps.yaml   (generates the per-app Kustomizations)
     └── infra-gpu         kubernetes/infra-gpu            (optional, defined in iac/flux.tf)
 ```
 
@@ -30,7 +31,8 @@ Every layer `Kustomization` sets:
 | `retryInterval` | `1m` | A failed layer retries quickly. Most failures here are ordering races that resolve on their own. |
 | `interval` | `30m` | Drift correction. Git changes arrive through the source, not this interval. |
 
-The chain lives in `kubernetes/flux/cluster/layers.yaml`.
+The infrastructure chain lives in `kubernetes/flux/cluster/layers.yaml`. The applications are
+not one layer: see [Applications](#applications-one-kustomization-each).
 
 ## The layers
 
@@ -39,7 +41,7 @@ The chain lives in `kubernetes/flux/cluster/layers.yaml`.
 | `infra-base` | Cilium, OpenEBS hostpath (default StorageClass), RuntimeClass | — |
 | `infra-platform` | Operators and controllers: OpenBao, External Secrets, cert-manager, CloudNativePG, RustFS operator, tofu-controller | `infra-base` (network and storage) |
 | `platform-config` | Configuration of those operators: secret stores, certificate issuers, Gateway, RustFS tenant, monitoring stack, Flux Web UI, OpenTofu state encryption | `infra-platform` (CRDs and webhooks) |
-| `apps` | Workloads: Gitea, Gitea Actions, Jupyter, Prefect, datasets database, MLflow, Harbor, Homepage, inference API | `platform-config` (stores, issuers, Gateway, storage) |
+| applications | Workloads, one Kustomization each: Gitea, Gitea Actions, Jupyter, Prefect, datasets database, MLflow, Harbor, Homepage, inference API | `platform-config` (stores, issuers, Gateway, storage) |
 | `infra-gpu` | NVIDIA device plugin and time slicing | Applied only in GPU mode |
 
 ## Why install and configuration are separate layers
@@ -54,8 +56,40 @@ because the operator's admission webhook is not serving yet. Splitting them mean
 applied only after `infra-platform` is Ready, so the CRDs are established and the webhooks
 answer.
 
-The same rule applies one level up: `apps` uses the stores, issuers and Gateway created by
-`platform-config`, so it waits for that layer.
+The same rule applies one level up: every application uses the stores, issuers and Gateway created by
+`platform-config`, so each one waits for that layer.
+
+## Applications: one Kustomization each
+
+A single `apps` Kustomization with `wait: true` is Ready only when all ten applications are
+healthy. One broken application kept the whole layer not Ready, hid the state of the others,
+and the order between applications was not written anywhere.
+
+The ResourceSet `apps` (`kubernetes/flux/cluster/apps.yaml`, REQ-029) has one input per
+application. For each input the Flux Operator generates a Flux `Kustomization` with the same
+name, path `./kubernetes/apps/<name>`, the same `wait`, `prune`, timeouts and `gpu-settings`
+substitution as the layers, and `dependsOn` `platform-config` plus the input's dependencies.
+`flux get kustomizations` shows each application on its own line.
+
+Dependencies between applications (the others depend only on `platform-config`):
+
+| Application | Depends on | Why |
+|-------------|------------|-----|
+| `gitea-actions` | `gitea` | Runner registration token written by Gitea's OpenTofu |
+| `harbor` | `gitea` | CI robot and Gitea secrets for the release pipeline |
+| `jupyter` | `gitea` | Jupyter's Gitea user and token |
+| `prefect` | `datasets-db`, `mlflow` | The flows load the database and log to MLflow |
+| `titanic-code` | `jupyter`, `prefect` | Its ConfigMaps go into those namespaces |
+| `serving` | `datasets-db`, `mlflow`, `harbor` | Insert-only database role, MLflow user, image pull robot |
+
+`kubernetes/apps/kustomization.yaml` still lists every application. Flux does not reconcile it;
+the spec tests render the whole list from it and check that it matches the ResourceSet inputs.
+
+Migrating a running cluster from the single `apps` Kustomization: deleting a Kustomization with
+`prune: true` deletes every object it applied, databases and volumes included. The `apps`
+Kustomization therefore got `deletionPolicy: Orphan` in a commit of its own. Reconcile that
+commit first; once it is removed, the per-application Kustomizations adopt the orphaned objects.
+A new cluster does not need this.
 
 ## Why Flux is installed by the Flux Operator
 
@@ -74,12 +108,14 @@ exist as soon as the cluster boots.
 
 `infra-gpu` is not part of `layers.yaml`. In GPU mode, `iac/flux.tf` adds its `Kustomization`
 and the `gpu-settings` ConfigMap. The `apps` layer reads Jupyter's runtime class and GPU request
-from that ConfigMap through `postBuild.substituteFrom`.
+from that ConfigMap through `postBuild.substituteFrom`, set on every application Kustomization.
 
 ## Adding something new
 
 1. An operator or controller with CRDs goes to `infra-platform`.
 2. Custom resources that configure it go to `platform-config`.
-3. A workload goes to `apps/<name>/` with its own `kustomization.yaml`.
+3. A workload goes to `apps/<name>/` with its own `kustomization.yaml`. List it in
+   `kubernetes/apps/kustomization.yaml` and add an input to the ResourceSet `apps` with the
+   applications it needs.
 
 Never put a CRD and the resources that use it in the same layer.
