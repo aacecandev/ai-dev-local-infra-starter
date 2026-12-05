@@ -1,6 +1,7 @@
 ---
 # REQ-023 / T-062 — gitea-runner 6.x in Kubernetes mode (no Docker). It registers once with the
-# global token (registration kept in /data/.runner on the volume) and then runs every job as a
+# global token (registration, including the Gitea URL, kept in /data/.runner on the volume:
+# delete that file after changing GITEA_INSTANCE_URL) and then runs every job as a
 # pod in this namespace.
 apiVersion: apps/v1
 kind: StatefulSet
@@ -35,8 +36,12 @@ spec:
               value: /etc/gitea-runner/config.yaml
             - name: HOME
               value: /data
+            # The public URL: jobs get it as github.server_url, and Kaniko clones git:// contexts
+            # over HTTPS. The runner trusts the local CA for it (SSL_CERT_DIR).
             - name: GITEA_INSTANCE_URL
-              value: http://gitea-http.gitea.svc:3000
+              value: https://gitea.ai.local.test
+            - name: SSL_CERT_DIR
+              value: /etc/ssl/certs:/etc/local-ca
             - name: GITEA_RUNNER_NAME
               value: gitea-runner
             - name: GITEA_RUNNER_REGISTRATION_TOKEN
@@ -61,10 +66,19 @@ spec:
             - name: config
               mountPath: /etc/gitea-runner
               readOnly: true
+            - name: local-ca
+              mountPath: /etc/local-ca
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: gitea-runner-config
+        - name: local-ca
+          secret:
+            secretName: gitea-actions-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
   volumeClaimTemplates:
     - metadata:
         name: data
