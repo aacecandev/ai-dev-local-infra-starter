@@ -47,6 +47,49 @@ Job pods trust the local CA from `ca.crt` of the Certificate `gitea-actions-ca` 
 issuer): `SSL_CERT_DIR` for Kaniko, `http.https://gitea.ai.local.test/.sslCAInfo` for Git,
 `NODE_EXTRA_CA_CERTS` for JavaScript actions, `--cacert /etc/local-ca/ca.crt` for curl.
 
+## Test the release pipeline
+
+The workflow runs in Gitea, so a test is a push to `main` of a Gitea repository that has it, such
+as `mlops/titanic` (a copy of this repository). Only commits that call for a release produce a tag
+(`fix:` patch, `feat:` minor, `feat!:` major); `docs:`, `test:` or `chore:` push nothing.
+
+1. Local CA and Gitea admin (on the host):
+
+   ```bash
+   kubectl -n gitea-actions get secret gitea-actions-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > /tmp/local-ca.crt
+   mise run bao:secrets -- platform/gitea/admin     # user and password for the push
+   ```
+
+2. See which version the push would release, before pushing:
+
+   ```bash
+   ./scripts/next-version.sh     # compares with the tags of the local clone
+   git fetch https://gitea.ai.local.test/mlops/titanic.git 'refs/tags/*:refs/tags/gitea/*'   # optional: Gitea's tags
+   ```
+
+3. Push the branch to `main` of `mlops/titanic` (a fast-forward: `main` rejects force pushes):
+
+   ```bash
+   git -c http.sslCAInfo=/tmp/local-ca.crt push https://gitea.ai.local.test/mlops/titanic.git HEAD:main
+   ```
+
+4. Follow the run: `https://gitea.ai.local.test/mlops/titanic/actions`, or the job pods with
+   `kubectl -n gitea-actions get pods -w`. Job `version` runs in an `ubuntu-latest` pod, one
+   `build` per image in a `kaniko` pod.
+
+5. Check the result:
+
+   | What | Where |
+   | --- | --- |
+   | Tag and release `v<version>` | `https://gitea.ai.local.test/mlops/titanic/releases`, or `curl --cacert /tmp/local-ca.crt -u <user> https://gitea.ai.local.test/api/v1/repos/mlops/titanic/releases` |
+   | Image `mlops/<name>:<version>` | `https://harbor.ai.local.test/harbor/projects` (project `mlops`), or `curl --cacert /tmp/local-ca.crt -u admin https://harbor.ai.local.test/api/v2.0/projects/mlops/repositories/<name>/artifacts?with_tag=true` |
+   | Job logs | Run page in Gitea, or `/api/v1/repos/mlops/titanic/actions/jobs/<id>/logs` |
+
+`images/hello/` is the test image (a 64 MiB random layer, so the push is a multipart upload into
+RustFS). Pulling the image into a pod does not work yet: node containerd does not trust the local
+CA for `harbor.ai.local.test` (`x509: certificate signed by unknown authority`). That comes with
+step 4, as a Talos `machine.registries.config` CA.
+
 ## Change the labels
 
 Edit `runner.labels` in `kubernetes/apps/gitea-actions/config.yaml`. The ConfigMap name carries a
@@ -65,3 +108,5 @@ example after deleting the runner's volume) uses the new token.
 | Runner pod restarts on "Waiting to retry" | Gitea is not up yet, or the token differs: `kubectl -n gitea-actions logs sts/gitea-runner` |
 | Job stays "Waiting" | No runner with that label: Gitea, Site administration, Actions, Runners |
 | Job pod rejected | Pod Security events: `kubectl -n gitea-actions get events` |
+| Build fails with `server gave HTTP response to HTTPS client` | The runner registered with an `http://` URL: jobs clone from it. Set `GITEA_INSTANCE_URL` to `https://gitea.ai.local.test`, delete `/data/.runner` in the runner pod and delete the pod |
+| `version` prints `next version: none` | No `fix`, `feat` or breaking commit since the last tag: nothing to release |
