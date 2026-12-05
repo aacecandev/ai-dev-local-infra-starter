@@ -212,7 +212,7 @@
 ## 2026-12-05 - REQ-026/REQ-027 Monitoring, prediction log and data drift
 **H:** Step 5 of the MLOps path: service and model monitoring plus data drift (Prefect flow with Evidently); document everything before the live check.
 **AI:** kube-prometheus-stack in `monitoring` (Grafana admin from OpenBao, routes, Homepage); the API exposes `/metrics`, logs its reloads, stores every prediction in `datasets-db` as an insert-only role from a background thread; ServiceMonitor, dashboard and alerts (down, no champion, 5xx); flow `titanic-drift` (hourly, Evidently 0.7.23) writing `serving.drift` and an MLflow report; Grafana datasource (reader) and drift alert in `platform-config` (no Flux substitution there). Tests against real PostgreSQL (bootstrap SQL of `database.yaml`) and MLflow; a too-broad REQ-011 schedule test scoped and mutation-checked.
-**Result:** ⚠️ implemented and tested locally; live check (T-074) pending
+**Result:** ✅ live on a new cluster: metrics, prediction log, no drift on 200 real passengers, 7/7 features drifted on purpose with the MLflow report and the Grafana alert firing then clearing, `ServingDown` firing. Fixed live: a layer deadlock (Grafana datasource Secret), Prometheus volume subPath, the metric label `endpoint` (set by Prometheus on targets, renamed `route`), and the guide's normal traffic (now sampled from the training data)
 **Spec Updated:** REQ-026, REQ-027
-**Commit:** 42e124c (branch `feature/REQ-026-monitoring`)
+**Commit:** d26a067 (branch `feature/REQ-026-monitoring`)
 
