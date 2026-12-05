@@ -83,5 +83,5 @@ measure the time" and "Test a new image version"; the pipeline push:
 
 - Specs: REQ-021 (training flow), REQ-022 (Harbor), REQ-023 (Gitea Actions), REQ-024 (release
   pipeline), REQ-025 (inference API) in `specs/requirements.md`
-- Feature logs: `specs/features/build-platform.md`, `specs/features/serving.md` (L7)
+- Feature logs: `specs/features/req22-25-build-platform.md`, `specs/features/req25-26-serving.md` (L7)
 - Earlier report: [2026-12-05-titanic-champion.md](2026-12-05-titanic-champion.md)
