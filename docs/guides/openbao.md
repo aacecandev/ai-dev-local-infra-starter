@@ -119,6 +119,19 @@ There is no root token. Log in as `admin` (password in `.secrets/openbao-admin-p
 with `userpass`, as in check 3. The `admin` policy can do everything, including creating new
 policies and roles.
 
+### Browse the secrets (REQ-019)
+
+```bash
+mise run bao:secrets              # pick a secret with fzf, Enter prints it
+mise run bao:secrets -- mlflow    # start with the search filled in
+mise run bao:secrets -- platform/mlflow/admin | grep password   # no terminal: best match
+```
+
+It logs in as `admin` (password from `.secrets/openbao-admin-password.sops`, over stdin), lists
+every path under `secret/`, previews only the field names, prints the chosen secret with
+`bao kv get` and revokes its token on exit. The values end up in your terminal: clear it when
+you are done.
+
 ### Credentials per URL
 
 Run these inside the pod after `bao login -method=userpass username=admin` (check 3 above):
