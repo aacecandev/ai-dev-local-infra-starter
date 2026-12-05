@@ -1,0 +1,19 @@
+---
+# REQ-024 / T-064 — only used for its `ca.crt`: certificates from the OpenBao issuer carry the
+# local CA, which job pods trust for Gitea and Harbor (mounted through the runner's pod_template).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: gitea-actions-ca
+  namespace: gitea-actions
+spec:
+  secretName: gitea-actions-ca
+  dnsNames:
+    - gitea-actions.ai.local.test
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  duration: 2160h
+  issuerRef:
+    kind: ClusterIssuer
+    name: openbao

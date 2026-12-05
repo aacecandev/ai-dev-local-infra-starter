@@ -23,6 +23,13 @@ kubernetes:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      volumes:
+        - name: local-ca
+          secret:
+            secretName: gitea-actions-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
       containers:
         - name: job
           securityContext:
@@ -30,3 +37,22 @@ kubernetes:
           resources:
             limits:
               memory: 4Gi
+          volumeMounts:
+            - name: local-ca
+              mountPath: /etc/local-ca
+              readOnly: true
+          # Trust the local CA (Gitea and Harbor) on top of the public ones:
+          # - Go tools (Kaniko): extra directory next to the Kaniko image's own bundle;
+          # - Git: only for https://gitea.ai.local.test;
+          # - Node (JavaScript actions): extra CA file.
+          env:
+            - name: SSL_CERT_DIR
+              value: /kaniko/ssl/certs:/etc/ssl/certs:/etc/local-ca
+            - name: GIT_CONFIG_COUNT
+              value: "1"
+            - name: GIT_CONFIG_KEY_0
+              value: http.https://gitea.ai.local.test/.sslCAInfo
+            - name: GIT_CONFIG_VALUE_0
+              value: /etc/local-ca/ca.crt
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/local-ca/ca.crt
