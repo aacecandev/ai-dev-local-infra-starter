@@ -31,5 +31,14 @@
       datasourceTemplate: "docker",
       autoReplaceStringTemplate: "{{#if currentDigest}}# renovate: datasource=docker depName={{depName}} tag={{newValue}}\n      digest: {{newDigest}}{{else}}# renovate: datasource=docker depName={{depName}}\n        prefectTag: {{newValue}}{{/if}}",
     },
+    {
+      customType: "regex",
+      description: "RustFS Tenant image ack annotation: must equal spec.image, so it moves with it in the same PR",
+      managerFilePatterns: ["/^kubernetes/platform-config/rustfs/tenant\\.yaml$/"],
+      matchStrings: [
+        "operator\\.rustfs\\.com/runtime-default-image-ack:\\s*\"(?<depName>[^\":]+):(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[a-f0-9]+)\"",
+      ],
+      datasourceTemplate: "docker",
+    },
   ],
 }
