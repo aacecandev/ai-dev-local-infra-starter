@@ -194,15 +194,13 @@ def test_metrics_describe_requests_model_and_predictions(tracking):
         c.post("/predict", json={"passengers": [{**PASSENGER, "pclass": 9}]})
         text = c.get("/metrics").text
         assert (
-            metric(text, "serving_requests_total", endpoint="/predict", status="200")
-            == 1
+            metric(text, "serving_requests_total", route="/predict", status="200") == 1
         )
         assert (
-            metric(text, "serving_requests_total", endpoint="/predict", status="422")
-            == 1
+            metric(text, "serving_requests_total", route="/predict", status="422") == 1
         )
         assert (
-            metric(text, "serving_request_duration_seconds_count", endpoint="/predict")
+            metric(text, "serving_request_duration_seconds_count", route="/predict")
             == 2
         )
         assert metric(text, "serving_model_loaded") == 1
@@ -243,3 +241,24 @@ def test_reloads_are_logged(tracking):
     logger = logging.getLogger("serving")
     assert logger.getEffectiveLevel() <= logging.INFO
     assert logger.handlers or logging.getLogger().handlers
+
+
+def test_no_label_prometheus_sets_on_the_target(tracking):
+    """Target labels set by Prometheus (Operator) would rename ours to exported_<name>."""
+    import re
+
+    reserved = {
+        "endpoint",
+        "instance",
+        "job",
+        "namespace",
+        "pod",
+        "service",
+        "container",
+    }
+    version, _ = register()
+    champion(tracking, version)
+    with api() as c:
+        c.post("/predict", json={"passengers": [PASSENGER]})
+        labels = set(re.findall(r"[{,](\w+)=", c.get("/metrics").text))
+    assert not labels & reserved, labels & reserved

@@ -15,8 +15,8 @@ The API exposes `/metrics` (scraped every 30 s by the ServiceMonitor `serving`):
 
 | Metric | Meaning |
 | --- | --- |
-| `serving_requests_total{endpoint,status}` | Requests by route and HTTP status (`/metrics` itself excluded) |
-| `serving_request_duration_seconds{endpoint}` | Latency histogram |
+| `serving_requests_total{route,status}` | Requests by route and HTTP status (`/metrics` itself excluded) |
+| `serving_request_duration_seconds{route}` | Latency histogram |
 | `serving_model_loaded` | 1 when a champion is loaded, 0 otherwise (`/predict` answers 503) |
 | `serving_model_info{name,version}` | The loaded champion (value 1) |
 | `serving_model_reloads_total{outcome}` | Alias checks that `loaded` a version or `failed` (no champion, MLflow unreachable, load error) |

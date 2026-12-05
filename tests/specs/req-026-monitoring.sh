@@ -62,5 +62,6 @@ has "$rules" '> 0.05' "error alert above 5 %"
 dash="$(awk 'BEGIN{RS="---"} /\nkind: ConfigMap\n/ && /grafana_dashboard: "1"/ && /namespace: serving/' <<<"$out")"
 has "$dash" "serving_model_info" "dashboard shows the champion version"
 has "$dash" "serving_prediction_probability" "dashboard shows predicted probabilities"
+hasnt "$dash" "endpoint" "dashboard uses route, not the target label endpoint"
 
 exit "$fail"
