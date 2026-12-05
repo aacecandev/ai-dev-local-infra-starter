@@ -360,9 +360,23 @@ All requirements use EARS syntax with brackets. Template:
 - **Rationale:** With a single `apps` Kustomization, one unhealthy application keeps the whole layer not Ready and hides the state of the others, and the order between applications is not declared anywhere.
 - **Acceptance Criteria:**
   1. A ResourceSet `apps` in `flux-system` has one input per directory listed in `kubernetes/apps/kustomization.yaml`, and generates for each a Kustomization with the same name, path `./kubernetes/apps/<name>`, `wait: true`, `prune: true`, `dependsOn` `platform-config` plus the input's dependencies, and `substituteFrom` the `gpu-settings` ConfigMap.
-  2. Dependencies follow what each application consumes: `gitea-actions`, `harbor` and `jupyter` on `gitea`; `prefect` on `datasets-db` and `mlflow`; `titanic-code` on `jupyter` and `prefect`; `serving` on `datasets-db`, `mlflow` and `harbor`. Every dependency names another input.
+  2. Dependencies follow what each application consumes: `gitea-actions`, `harbor` and `jupyter` on `gitea`; `prefect` on `datasets-db` and `mlflow`; `titanic-code` on `jupyter` and `prefect`; `serving` on `datasets-db`, `mlflow`, `harbor` and `gitea-actions` (REQ-030). Every dependency names another input.
   3. `layers.yaml` no longer declares the `apps` Kustomization; `kubernetes/apps/kustomization.yaml` stays as the list of applications used by the spec tests.
   4. The rationale and the dependency graph are documented in `docs/architecture/flux-layers.md`.
 - **Priority:** ADVANCED
 - **Depends on:** REQ-001
 - **Tests:** `tests/specs/req-029-app-kustomizations.sh`, `tests/specs/req-001-flux-layers.sh`
+
+### REQ-030: First serving image built without manual steps
+- **Pattern:** Event-Driven
+- **Requirement:** When [the `serving` application reconciles and Harbor has no semver tag of `mlops/serving`], the system shall [dispatch the Gitea release workflow of `mlops/titanic` and wait until the tag exists, so the inference API deploys on a new cluster with no manual step]
+- **Rationale:** `mlops/titanic` is created as a copy of this repository, so no push reaches Gitea and the release pipeline (REQ-024) never runs by itself. Without an image the provider `serving-image` stays not Ready and the Kustomization `serving` fails its health check.
+- **Acceptance Criteria:**
+  1. The Kustomization `serving` depends on `harbor` and `gitea-actions` (plus REQ-029's dependencies) and waits up to 30m; the other applications keep 10m.
+  2. `.gitea/workflows/release.yaml` also runs on `workflow_dispatch`. A dispatch with no release due rebuilds the images of the highest existing `vX.Y.Z` tag, with no new tag and no release.
+  3. A Gitea user `release-bot` with write permission on `mlops/titanic` only; its token (scope `write:repository`) is written to OpenBao `platform/gitea/release-bot` by OpenTofu.
+  4. A Job `serving-image-bootstrap` in `serving` (Pod Security `restricted`, no ServiceAccount token, image pinned by digest, TLS verified against the local CA, recreated by Flux when it changes): it ends when Harbor lists a semver tag of `mlops/serving`; otherwise, unless a release run is queued or running, it dispatches `release.yaml` on `main` and polls Harbor until the tag appears; it fails after 3 runs without a tag or 30 minutes.
+  5. `docs/guides/serving.md` explains the first image; `docs/architecture/flux-layers.md` lists the new dependency.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-024, REQ-025, REQ-029
+- **Tests:** `tests/specs/req-030-serving-image-bootstrap.sh`, `kubernetes/apps/serving/bootstrap/test_bootstrap_image.py`, `tests/specs/req-029-app-kustomizations.sh`
