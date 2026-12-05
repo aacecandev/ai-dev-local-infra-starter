@@ -91,6 +91,8 @@ kube-proxy (Cilium), so the chart's scrapes of those are off; their default dash
 
 ## Test it end to end
 
+A full run with its numbers and the problems it found: [2026-12-05 report](../experiments/2026-12-05-monitoring-drift.md).
+
 The host must trust the local CA (`mise run ca:trust`); otherwise add `--cacert .secrets/ca.crt`
 to every `curl`. Times are for a fresh cluster with a champion already loaded (REQ-025).
 
@@ -117,6 +119,10 @@ to every `curl`. Times are for a fresh cluster with a champion already loaded (R
 
    Grafana: `https://grafana.ai.local.test`, dashboard **Titanic inference API**
    (admin: `mise run bao:secrets -- platform/grafana/admin`).
+
+   Rates and latency (`rate()`, `histogram_quantile()`) need at least two scrapes of a series:
+   on a pod that just started, spread the traffic over a couple of minutes, otherwise those
+   panels show "No data" or `NaN` while the counters already show the requests.
 
 3. **Prediction log**: the 200 passengers are in `serving.predictions`:
 
@@ -165,11 +171,16 @@ to every `curl`. Times are for a fresh cluster with a champion already loaded (R
    kubectl -n prefect exec deploy/prefect-worker -- prefect deployment run titanic-drift/titanic-drift
    ```
 
-8. **Alerts of the API**: stop it and watch `ServingDown` (Prometheus, Alerts) after 5 minutes:
+8. **Alerts of the API**: stop it and watch `ServingDown` in Prometheus (Alerts):
 
    ```bash
-   kubectl -n serving scale deploy/serving --replicas=0   # Flux restores it at the next ResourceSet reconciliation
+   kubectl -n serving scale deploy/serving --replicas=0
+   curl -s https://prometheus.ai.local.test/api/v1/alerts | jq '.data.alerts[] | select(.labels.alertname=="ServingDown") | .state'
+   kubectl -n serving scale deploy/serving --replicas=1    # afterwards
    ```
+
+   It turns `pending` once Prometheus misses a scrape (about 1.5 minutes on 2026-12-05) and
+   `firing` 5 minutes later (6.5 minutes in total).
 
 ## Troubleshooting
 
