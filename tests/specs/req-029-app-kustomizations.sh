@@ -41,7 +41,7 @@ if [[ $n -eq ${#apps[@]} ]]; then ok "$n Kustomizations for ${#apps[@]} applicat
 
 # Dependencies required by the specification (criterion 2).
 for spec in "gitea-actions:gitea" "harbor:gitea" "jupyter:gitea" "prefect:datasets-db mlflow" \
-            "titanic-code:jupyter prefect" "serving:datasets-db harbor mlflow"; do
+            "titanic-code:jupyter prefect" "serving:datasets-db harbor mlflow gitea-actions"; do
   a="${spec%%:*}"
   for dep in ${spec#*:}; do
     if grep -qw "$dep" <<<"$(deps "$a")"; then ok "$a dependsOn $dep"; else no "$a dependsOn $dep"; fi

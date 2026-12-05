@@ -1,0 +1,85 @@
+---
+# REQ-030 / T-083 — token of the Gitea user release-bot (written by the gitea-token tofu module):
+# write on mlops/titanic only, to dispatch its release workflow.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: gitea-release-bot
+  namespace: serving
+spec:
+  refreshInterval: 10m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: gitea-release-bot
+  dataFrom:
+    - extract:
+        key: platform/gitea/release-bot
+---
+# REQ-030 / T-083 — first serving image on a new cluster, without manual steps. If Harbor has no
+# semver tag of mlops/serving (the tag image.yaml deploys), it dispatches the release workflow of
+# mlops/titanic in Gitea and waits for the tag; with a tag it ends at once. The Kustomization
+# serving waits for it (Job health check, 30m timeout in kubernetes/flux/cluster/apps.yaml).
+# Runs again when the script changes (hash-suffixed ConfigMap) or Flux recreates it (force).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: serving-image-bootstrap
+  namespace: serving
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: Enabled
+spec:
+  # Same as the Kustomization timeout: one release run builds every image with Kaniko.
+  activeDeadlineSeconds: 1800
+  # The script retries Gitea and Harbor itself and gives up only after 3 failed release runs:
+  # restarting it would dispatch again.
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bootstrap
+          # Same base image as images/serving (Dockerfile); the script needs the standard library only.
+          image: python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+          command: [python, -I, /scripts/bootstrap_image.py]
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: GITEA_TOKEN
+              valueFrom: {secretKeyRef: {name: gitea-release-bot, key: token}}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: harbor-pull, mountPath: /etc/harbor-pull, readOnly: true}
+            - {name: local-ca, mountPath: /etc/local-ca, readOnly: true}
+      volumes:
+        - name: scripts
+          configMap:
+            name: serving-image-bootstrap
+        # Pull robot (credentials.yaml): it can list the tags, the same lookup Flux makes.
+        - name: harbor-pull
+          secret:
+            secretName: harbor-pull
+        - name: local-ca
+          secret:
+            secretName: serving-ca
+            items:
+              - {key: ca.crt, path: ca.crt}

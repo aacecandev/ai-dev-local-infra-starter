@@ -80,7 +80,7 @@ Dependencies between applications (the others depend only on `platform-config`):
 | `jupyter` | `gitea` | Jupyter's Gitea user and token |
 | `prefect` | `datasets-db`, `mlflow` | The flows load the database and log to MLflow |
 | `titanic-code` | `jupyter`, `prefect` | Its ConfigMaps go into those namespaces |
-| `serving` | `datasets-db`, `mlflow`, `harbor` | Insert-only database role, MLflow user, image pull robot |
+| `serving` | `datasets-db`, `mlflow`, `harbor`, `gitea-actions` | Insert-only database role, MLflow user, image pull robot; the runner builds its first image (REQ-030, health check timeout 30m) |
 
 `kubernetes/apps/kustomization.yaml` still lists every application. Flux does not reconcile it;
 the spec tests render the whole list from it and check that it matches the ResourceSet inputs.

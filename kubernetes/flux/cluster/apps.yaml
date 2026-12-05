@@ -33,8 +33,11 @@ spec:
       dependsOn: [gitea]
     - name: gitea-actions
       dependsOn: [gitea]
+    # REQ-030: gitea-actions builds the first image (Job serving-image-bootstrap); one Kaniko
+    # build takes longer than the default 10m health check.
     - name: serving
-      dependsOn: [datasets-db, mlflow, harbor]
+      dependsOn: [datasets-db, mlflow, harbor, gitea-actions]
+      timeout: 30m
   resourcesTemplate: |
     apiVersion: kustomize.toolkit.fluxcd.io/v1
     kind: Kustomization
@@ -49,7 +52,7 @@ spec:
         <<- end >>
       interval: 30m
       retryInterval: 1m
-      timeout: 10m
+      timeout: << get inputs "timeout" | default "10m" >>
       path: ./kubernetes/apps/<< inputs.name >>
       prune: true
       wait: true

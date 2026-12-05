@@ -7,10 +7,16 @@ resources:
   - credentials.yaml
   - ca.yaml
   - image.yaml
+  - bootstrap.yaml
   - resourceset.yaml
   - httproute.yaml
   - monitoring.yaml
 configMapGenerator:
+  # REQ-030: script of Job serving-image-bootstrap; the hash suffix recreates the Job on change.
+  - name: serving-image-bootstrap
+    namespace: serving
+    files:
+      - bootstrap/bootstrap_image.py
   # REQ-026: Grafana loads it (label grafana_dashboard, any namespace).
   - name: serving-dashboard
     namespace: serving
