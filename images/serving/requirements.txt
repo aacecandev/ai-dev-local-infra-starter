@@ -171,6 +171,14 @@ protobuf==7.36.2 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     #   databricks-sdk
     #   mlflow-skinny
     #   opentelemetry-proto
+psycopg==3.3.9 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
+    --hash=sha256:87c1d85c3e0e88e811d3c0b3808f947bd967c6faf34af6cd86fd021f77793d6c \
+    --hash=sha256:d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6
+    # via titanic-serving
+psycopg-binary==3.3.9 ; implementation_name != 'pypy' and platform_machine == 'x86_64' and sys_platform == 'linux' \
+    --hash=sha256:0953c1b94c73f97efce5b8fb1dad85cf5e4085b94902e439e27e6805ebc8be99 \
+    --hash=sha256:b2582957ef09a0315fab23cab6ff6445ad73b850bd951a936abec58cb2f3f86e
+    # via psycopg
 pyasn1==0.6.5 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     --hash=sha256:4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587 \
     --hash=sha256:6b11616a6bcf3a40e635f082bb232fa57b5e0dd7f517bd7ddd69ec3794508a47
@@ -266,6 +274,7 @@ typing-extensions==4.16.0 ; platform_machine == 'x86_64' and sys_platform == 'li
     #   opentelemetry-api
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
+    #   psycopg
     #   pydantic
     #   pydantic-core
     #   starlette

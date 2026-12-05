@@ -41,15 +41,6 @@ def register(seed: int = 0) -> tuple[str, object]:
     return tm.log_to_mlflow(model, metrics, train)["version"], model
 
 
-@pytest.fixture
-def tracking(tmp_path, monkeypatch):
-    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{tmp_path}/mlflow.db")
-    monkeypatch.chdir(tmp_path)  # artifacts under ./mlruns
-    mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/mlflow.db")
-    mlflow.set_experiment("serving-tests")
-    yield mlflow.MlflowClient()
-
-
 def champion(client, version: str) -> None:
     client.set_registered_model_alias(tm.REGISTERED_MODEL, "champion", version)
 

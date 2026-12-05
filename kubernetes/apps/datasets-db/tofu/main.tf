@@ -1,4 +1,4 @@
-# REQ-012 / T-039 — datasets-db credentials (owner `app`, `jupyter`, read-only `reader`), generated here
+# REQ-012 / T-039 — datasets-db credentials (owner `app`, `jupyter`, read-only `reader`, insert-only `serving`), generated here
 # and stored only in OpenBao (REQ-010). Rotate by incrementing data_json_wo_version.
 terraform {
   required_version = ">= 1.11"
@@ -64,6 +64,22 @@ resource "vault_kv_secret_v2" "reader" {
   data_json_wo = jsonencode({
     username = "reader"
     password = ephemeral.random_password.reader.result
+  })
+  data_json_wo_version = 1
+}
+
+ephemeral "random_password" "serving" {
+  length  = 32
+  special = false
+}
+
+# REQ-027 / T-072 — role serving: the inference API inserts its predictions.
+resource "vault_kv_secret_v2" "serving" {
+  mount = "secret"
+  name  = "platform/datasets-db/serving"
+  data_json_wo = jsonencode({
+    username = "serving"
+    password = ephemeral.random_password.serving.result
   })
   data_json_wo_version = 1
 }

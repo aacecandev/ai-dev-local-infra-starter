@@ -22,8 +22,21 @@ The API exposes `/metrics` (scraped every 30 s by the ServiceMonitor `serving`):
 | `serving_model_reloads_total{outcome}` | Alias checks that `loaded` a version or `failed` (no champion, MLflow unreachable, load error) |
 | `serving_prediction_probability` | Histogram of predicted survival probabilities |
 | `serving_predictions_total{survived}` | Predictions by outcome |
+| `serving_prediction_log_rows_total{outcome}` | Predictions `stored` in datasets-db or `dropped` |
 
 Model reloads are logged at INFO (`kubectl -n serving logs deploy/serving | grep 'serving:'`).
+
+## Prediction log
+
+Every passenger sent to `/predict` is stored with its answer in `datasets-db`, table
+`serving.predictions` (model version, the seven inputs, probability, outcome). The API writes as
+role `serving`, which can only insert, from a background thread: a database problem drops rows
+(`serving_prediction_log_rows_total{outcome="dropped"}`) and never fails `/predict`.
+
+```bash
+kubectl -n datasets exec datasets-db-1 -c postgres -- psql -U postgres -d datasets -c \
+  'SELECT created_at, model_version, sex, pclass, probability FROM serving.predictions ORDER BY id DESC LIMIT 5'
+```
 
 ## Alerts
 

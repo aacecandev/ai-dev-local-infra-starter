@@ -2,7 +2,8 @@
 # REQ-012 / T-039, REQ-004 / T-043 — database `datasets`:
 # - `app` (owner, Prefect flows) creates and loads the raw tables in schema `titanic`;
 # - `jupyter` (JupyterLab) reads `titanic` and owns schema `features` (feature engineering);
-# - `reader` (other applications) reads `titanic` and `features`.
+# - `reader` (other applications, Grafana) reads `titanic`, `features` and `serving`;
+# - `serving` (the inference API, REQ-027) can only insert into `serving.predictions`.
 # All passwords come from OpenBao (credentials.yaml). Clients connect to datasets-db-rw with
 # sslmode=require (CNPG serves TLS with its own CA).
 apiVersion: postgresql.cnpg.io/v1
@@ -31,6 +32,24 @@ spec:
         - GRANT USAGE ON SCHEMA features TO reader
         - ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA titanic GRANT SELECT ON TABLES TO jupyter, reader
         - ALTER DEFAULT PRIVILEGES FOR ROLE jupyter IN SCHEMA features GRANT SELECT ON TABLES TO reader
+        # REQ-027: every /predict input with its answer, for monitoring and drift. Owned by app
+        # (the drift flow reads it); serving inserts and reads nothing.
+        - CREATE ROLE serving NOLOGIN
+        - CREATE SCHEMA serving AUTHORIZATION app
+        - GRANT CONNECT ON DATABASE datasets TO serving
+        - GRANT USAGE ON SCHEMA serving TO serving, reader
+        - ALTER DEFAULT PRIVILEGES FOR ROLE app IN SCHEMA serving GRANT SELECT ON TABLES TO reader
+        - >-
+          CREATE TABLE serving.predictions (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          created_at timestamptz NOT NULL DEFAULT now(), model_version text NOT NULL,
+          pclass smallint NOT NULL, sex text NOT NULL, age real, sib_sp smallint NOT NULL,
+          parch smallint NOT NULL, fare real, embarked text, probability real NOT NULL,
+          survived boolean NOT NULL)
+        - ALTER TABLE serving.predictions OWNER TO app
+        - CREATE INDEX predictions_created_at ON serving.predictions (created_at)
+        - ALTER INDEX serving.predictions_created_at OWNER TO app
+        - GRANT INSERT ON serving.predictions TO serving
+        - GRANT SELECT ON serving.predictions TO reader
   managed:
     roles:
       - name: jupyter
@@ -45,6 +64,12 @@ spec:
         inherit: true
         passwordSecret:
           name: datasets-db-reader
+      - name: serving
+        ensure: present
+        login: true
+        inherit: true
+        passwordSecret:
+          name: datasets-db-serving
   storage:
     size: 5Gi
     storageClass: openebs-hostpath

@@ -249,6 +249,7 @@ flowchart LR
 | `platform/harbor/pull-robot` (`username`, `password`) | `harbor-ci` | Harbor robot `cluster-pull` (pull only, project `mlops`): pods and the tag lookup in namespace `serving` (`harbor-pull`) (REQ-025) |
 | `platform/grafana/admin` (`username`, `password`) | `monitoring` (`platform-config/monitoring/tofu`) | Grafana admin (`grafana-admin`) (REQ-026) |
 | `platform/rustfs/harbor` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-harbor`), Harbor image and chart storage (`harbor-s3`) |
+| `platform/datasets-db/serving` (`username`, `password`) | `datasets-db` | CNPG managed role `serving`, insert-only into `serving.predictions` (`datasets-db-serving`); inference API (`datasets-db-serving` in namespace `serving`) (REQ-027) |
 | `platform/datasets-db/reader` (`username`, `password`) | `datasets-db` | CNPG managed role `reader` (`datasets-db-reader`); for other applications, no policy reads it yet |
 
 **How a module writes.** Generated passwords are `ephemeral "random_password"` values written

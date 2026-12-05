@@ -5,6 +5,10 @@ alias `champion` in MLflow (set by the training flow, REQ-021). The model is loa
 the alias is checked every RELOAD_SECONDS: when it moves, the new version is loaded and swapped
 in, so a new champion needs no restart. A failed check keeps serving the loaded version.
 
+Every prediction is stored in datasets-db (`serving.predictions`, REQ-027) by a background
+thread, when PGHOST is set (libpq variables, role `serving`, insert only); a database problem drops
+rows (counted in /metrics) and never fails /predict.
+
 Metrics at /metrics (REQ-026): requests and latency by endpoint, the loaded champion, reloads by
 outcome, predicted probabilities. Reloads are logged at INFO on stderr.
 
@@ -18,6 +22,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import queue
 import threading
 import time
 from typing import Annotated, Literal
@@ -108,6 +113,12 @@ class Metrics:
         self.predictions = Counter(
             "serving_predictions", "Predictions by outcome.", ["survived"], registry=r
         )
+        self.stored = Counter(
+            "serving_prediction_log_rows",
+            "Predictions written to datasets-db, or dropped.",
+            ["outcome"],
+            registry=r,
+        )
 
 
 def _log_to_stderr() -> None:
@@ -119,6 +130,62 @@ def _log_to_stderr() -> None:
         )
         log.addHandler(handler)
     log.setLevel(logging.INFO)
+
+
+INSERT = (
+    "INSERT INTO serving.predictions (model_version, pclass, sex, age, sib_sp, parch, fare,"
+    " embarked, probability, survived) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+)
+
+
+class PredictionLog:
+    """Writes predictions to datasets-db from a background thread; never blocks /predict.
+
+    Enabled when PGHOST is set (libpq reads PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD,
+    PGSSLMODE). Rows that cannot be written (database down, queue full) are dropped and counted.
+    """
+
+    def __init__(self, metrics: Metrics, capacity: int = 10_000):
+        self.enabled = bool(os.environ.get("PGHOST"))
+        self.metrics = metrics
+        self._queue: queue.Queue = queue.Queue(maxsize=capacity)
+        self._conn = None
+        if self.enabled:
+            threading.Thread(
+                target=self._run, name="prediction-log", daemon=True
+            ).start()
+
+    def add(self, rows: list[tuple]) -> None:
+        if not self.enabled:
+            return
+        try:
+            self._queue.put_nowait(rows)
+        except queue.Full:
+            self.metrics.stored.labels("dropped").inc(len(rows))
+
+    def flush(self, timeout: float = 30) -> None:
+        """Wait until every queued row was written or dropped (tests, shutdown)."""
+        deadline = time.monotonic() + timeout
+        while self._queue.unfinished_tasks and time.monotonic() < deadline:
+            time.sleep(0.05)
+
+    def _run(self) -> None:
+        import psycopg
+
+        while True:
+            rows = self._queue.get()
+            try:
+                if self._conn is None or self._conn.closed:
+                    self._conn = psycopg.connect(autocommit=True)
+                with self._conn.cursor() as cur:
+                    cur.executemany(INSERT, rows)
+                self.metrics.stored.labels("stored").inc(len(rows))
+            except Exception as err:  # noqa: BLE001 - monitoring data, never fatal
+                log.warning("cannot store %d predictions: %s", len(rows), err)
+                self.metrics.stored.labels("dropped").inc(len(rows))
+                self._conn = None
+            finally:
+                self._queue.task_done()
 
 
 class Champion:
@@ -198,6 +265,8 @@ def create_app(reload_seconds: float | None = None) -> FastAPI:
 
     app = FastAPI(title="Titanic survival", version="1", lifespan=lifespan)
     app.state.champion = champion
+    prediction_log = PredictionLog(metrics)
+    app.state.prediction_log = prediction_log
 
     @app.middleware("http")
     async def measure(request: Request, call_next):
@@ -252,6 +321,23 @@ def create_app(reload_seconds: float | None = None) -> FastAPI:
         for p in probability:
             metrics.probability.observe(float(p))
             metrics.predictions.labels("true" if p >= 0.5 else "false").inc()
+        prediction_log.add(
+            [
+                (
+                    version,
+                    x.pclass,
+                    x.sex,
+                    x.age,
+                    x.sib_sp,
+                    x.parch,
+                    x.fare,
+                    x.embarked,
+                    float(p),
+                    bool(p >= 0.5),
+                )
+                for x, p in zip(body.passengers, probability, strict=True)
+            ]
+        )
         return {
             "model": {"name": champion.name, "version": version},
             "predictions": [

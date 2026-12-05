@@ -50,9 +50,18 @@ spec:
                     value: http://mlflow.mlflow.svc
                   - name: RELOAD_SECONDS
                     value: "60"
+                  # REQ-027: predictions to datasets-db (CNPG serves TLS).
+                  - name: PGHOST
+                    value: datasets-db-rw.datasets.svc
+                  - name: PGDATABASE
+                    value: datasets
+                  - name: PGSSLMODE
+                    value: require
                 envFrom:
                   - secretRef:
                       name: mlflow-serving
+                  - secretRef:
+                      name: datasets-db-serving
                 readinessProbe:
                   httpGet:
                     path: /healthz

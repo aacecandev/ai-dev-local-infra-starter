@@ -17,6 +17,7 @@ dependencies = [
   "numpy==2.4.6",
   "scipy==1.17.1",
   "prometheus-client==0.24.1",
+  "psycopg[binary]==3.3.9",
 ]
 
 [dependency-groups]
