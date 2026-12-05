@@ -1,4 +1,5 @@
 # REQ-017 / T-051 — organization mlops and its repository titanic, with jupyter as a writer.
+# REQ-022 / T-063 — titanic is a copy of this repository from GitHub.
 # Runs as the Gitea admin, read ephemerally from OpenBao (never stored); nothing secret is in
 # this state.
 terraform {
@@ -39,15 +40,18 @@ resource "gitea_org" "mlops" {
   visibility  = "private"
 }
 
+# REQ-022 / T-063: a one-time copy of this repository (public on GitHub, so no token), not a
+# mirror: Gitea owns it afterwards and its workflows (.gitea/workflows) run here. The migration
+# attributes only act at creation; changing them replaces the repository.
 resource "gitea_repository" "titanic" {
-  username       = gitea_org.mlops.name
-  name           = "titanic"
-  description    = "Titanic survival: data cleaning, EDA, training (MLOps reference project)"
-  private        = true
-  auto_init      = true
-  readme         = "Default"
-  gitignores     = "Python"
-  default_branch = "main"
+  username                = gitea_org.mlops.name
+  name                    = "titanic"
+  description             = "Titanic survival: data cleaning, EDA, training (MLOps reference project)"
+  private                 = true
+  default_branch          = "main"
+  migration_clone_address = "https://github.com/aacecandev/ai-dev-local-infra-starter.git"
+  migration_service       = "git"
+  mirror                  = false
 
   # go-gitea/gitea 0.8.1 defaults that Gitea does not echo back; without these every
   # reconciliation would plan an update.
