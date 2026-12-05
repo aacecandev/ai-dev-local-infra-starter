@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - credentials.yaml
   - rbac.yaml
+  - ca.yaml
   - runner.yaml
 # Hash suffix: a config change renames the ConfigMap and rolls the runner.
 configMapGenerator:

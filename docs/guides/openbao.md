@@ -241,6 +241,7 @@ flowchart LR
 | `platform/harbor/admin` (`username`, `password`) | `harbor` | Harbor admin (`harbor-admin`, key `HARBOR_ADMIN_PASSWORD`): UI, API, projects and robot accounts |
 | `platform/harbor/internal` (`secretKey`, `secret`, `CSRF_KEY`, `JOBSERVICE_SECRET`, `REGISTRY_HTTP_SECRET`) | `harbor` | Harbor encryption key and service secrets (`harbor-internal`) |
 | `platform/harbor/registry` (`REGISTRY_PASSWD`, `REGISTRY_HTPASSWD`) | `harbor` | Registry user of Harbor core and jobservice (`harbor-registry-credentials`) |
+| `platform/harbor/ci-robot` (`username`, `password`) | `harbor-ci` (`apps/harbor/tofu-ci`) | Harbor robot of the release pipeline (REQ-024); also Gitea org `mlops` secret `HARBOR_PASSWORD` (the password stays in that module's encrypted state, the Gitea provider has no write-only attribute) |
 | `platform/rustfs/harbor` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-harbor`), Harbor image and chart storage (`harbor-s3`) |
 | `platform/datasets-db/reader` (`username`, `password`) | `datasets-db` | CNPG managed role `reader` (`datasets-db-reader`); for other applications, no policy reads it yet |
 
