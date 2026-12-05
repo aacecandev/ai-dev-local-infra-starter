@@ -187,3 +187,39 @@
 **Result:** ✅
 **Spec Updated:** REQ-015, REQ-016, REQ-017
 **Commit:** 97213d0
+
+## 2026-12-05 - REQ-021 Training flow with promotion in MLflow
+**H:** Step 3 of the MLOps path: a Prefect flow that retrains with the notebook's code and registers the model in MLflow with its own user.
+**AI:** Shared `kubernetes/apps/titanic-code` (one copy of the cleaning and training modules for JupyterLab and the worker); MLflow user `prefect` and a shared `titanic-survival` with EDIT for both clients; flow `titanic-train` chained after loads of the original, promoting `@champion` from recorded metrics and a data fingerprint (no model deserialization, per native review). Verified with a real MLflow 3.16 in tests and live.
+**Result:** ✅
+**Spec Updated:** REQ-021
+**Commit:** bbe86d0
+
+## 2026-12-05 - REQ-022..024 Harbor, Gitea Actions in Kubernetes mode, release pipeline
+**H:** Step 4 prerequisites: Harbor on RustFS with credentials in OpenBao, Gitea Actions with a runner token, a semantic-versioning pipeline, `mlops/titanic` cloned from GitHub; runner in Kubernetes mode, builds with actions (`osscontainertools/kaniko-action`), a Harbor robot account.
+**AI:** Harbor 1.19.4 (S3 on RustFS, CNPG, every secret from tofu; OpenBao PKI role accepts RSA for the token certificate); Gitea Actions with a global token from OpenBao and runner 6.1.0 in Kubernetes mode (job pods, baseline namespace, local CA); `scripts/next-version.sh` + `.gitea/workflows/release.yaml` (tag, release, Kaniko builds to Harbor with a project robot); titanic as a one-time migration. Live run found two bugs (version read only from the newest commit; runner registered with an http URL), fixed with tests.
+**Result:** ✅ (pulls into pods deferred to step 4)
+**Spec Updated:** REQ-017, REQ-022, REQ-023, REQ-024
+**Commit:** 9a668c4 (main, PR #43)
+
+## 2026-12-05 - REQ-025 Inference API for the Titanic champion
+**H:** Step 4: an API serving `models:/titanic-survival@champion`, built by the pipeline, deployed by Flux image automation without commits, nodes trusting the local CA; document how to test a champion change and measure it.
+**AI:** Talos `TrustedRootsConfig`; FastAPI `images/serving` following the alias every 60 s (12 tests with the real training code and a real MLflow registry); `ResourceSetInputProvider` (`OCIArtifactTag`) + `ResourceSet` deploying `tag@digest`; pull-only Harbor robot and MLflow user `serving` (no grant: default READ). Live: commit → `serving:0.1.0` → deployment with no commit; champion switches served in 15 s and 43.9 s without restarts. Report: `docs/experiments/2026-12-05-serving-champion-switch.md`.
+**Result:** ✅
+**Spec Updated:** REQ-025
+**Commit:** ace5221 (PR #44)
+
+## 2026-12-05 - REQ-026/REQ-027 Monitoring, prediction log and data drift
+**H:** Step 5 of the MLOps path: service and model monitoring plus data drift (Prefect flow with Evidently); document everything before the live check.
+**AI:** kube-prometheus-stack in `monitoring` (Grafana admin from OpenBao, routes, Homepage); the API exposes `/metrics`, logs its reloads, stores every prediction in `datasets-db` as an insert-only role from a background thread; ServiceMonitor, dashboard and alerts (down, no champion, 5xx); flow `titanic-drift` (hourly, Evidently 0.7.23) writing `serving.drift` and an MLflow report; Grafana datasource (reader) and drift alert in `platform-config` (no Flux substitution there). Tests against real PostgreSQL (bootstrap SQL of `database.yaml`) and MLflow; a too-broad REQ-011 schedule test scoped and mutation-checked.
+**Result:** ✅ live on a new cluster: metrics, prediction log, no drift on 200 real passengers, 7/7 features drifted on purpose with the MLflow report and the Grafana alert firing then clearing, `ServingDown` firing. Fixed live: a layer deadlock (Grafana datasource Secret), Prometheus volume subPath, the metric label `endpoint` (set by Prometheus on targets, renamed `route`), and the guide's normal traffic (now sampled from the training data)
+**Spec Updated:** REQ-026, REQ-027
+**Commit:** d26a067 (branch `feature/REQ-026-monitoring`)
+
+## 2026-12-05 - REQ-028 Training on original + synthetic data, evaluated on real passengers
+**H:** Close the loop: `titanic-load-db` builds `titanic.joined` (original + synthetic), the flow and the notebook train on it, a mise task triggers the synthetic generation; evaluate only on real passengers; make SDV produce more realistic data.
+**AI:** Compared four generators over 5 seeds (report `docs/experiments/2026-12-05-synthesizers.md`): TVAE on the cleaned features is the most realistic and useful (quality 0.836, TSTR ROC AUC 0.819; CTGAN looks realistic but trains a model worse than chance); mixing synthetic rows never beats real-only beyond noise. `titanic.joined` rebuilt atomically by every load that brings rows; training tests on a fixed 20 % of the real passengers and promotes only when that score improves (or the real data changed); `mise run titanic:synthetic`. Live: 712 synthetic rows -> joined 1603 -> v2 ROC AUC 0.8466 < 0.8492, champion kept; notebook ran on joined.
+**Result:** ✅
+**Spec Updated:** REQ-011, REQ-021 (criterion 4 superseded), REQ-028
+**Commit:** 6c12d81 (branch `feature/REQ-028-joined-training`)
+

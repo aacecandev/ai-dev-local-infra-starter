@@ -1,0 +1,58 @@
+---
+# REQ-023 / T-062 — gitea-runner configuration (config.example.yaml of the runner).
+log:
+  level: info
+runner:
+  file: /data/.runner
+  capacity: 2
+  # Below the pod's terminationGracePeriodSeconds, so running jobs can finish on a restart.
+  shutdown_timeout: 50m
+  # Only Kubernetes job pods: no Docker on this platform. `container:` in a job replaces the
+  # label's image.
+  labels:
+    - "ubuntu-latest:kubernetes://docker.gitea.com/runner-images:ubuntu-latest"
+    - "kaniko:kubernetes://ghcr.io/osscontainertools/kaniko:v1.29.2-debug"
+cache:
+  # The cache server would need job pods to reach the runner; off for now.
+  enabled: false
+kubernetes:
+  namespace: gitea-actions
+  pod_template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: local-ca
+          secret:
+            secretName: gitea-actions-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
+      containers:
+        - name: job
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - name: local-ca
+              mountPath: /etc/local-ca
+              readOnly: true
+          # Trust the local CA (Gitea and Harbor) on top of the public ones:
+          # - Go tools (Kaniko): extra directory next to the Kaniko image's own bundle;
+          # - Git: only for https://gitea.ai.local.test;
+          # - Node (JavaScript actions): extra CA file.
+          env:
+            - name: SSL_CERT_DIR
+              value: /kaniko/ssl/certs:/etc/ssl/certs:/etc/local-ca
+            - name: GIT_CONFIG_COUNT
+              value: "1"
+            - name: GIT_CONFIG_KEY_0
+              value: http.https://gitea.ai.local.test/.sslCAInfo
+            - name: GIT_CONFIG_VALUE_0
+              value: /etc/local-ca/ca.crt
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/local-ca/ca.crt

@@ -18,15 +18,17 @@ dep="$(doc Deployment jupyter)"
 # --- criterion 1: in the home after up, never overwritten -----------------------------------
 seed="$(grep -A6 "name: seed-notebooks" -B12 <<<"$dep" | tr -s " \n" " ")"
 # shellcheck disable=SC2016 # literal $f, as written in the manifest
-if grep -qF 'for f in titanic.ipynb titanic_eda.py titanic_model.py; do [ -e /home/jovyan/titanic/$f ] || cp /notebooks/$f /home/jovyan/titanic/$f' <<<"$seed"; then
+if grep -qF 'for f in /notebooks/titanic.ipynb /titanic-code/titanic_eda.py /titanic-code/titanic_model.py; do [ -e /home/jovyan/titanic/$(basename $f) ] || cp $f /home/jovyan/titanic/; done' <<<"$seed"; then
   ok "init container copies only missing files"
 else no "init container copies only missing files"; fi
 hasnt "$seed" "cp -n" "no cp -n (its exit status differs between coreutils versions)"
 has "$dep" "name: jupyter-notebooks-[a-z0-9]+$" "notebooks ConfigMap mounted (hash-suffixed)"
 cm="$(awk 'BEGIN{RS="---"} /kind: ConfigMap/ && /name: jupyter-notebooks-/' <<<"$out")"
 has "$cm" "titanic.ipynb:" "ConfigMap carries the notebook"
-has "$cm" "titanic_model.py:" "ConfigMap carries the training module"
-has "$cm" "titanic_eda.py:" "ConfigMap carries the cleaning module"
+code="$(awk 'BEGIN{RS="---"} /kind: ConfigMap/ && /name: titanic-code\n/ && /namespace: jupyter/' <<<"$out")"
+has "$code" "titanic_model.py:" "shared ConfigMap titanic-code carries the training module (REQ-021)"
+has "$code" "titanic_eda.py:" "shared ConfigMap titanic-code carries the cleaning module (REQ-021)"
+has "$dep" "name: titanic-code$" "JupyterLab mounts the shared code"
 
 # --- criterion 2, 3: what the notebook does -------------------------------------------------
 src="$(cat $nb/titanic.ipynb)"
@@ -45,7 +47,7 @@ if mise exec -- uv run -q --no-project --with nbformat python -c \
 else no "notebook is valid nbformat"; fi
 
 # --- criteria 2-4: cleaning and training modules, with the versions of the JupyterLab image ---------------
-if log="$(cd $nb && PYTHONDONTWRITEBYTECODE=1 mise exec -- uv run -q --no-project --python 3.13 \
+if log="$(cd kubernetes/apps/titanic-code && PYTHONDONTWRITEBYTECODE=1 mise exec -- uv run -q --no-project --python 3.13 \
   --with scikit-learn==1.9.1 --with pandas==3.1.1 --with mlflow-skinny==3.16.0 \
   --with skops==0.16.0 --with pytest \
   python -m pytest -q -rs -p no:cacheprovider 2>&1)" && ! grep -q "skipped" <<<"$log"; then

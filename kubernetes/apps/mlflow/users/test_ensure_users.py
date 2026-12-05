@@ -21,6 +21,8 @@ ADMIN = ("admin", "adminpw")
 class FakeMlflow(BaseHTTPRequestHandler):
     users: ClassVar[dict] = {}
     calls: ClassVar[list] = []
+    models: ClassVar[set] = set()
+    perms: ClassVar[dict] = {}  # (username, model) -> permission
 
     def log_message(self, *_):
         pass
@@ -41,7 +43,13 @@ class FakeMlflow(BaseHTTPRequestHandler):
             return self._reply(200)
         if not self._authorized():
             return self._reply(401)
-        name = parse_qs(url.query)["username"][0]
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if url.path.endswith("/registered-models/get"):
+            return self._reply(200 if query["name"] in self.models else 404)
+        if url.path.endswith("/users/permissions/get"):
+            perm = self.perms.get((query["username"], query["resource_id"]), "READ")
+            return self._reply(200, {"allowed": True, "permission": perm})
+        name = query["username"]
         self.calls.append(("get", name))
         self._reply(200 if name in self.users else 404, {"user": {"username": name}})
 
@@ -52,6 +60,21 @@ class FakeMlflow(BaseHTTPRequestHandler):
         if not self._authorized():
             return self._reply(401)
         body = self._body()
+        path = urlparse(self.path).path
+        if path.endswith("/registered-models/create"):
+            self.calls.append(("create-model", body["name"]))
+            self.models.add(body["name"])
+            return self._reply(200)
+        key = (body.get("username"), body.get("resource_id"))
+        if path.endswith("/permissions/grant"):
+            if key in self.perms:
+                return self._reply(400, {"error_code": "RESOURCE_ALREADY_EXISTS"})
+            self.calls.append(("grant", *key))
+            self.perms[key] = body["permission"]
+            return self._reply(200)
+        if path.endswith("/permissions/revoke"):
+            self.perms.pop(key, None)
+            return self._reply(200)
         self.calls.append(("create", body["username"]))
         self.users[body["username"]] = body["password"]
         self._reply(200)
@@ -68,6 +91,7 @@ class FakeMlflow(BaseHTTPRequestHandler):
 @pytest.fixture
 def mlflow():
     FakeMlflow.users, FakeMlflow.calls = {}, []
+    FakeMlflow.models, FakeMlflow.perms = set(), {}
     server = HTTPServer(("127.0.0.1", 0), FakeMlflow)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}"
@@ -127,3 +151,47 @@ def test_req_014_username_is_url_encoded(env):
     ensure_users.main()
     assert ("get", "team a&b") in FakeMlflow.calls
     assert FakeMlflow.users == {"team a&b": "pw1"}
+
+
+@pytest.fixture
+def models_env(env):
+    env.setenv("MLFLOW_MODELS", "titanic-survival")
+    env.setenv("MLFLOW_MODEL_EDITORS", "jupyter prefect")
+    return env
+
+
+def test_req_021_creates_the_model_and_grants_edit(models_env, capsys):
+    ensure_users.main()
+    assert FakeMlflow.models == {"titanic-survival"}
+    assert FakeMlflow.perms == {
+        ("jupyter", "titanic-survival"): "EDIT",
+        ("prefect", "titanic-survival"): "EDIT",
+    }
+    assert "model titanic-survival: created" in capsys.readouterr().out
+
+
+def test_req_021_second_run_keeps_model_and_grants(models_env, capsys):
+    ensure_users.main()
+    FakeMlflow.calls.clear()
+    ensure_users.main()
+    assert not [c for c in FakeMlflow.calls if c[0] in ("create-model", "grant")]
+    out = capsys.readouterr().out
+    assert "model titanic-survival: exists" in out
+    assert "EDIT for prefect: kept" in out
+
+
+def test_req_021_weaker_permission_is_raised_to_edit(models_env, capsys):
+    FakeMlflow.models.add("titanic-survival")
+    FakeMlflow.perms[("prefect", "titanic-survival")] = "READ"
+    ensure_users.main()
+    assert FakeMlflow.perms[("prefect", "titanic-survival")] == "EDIT"
+    assert "EDIT for prefect: updated" in capsys.readouterr().out
+
+
+def test_req_021_manage_is_kept(models_env):
+    FakeMlflow.models.add("titanic-survival")
+    FakeMlflow.perms[("jupyter", "titanic-survival")] = (
+        "MANAGE"  # the creator's permission
+    )
+    ensure_users.main()
+    assert FakeMlflow.perms[("jupyter", "titanic-survival")] == "MANAGE"

@@ -15,7 +15,8 @@ specs/
 ├── README.md                       # Specification guide and navigation
 ├── requirements.md                 # EARS-formatted requirements
 ├── design.md                       # Technical architecture and design
-├── tasks.md                        # Atomic, sequenced implementation tasks
+├── tasks.md                        # Atomic, sequenced implementation tasks (Feature column links features/)
+├── features/                       # One document per feature: quoted requests, tasks, decision and evidence log
 ├── mvp-summary.md                  # MVP vs Advanced feature separation
 ├── testing-requirements.md         # Test coverage requirements
 ├── performance-benchmarks.md       # Performance targets and metrics

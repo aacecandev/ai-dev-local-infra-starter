@@ -12,6 +12,7 @@ derived tables in the schema `features`.
 | `titanic.original` | `titanic/titanic.csv`; replaced in one transaction when the object changes | `passenger_id` |
 | `titanic.synthetic` | Every `titanic/synthetic/*.csv`, loaded once, with `source_key`, `row_number`, `seed`, `run_id` | `source_key`, `row_number` |
 | `titanic.loads` | One row per loaded object: `source_key`, `sha256`, `seed`, `run_id`, `rows`, `loaded_at` | `source_key` |
+| `titanic.joined` | REQ-028: every original row plus every synthetic row, column `source` (`original` or the synthetic object key); rebuilt in one transaction by each load that brought new rows; what `titanic-train` and the notebook train on | none (a snapshot) |
 
 Columns follow the CSV in snake case: `passenger_id`, `survived`, `pclass`, `name`, `sex`,
 `age`, `sib_sp`, `parch`, `ticket`, `fare`, `cabin`, `embarked`. A missing value is `NULL`.

@@ -52,12 +52,25 @@ spec:
           TYPE: level
         service:
           DISABLE_REGISTRATION: true
+        # REQ-023: workflows run on the runner in namespace gitea-actions; `uses: owner/action`
+        # resolves on github.com.
+        actions:
+          ENABLED: true
+          DEFAULT_ACTIONS_URL: github
       additionalConfigFromEnvs:
         - name: GITEA__DATABASE__PASSWD
           valueFrom:
             secretKeyRef:
               name: gitea-db-credentials
               key: password
+    # REQ-023: pre-shared global runner registration token from OpenBao.
+    deployment:
+      env:
+        - name: GITEA_RUNNER_REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: gitea-runner-token
+              key: token
     # Pod Security "restricted".
     podSecurityContext:
       fsGroup: 1000

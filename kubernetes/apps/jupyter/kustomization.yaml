@@ -6,15 +6,14 @@ resources:
   - secrets.yaml
   - local-ca.yaml
   - deployment.yaml
-# REQ-013: notebook, cleaning/EDA module and training module, copied into the home by the init container
-# seed-notebooks (only when absent). Hash suffix: a change rolls the pod.
+# REQ-013: the notebook, copied into the home by the init container seed-notebooks (only when
+# absent) with its modules from the shared ConfigMap titanic-code (../titanic-code, REQ-021).
+# Hash suffix: a change rolls the pod.
 configMapGenerator:
   - name: jupyter-notebooks
     namespace: jupyter
     files:
       - notebooks/titanic.ipynb
-      - notebooks/titanic_eda.py
-      - notebooks/titanic_model.py
   # REQ-016: JupyterLab defaults (dark theme), mounted as its application settings directory.
   - name: jupyter-lab-settings
     namespace: jupyter

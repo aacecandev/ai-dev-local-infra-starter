@@ -1,0 +1,21 @@
+---
+# REQ-025 / T-068 — image automation without commits: the Flux Operator reads the tags of
+# mlops/serving in Harbor every 5 minutes and exports the highest semver tag and its digest to
+# the ResourceSet (resourceset.yaml), which renders the Deployment with them.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: serving-image
+  namespace: serving
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: "5m"
+spec:
+  type: OCIArtifactTag
+  url: oci://harbor.ai.local.test/mlops/serving
+  secretRef:
+    name: harbor-pull
+  certSecretRef:
+    name: serving-ca
+  filter:
+    semver: ">=0.0.0"
+    limit: 1

@@ -126,7 +126,7 @@ All requirements use EARS syntax with brackets. Template:
 
 ### REQ-011: Titanic dataset and synthetic data with Prefect
 - **Pattern:** Event-Driven
-- **Requirement:** When [the platform is up], the system shall [make the Titanic dataset available in the RustFS bucket `datasets`]; when [a user runs the synthetic-data deployment by hand and the original dataset exists], the system shall [write SDV GaussianCopula synthetic rows to the same bucket]
+- **Requirement:** When [the platform is up], the system shall [make the Titanic dataset available in the RustFS bucket `datasets`]; when [a user runs the synthetic-data deployment by hand and the original dataset exists], the system shall [write SDV synthetic rows to the same bucket] (updated 2026-12-05, REQ-028: TVAE fitted on the cleaned features, was GaussianCopula on the raw CSV)
 - **Rationale:** A known tabular dataset and a reproducible synthetic copy give notebooks and pipelines data to work with from the first `up`, through an orchestrator with a UI and run history (Prefect, decision 2026-12-04).
 - **Acceptance Criteria:**
   1. Prefect server and a process worker run in namespace `prefect` (restricted Pod Security), UI at `https://prefect.ai.local.test` behind basic auth (`platform/prefect/admin`), database on CloudNativePG; both credentials generated in OpenBao (`platform/prefect/db`).
@@ -161,7 +161,7 @@ All requirements use EARS syntax with brackets. Template:
   4. `titanic_eda.py` (cleaning) and `titanic_model.py` (training) have no notebook or cluster dependency (DataFrame in, DataFrame or fitted model and metrics out), so a flow can import them unchanged. (updated 2026-12-04, T-044)
 - **Priority:** ADVANCED
 - **Depends on:** REQ-012
-- **Tests:** `tests/specs/req-013-titanic-notebook.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`, `kubernetes/apps/jupyter/notebooks/test_titanic_eda.py`
+- **Tests:** `tests/specs/req-013-titanic-notebook.sh`, `kubernetes/apps/titanic-code/test_titanic_model.py`, `kubernetes/apps/titanic-code/test_titanic_eda.py`
 
 ### REQ-014: MLflow tracking server and model registry
 - **Pattern:** Event-Driven
@@ -174,7 +174,7 @@ All requirements use EARS syntax with brackets. Template:
   4. The Titanic notebook logs parameters, metrics and the fitted pipeline to MLflow and registers the model `titanic-survival`, through `titanic_model.py`.
 - **Priority:** ADVANCED
 - **Depends on:** REQ-010, REQ-013
-- **Tests:** `tests/specs/req-014-mlflow.sh`, `kubernetes/apps/jupyter/notebooks/test_titanic_model.py`
+- **Tests:** `tests/specs/req-014-mlflow.sh`, `kubernetes/apps/titanic-code/test_titanic_model.py`
 
 ### REQ-015: Flux Web UI
 - **Pattern:** Ubiquitous
@@ -202,7 +202,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Requirement:** When [the platform is up], the system shall [provide the Gitea repository `mlops/titanic`, owned by the organization `mlops`, writable by `jupyter`]
 - **Rationale:** A home in Git for the Titanic code (notebook, cleaning and training modules) that later steps (training flow, DVC) can use.
 - **Acceptance Criteria:**
-  1. Organization `mlops` and repository `mlops/titanic` (private, initialized with a README and a Python `.gitignore`, default branch `main`), created by a tofu-controller module.
+  1. Organization `mlops` and repository `mlops/titanic` (private, default branch `main`), created by a tofu-controller module as a one-time copy (migration, not a mirror) of https://github.com/aacecandev/ai-dev-local-infra-starter. (updated 2026-12-05, REQ-022 / T-063)
   2. `jupyter` is a collaborator with write permission; from JupyterLab, `git clone https://gitea.ai.local.test/mlops/titanic.git` and a push to `main` succeed without entering credentials.
   3. Branch `main` rejects force pushes and deletion.
 - **Priority:** ADVANCED
@@ -247,4 +247,109 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** ADVANCED
 - **Depends on:** none
 - **Tests:** `tests/specs/req-020-renovate.sh`; `renovate --platform=local --dry-run=extract` (manual, see the guide)
+
+### REQ-021: Training flow with promotion in MLflow
+- **Pattern:** Event-Driven
+- **Requirement:** When [new Titanic rows are loaded into `datasets-db`, or an operator runs it], the system shall [retrain the model with the notebook's cleaning and training code, register the new version of `titanic-survival` in MLflow as the user `prefect`, and set the alias `champion` on it when it beats the current champion]
+- **Rationale:** Step 3 of the MLOps path: training moves from the notebook to an orchestrated, repeatable flow; `champion` is what serving (step 4) loads.
+- **Acceptance Criteria:**
+  1. `titanic_eda.py` and `titanic_model.py` exist once (`kubernetes/apps/titanic-code/`) and reach both JupyterLab and the Prefect worker unchanged.
+  2. Deployment `titanic-train`: reads `titanic.original`, cleans with `titanic_eda.clean()`, trains on a fixed stratified split with `titanic_model.train()`, logs and registers a new version with `titanic_model.log_to_mlflow()`.
+  3. `titanic-load-db` runs `titanic-train` when it loaded new rows; `titanic-train` also runs by hand.
+  4. Superseded by REQ-028 criterion 3 (2026-12-05): the training reads `titanic.joined`, tests on a fixed set of real passengers and promotes only when there is no champion, when that real test set changed, or when the ROC AUC on it is higher. Still true: the flow never loads the champion's model (it reads the metric and fingerprint its run recorded), and an MLflow error other than a missing alias fails the run instead of promoting.
+  5. MLflow user `prefect` (credentials `platform/mlflow/prefect`, read by policy `prefect`); the registered model `titanic-survival` exists and both `jupyter` and `prefect` can add versions to it.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-012, REQ-013, REQ-014
+- **Tests:** `tests/specs/req-021-training-flow.sh`, `kubernetes/apps/prefect/flows/test_train.py`
+
+### REQ-022: Harbor registry on RustFS
+- **Pattern:** Ubiquitous
+- **Requirement:** The system shall [run a Harbor registry at `https://harbor.ai.local.test` that stores images and charts in a RustFS bucket and takes every credential from OpenBao]
+- **Rationale:** Step 4 (inference API) builds images and may publish Helm charts; they need a registry inside the platform.
+- **Acceptance Criteria:**
+  1. HelmRelease `harbor` (chart `harbor` 1.19.4) in namespace `harbor`; `externalURL` `https://harbor.ai.local.test`; HTTPRoute on the `main` Gateway; Trivy off.
+  2. Image and chart storage is S3 on the RustFS bucket `harbor` (endpoint `http://rustfs-io.rustfs.svc:9000`, redirects off), with its own RustFS user `harbor` and a policy limited to that bucket.
+  3. Database on CloudNativePG (`harbor-db`, database `registry`); Redis internal; volumes on `openebs-hostpath`.
+  4. The admin password, the encryption key, the core, jobservice, registry and CSRF secrets, the registry credentials, the database owner and the S3 keys are generated by tofu into `platform/harbor/*` and `platform/rustfs/harbor` and reach Harbor through ExternalSecrets; the token signing certificate comes from the OpenBao issuer. The chart generates no credential (`helm template` twice gives the same output).
+  5. Homepage has a Harbor button; the OpenBao guide lists the Harbor credentials.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-003, REQ-008, REQ-010
+- **Tests:** `tests/specs/req-022-harbor.sh`
+
+### REQ-023: Gitea Actions with a runner in Kubernetes mode
+- **Pattern:** Event-Driven
+- **Requirement:** When [a workflow in a Gitea repository is triggered], the system shall [run each job as its own unprivileged pod in namespace `gitea-actions`, through a runner registered with a token generated in OpenBao]
+- **Rationale:** Step 4 needs CI inside the platform (image builds, releases) without Docker-in-Docker.
+- **Acceptance Criteria:**
+  1. Gitea has Actions enabled; actions named without a host resolve on github.com.
+  2. A global runner registration token of at least 32 characters is generated by tofu into `platform/gitea/runner-token`; Gitea (`GITEA_RUNNER_REGISTRATION_TOKEN`) and the runner read it through ExternalSecrets. No token is created by hand.
+  3. Runner `docker.gitea.com/runner` pinned, StatefulSet in namespace `gitea-actions`, labels with the `kubernetes://` scheme only (no Docker), job pods in the same namespace; its Role only manages pods, pod exec and logs, and Secrets in that namespace.
+  4. Namespace `gitea-actions` enforces Pod Security `baseline` (Kaniko builds as root without privileges); the runner itself runs as non-root; job pods get no ServiceAccount token.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-003, REQ-010
+- **Tests:** `tests/specs/req-023-gitea-actions.sh`
+
+### REQ-024: Release pipeline with semantic versioning
+- **Pattern:** Event-Driven
+- **Requirement:** When [commits reach `main` of a Gitea repository with this pipeline], the system shall [derive the next semantic version from their Conventional Commit messages, tag and release it in Gitea, and build every image under `images/` with Kaniko and push it to Harbor with that version]
+- **Rationale:** Step 4 publishes versioned images; versions follow the commits instead of being chosen by hand.
+- **Acceptance Criteria:**
+  1. `scripts/next-version.sh` prints the next version from the commits since the last `vX.Y.Z` tag: a breaking change (`!:` or `BREAKING CHANGE:`) bumps major, `feat` minor, `fix` or `perf` patch; no such commit prints nothing; without a tag it starts from `0.0.0`.
+  2. `.gitea/workflows/release.yaml` runs on pushes to `main`: computes the version, pushes the tag, creates the Gitea release, and builds each `images/<name>/Dockerfile` with `osscontainertools/kaniko-action` (pinned by commit SHA) to `harbor.ai.local.test/mlops/<name>:<version>`, in a `kaniko` job pod without a checkout or Docker.
+  3. Harbor project `mlops` and a robot account limited to push and pull in it; its secret is generated by tofu, stored in `platform/harbor/ci-robot` and set as the Gitea organization `mlops` secret `HARBOR_PASSWORD` (user in the variable `HARBOR_USERNAME`).
+  4. Job pods trust the local CA (`ca.crt` from the OpenBao issuer): Git over HTTPS to Gitea and Kaniko pulls and pushes to Harbor work without disabling TLS verification.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-022, REQ-023
+- **Tests:** `tests/specs/req-024-release.sh`
+
+### REQ-025: Inference API for the Titanic champion
+- **Pattern:** Event-Driven
+- **Requirement:** When [a client posts passenger data to `https://serving.ai.local.test/predict`], the system shall [return the survival probability from the version of `titanic-survival` that holds the alias `champion` in MLflow]
+- **Rationale:** Step 4 of the MLOps path: the champion chosen by the training flow (REQ-021) is served.
+- **Acceptance Criteria:**
+  1. The Talos nodes trust the local CA (`TrustedRootsConfig`), so pods pull images from `harbor.ai.local.test`.
+  2. `images/serving/` (FastAPI): `GET /healthz`, `GET /model` (name, version, run of the loaded champion), `POST /predict` (passengers with `pclass`, `sex`, `age`, `sib_sp`, `parch`, `fare`, `embarked`; invalid input 422). It loads `@champion` at start and reloads it when the alias moves, without a restart.
+  3. Built by the release pipeline into `harbor.ai.local.test/mlops/serving:<version>`; Flux deploys the latest semver tag pinned by digest with a `ResourceSetInputProvider` (`OCIArtifactTag`) and a `ResourceSet`, without commits to Git.
+  4. MLflow user `serving` without any write permission (it reads through MLflow's default READ permission); a pull-only Harbor robot for the cluster; both generated by tofu into OpenBao (REQ-010). HTTPRoute `serving.ai.local.test`, Homepage button; Pod Security restricted.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-014, REQ-021, REQ-022, REQ-024
+- **Tests:** `tests/specs/req-025-serving.sh`, `iac/tests/talos.tftest.hcl`, `images/serving/tests/`
+
+### REQ-026: Monitoring platform and inference API metrics
+- **Pattern:** Ubiquitous
+- **Requirement:** The system shall [collect metrics of the cluster and of the inference API in Prometheus, show them in Grafana and alert when the API has no champion loaded or its errors rise]
+- **Rationale:** Step 5 of the MLOps path: know whether the served model is up, which version it is and how it behaves.
+- **Acceptance Criteria:**
+  1. HelmRelease `kube-prometheus-stack` (pinned) in namespace `monitoring`: Prometheus (7 days, `openebs-hostpath`), Alertmanager, Grafana with its admin from OpenBao (`platform/grafana/admin`) and dashboards from ConfigMaps of any namespace; Prometheus picks up ServiceMonitors and PrometheusRules of every namespace; scrape targets Talos does not expose are off.
+  2. HTTPRoutes `grafana.ai.local.test` and `prometheus.ai.local.test`, Homepage buttons, credentials in the OpenBao guide.
+  3. The API exposes `/metrics`: requests by endpoint and status, latency, loaded champion version, reloads by outcome, predicted probabilities; model reloads appear in its logs.
+  4. ServiceMonitor for the API, a Grafana dashboard, and PrometheusRules: no champion loaded, 5xx ratio above 5 %, API down.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-010, REQ-025
+- **Tests:** `tests/specs/req-026-monitoring.sh`, `images/serving/tests/`
+
+### REQ-027: Prediction log and data drift
+- **Pattern:** Event-Driven
+- **Requirement:** When [the inference API answers `/predict`, and periodically afterwards], the system shall [store each input with its prediction in `datasets-db`, compare the recent inputs with the training data, and publish a drift report and a drift result that Grafana shows and alerts on]
+- **Rationale:** Step 5 of the MLOps path: notice when the passengers the model sees stop looking like the ones it learned from.
+- **Acceptance Criteria:**
+  1. `serving.predictions` in `datasets-db` (created by the bootstrap, owned by `app`): every predicted passenger with the model version, probability and outcome. The API writes as role `serving` (generated by tofu into `platform/datasets-db/serving`), which can only insert; writing happens in the background and a database problem drops rows (counted in `/metrics`) without failing `/predict`.
+  2. Deployment `titanic-drift` (Prefect, scheduled): compares the inputs of a recent window with `titanic.original` per feature with Evidently, stores the result in `serving.drift` (drift share, dataset drift, per-feature results, rows compared) and the HTML report in MLflow (experiment `titanic-monitoring`); a window with too few rows is skipped and recorded as such.
+  3. Grafana reads `serving` through the `reader` role (datasource from OpenBao credentials) with a drift panel; a PrometheusRule or Grafana alert fires on dataset drift.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-012, REQ-021, REQ-025, REQ-026
+- **Tests:** `tests/specs/req-027-drift.sh`, `images/serving/tests/test_prediction_log.py`, `kubernetes/apps/prefect/flows/test_drift.py`
+
+### REQ-028: Training on original and synthetic data, evaluated on real passengers
+- **Pattern:** Event-Driven
+- **Requirement:** When [synthetic passengers are generated and loaded], the system shall [rebuild `titanic.joined` (original plus synthetic), retrain on it, evaluate only on a fixed set of real passengers, and promote the new version only when it predicts them better]
+- **Rationale:** Closes the loop: new data reaches training without a hand-made step, and synthetic rows can only replace the champion if they help on real passengers.
+- **Acceptance Criteria:**
+  1. Synthetic passengers come from TVAE fitted on the cleaned features (`titanic_eda.clean()`, the 7 features and `survived`, explicit types); the choice is backed by a comparison report (`docs/experiments/2026-12-05-synthesizers.md`).
+  2. `titanic-load-db` rebuilds `titanic.joined` (original rows plus every synthetic row, column `source`) on every load and starts `titanic-train` when it changed.
+  3. `titanic-train` and the notebook hold out a fixed 20 % of `titanic.original` as the test set and train on `titanic.joined` minus those rows; the new version gets `champion` when there is none, when that real test set changed (the original data changed, scores not comparable), or when its ROC AUC on the real test set is higher; synthetic rows alone never promote a version that is not better. Replaces REQ-021 criterion 4.
+  4. `mise run titanic:synthetic [rows] [seed]` starts the synthetic generation (which loads the database and retrains).
+- **Priority:** ADVANCED
+- **Depends on:** REQ-011, REQ-012, REQ-013, REQ-021
+- **Tests:** `tests/specs/req-028-joined-training.sh`, `kubernetes/apps/prefect/flows/test_synthetic.py`
 

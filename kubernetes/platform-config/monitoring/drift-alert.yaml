@@ -1,0 +1,57 @@
+---
+# REQ-027 / T-073 — Grafana alert on the last titanic-drift result (serving.drift, datasource
+# "datasets"). Loaded by Grafana's alert sidecar (label grafana_alert). Here and not under apps:
+# this layer does no Flux variable substitution, so Grafana's own syntax stays intact.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: titanic-drift-alert
+  namespace: monitoring
+  labels:
+    grafana_alert: "1"
+data:
+  titanic-drift.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: titanic-drift
+        folder: MLOps
+        interval: 5m
+        rules:
+          - uid: titanic-dataset-drift
+            title: TitanicDatasetDrift
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 86400
+                  to: 0
+                datasourceUid: datasets
+                model:
+                  refId: A
+                  format: table
+                  editorMode: code
+                  rawQuery: true
+                  rawSql: >-
+                    SELECT CASE WHEN dataset_drift THEN 1 ELSE 0 END AS drift
+                    FROM serving.drift WHERE status = 'ok' ORDER BY run_at DESC LIMIT 1
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  refId: C
+                  type: threshold
+                  expression: A
+                  conditions:
+                    - evaluator:
+                        type: gt
+                        params: [0]
+            noDataState: OK
+            execErrState: Error
+            for: 0m
+            labels:
+              severity: warning
+            annotations:
+              summary: >-
+                The last titanic-drift run found dataset drift: the passengers sent to the
+                inference API no longer look like the training data (report in MLflow,
+                experiment titanic-monitoring).

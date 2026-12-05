@@ -1,0 +1,42 @@
+---
+# REQ-027 / T-073 — Grafana datasource "datasets": datasets-db as the read-only role reader. The
+# whole provisioning file is rendered into a Secret labelled grafana_datasource in namespace
+# monitoring, which Grafana's datasource sidecar loads when it appears. It lives in the apps
+# layer, with the datasets-db module that generates the reader credentials: in platform-config
+# it would stay not ready until the apps layer ran, and that layer waits for platform-config.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana-datasets-reader
+  namespace: monitoring
+spec:
+  refreshInterval: 10m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: grafana-datasource-datasets
+    template:
+      metadata:
+        labels:
+          grafana_datasource: "1"
+      data:
+        datasets.yaml: |
+          apiVersion: 1
+          datasources:
+            - name: datasets
+              uid: datasets
+              type: grafana-postgresql-datasource
+              access: proxy
+              url: datasets-db-rw.datasets.svc:5432
+              user: {{ .username | quote }}
+              secureJsonData:
+                password: {{ .password | quote }}
+              jsonData:
+                database: datasets
+                sslmode: require
+                postgresVersion: 1700
+              editable: false
+  dataFrom:
+    - extract:
+        key: platform/datasets-db/reader

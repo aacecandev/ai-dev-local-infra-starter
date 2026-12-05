@@ -8,9 +8,18 @@
     - Flux:
         href: https://flux.ai.local.test
         description: GitOps state (read-only)
+    - Grafana:
+        href: https://grafana.ai.local.test
+        description: Dashboards (cluster, inference API, drift)
+    - Prometheus:
+        href: https://prometheus.ai.local.test
+        description: Metrics and alerts (read-only)
     - Gitea:
         href: https://gitea.ai.local.test
         description: Git repositories
+    - Harbor:
+        href: https://harbor.ai.local.test
+        description: Container image and Helm chart registry
 - Data:
     - RustFS console:
         href: https://rustfs.ai.local.test
@@ -28,3 +37,6 @@
     - MLflow:
         href: https://mlflow.ai.local.test
         description: Experiments and model registry
+    - Titanic API:
+        href: https://serving.ai.local.test
+        description: Survival predictions from the champion model

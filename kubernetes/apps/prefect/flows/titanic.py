@@ -90,32 +90,11 @@ def ingest(s3, fetch: Callable[[str], bytes] = fetch_url) -> bool:
     return True
 
 
-def gaussian_copula(real, num_rows: int, seed: int):
-    """SDV GaussianCopula fit on `real`, sampled with `seed`; returns (DataFrame, quality score)."""
-    from sdv.evaluation import evaluate_quality
-    from sdv.metadata import Metadata
-    from sdv.single_table import GaussianCopulaSynthesizer
-
-    # SDV 2.x takes every table as {name: DataFrame}, single-table synthesizers included.
-    tables = {"titanic": real}
-    metadata = Metadata.detect_from_dataframes(tables)
-    synthesizer = GaussianCopulaSynthesizer(metadata)
-    synthesizer.fit(tables)
-    # SDV samples with a fixed seed unless one is set; sdv 2.2.0 exposes no public setter, so
-    # this private call is pinned by test_req_011_gaussian_copula_seed_controls_output.
-    synthesizer._set_random_state(seed)
-    synthetic = synthesizer.sample(num_rows=num_rows)
-    if isinstance(synthetic, dict):
-        synthetic = synthetic["titanic"]
-    report = evaluate_quality(tables, {"titanic": synthetic}, metadata, verbose=False)
-    return synthetic, report.get_score()
-
-
 def synthesize(
     s3,
     num_rows: int = DEFAULT_ROWS,
     seed: int | None = None,
-    generate=gaussian_copula,
+    generate=None,
     now=None,
     run_id: str | None = None,
 ):
@@ -132,11 +111,22 @@ def synthesize(
         raise OriginalDatasetMissing(
             f"s3://{BUCKET}/{ORIGINAL_KEY} not found: run the titanic-ingest deployment first"
         )
+    import synthetic as syn
+    import titanic_eda as eda
+    from datasets_db import COLUMNS
+
     body = s3.get_object(Bucket=BUCKET, Key=ORIGINAL_KEY)["Body"].read()
-    real = pd.read_csv(io.BytesIO(body))
+    # REQ-028: learn from the rows the model trains on (cleaned, database column names).
+    real, _ = eda.clean(pd.read_csv(io.BytesIO(body)).rename(columns=COLUMNS))
     if seed is None:
         seed = secrets.randbelow(2**31)
-    synthetic, score = generate(real, num_rows, seed)
+    rows, score = (generate or syn.generate)(real, num_rows, seed)
+    # Same file layout as the original, so titanic-load-db reads it alike: identifiers are a
+    # sequence, name, ticket and cabin are not generated.
+    synthetic = pd.DataFrame({
+        "passenger_id": range(1, len(rows) + 1), "name": None, "ticket": None, "cabin": None,
+        **{c: rows[c].to_numpy() for c in syn.COLUMNS},
+    })[list(COLUMNS.values())].rename(columns={v: k for k, v in COLUMNS.items()})  # fmt: skip
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%S%fZ")
     key = f"{SYNTHETIC_PREFIX}titanic_synthetic_{stamp}.csv"
     # The seed and the flow run travel with the object, so titanic-load-db can record them.
@@ -166,7 +156,7 @@ def ingest_titanic() -> bool:
 
 @flow(name="titanic-synthetic")
 def synthesize_titanic(num_rows: int = DEFAULT_ROWS, seed: int | None = None) -> str:
-    """Generate SDV GaussianCopula synthetic Titanic rows (manual runs only).
+    """Generate synthetic Titanic rows with SDV (TVAE on the cleaned features; manual runs only).
 
     Leave `seed` empty for new rows on every run; set it to reproduce an earlier run.
     """
@@ -189,9 +179,22 @@ def load_titanic_db() -> dict:
         done = datasets_db.load_bucket(
             s3_client(), conn, BUCKET, ORIGINAL_KEY, SYNTHETIC_PREFIX
         )
+        # REQ-028: titanic.joined (what titanic-train trains on) follows every new load.
+        changed = bool(
+            done["original"] or done["synthetic"]
+        ) or not datasets_db.joined_exists(conn)
+        if changed:
+            done["joined"] = datasets_db.rebuild_joined(conn)
     get_run_logger().info(
         "datasets-db: original loaded %(original)d, synthetic loaded %(synthetic)d,"
-        " already there %(skipped)d",
-        done,
+        " already there %(skipped)d, joined rows %(joined)s",
+        {"joined": "unchanged", **done},
     )
+    if changed:
+        # New training data, so retrain.
+        from prefect.deployments import run_deployment
+
+        run_deployment(
+            "titanic-train/titanic-train", parameters={"trigger": "new-data"}, timeout=0
+        )
     return done

@@ -9,3 +9,7 @@ resources:
   - datasets-db
   - mlflow
   - homepage
+  - titanic-code
+  - harbor
+  - gitea-actions
+  - serving

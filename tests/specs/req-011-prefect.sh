@@ -49,7 +49,7 @@ has "$(cat kubernetes/platform-config/rustfs/tofu/main.tf)" 'name *= "platform/r
 # --- criteria 2, 3: flows -------------------------------------------------------------------
 flows=kubernetes/apps/prefect/flows/titanic.py
 has "$(cat "$flows")" "4a437fde05fe5264e1701a7387ac6fb75393772ba38bb2c9c566405af5af4bd7" "ingest verifies the pinned SHA-256"
-has "$(cat "$flows")" "GaussianCopulaSynthesizer" "synthetic uses SDV GaussianCopula"
+has "$(cat kubernetes/apps/prefect/flows/synthetic.py)" "TVAESynthesizer" "synthetic uses SDV (TVAE by default, REQ-028)"
 out="$(mise exec -- kubectl kustomize kubernetes/apps)"
 has "$(doc Job prefect-register)" "register.py" "registration Job"
 has "$(doc Job prefect-register)" "name: prefect-flows-register-[a-z0-9]+$" "Job mounts the hash-suffixed flows, so a flow change re-registers"

@@ -145,7 +145,11 @@ Run these inside the pod after `bao login -method=userpass username=admin` (chec
 | `https://s3.ai.local.test` | `bao kv get secret/platform/rustfs/admin` (admin) or `bao kv get secret/platform/rustfs/prefect` (Prefect worker) |
 | `https://prefect.ai.local.test` | `bao kv get secret/platform/prefect/admin` (`username` / `password`) |
 | `https://mlflow.ai.local.test` | Admin: `bao kv get secret/platform/mlflow/admin`; JupyterLab's user: `bao kv get secret/platform/mlflow/jupyter` |
+| `https://harbor.ai.local.test` | `bao kv get secret/platform/harbor/admin` (`username` / `password`) |
+| `https://serving.ai.local.test` | None: the inference API has no authentication on the local network (REQ-025) |
 | `https://flux.ai.local.test` | None: read-only and anonymous (REQ-015) |
+| `https://grafana.ai.local.test` | `bao kv get secret/platform/grafana/admin` (`username` / `password`) |
+| `https://prometheus.ai.local.test` | None: read-only on the local network (REQ-026) |
 | `https://home.ai.local.test` | None: Homepage only links the services above (REQ-018) |
 | `datasets-db-rw.datasets.svc:5432` (in-cluster only, database `datasets`) | JupyterLab: `bao kv get secret/platform/datasets-db/jupyter`; read-only: `.../datasets-db/reader`; owner: `.../datasets-db/owner` |
 
@@ -219,6 +223,7 @@ flowchart LR
 | OpenBao entry | Written by (module) | Read by |
 |---------------|---------------------|---------|
 | `platform/gitea/admin` (`username`, `password`) | `gitea` (`apps/gitea/tofu`) | Gitea (`gitea-admin`), `gitea-users` |
+| `platform/gitea/runner-token` (`token`) | `gitea` | Global runner registration token: Gitea (`GITEA_RUNNER_REGISTRATION_TOKEN`) and the runner in `gitea-actions` (`gitea-runner-token`) |
 | `platform/gitea/db` (`username`, `password`) | `gitea` | CNPG `bootstrap.initdb.secret` and Gitea (`gitea-db-credentials`) |
 | `platform/gitea/jupyter-user` (`username`, `password`) | `gitea-users` (`apps/gitea/tofu-users`) | `gitea-token` |
 | `platform/gitea/jupyter` (`username`, `token`) | `gitea-token` (`apps/gitea/tofu-token`) | JupyterLab (`jupyter-git`) |
@@ -233,9 +238,19 @@ flowchart LR
 | `platform/mlflow/db` (`username`, `password`) | `mlflow` (`apps/mlflow/tofu`) | CNPG `bootstrap.initdb.secret` and MLflow backend and auth databases (`mlflow-db-credentials`) |
 | `platform/mlflow/admin` (`username`, `password`) | `mlflow` | MLflow admin (`mlflow-admin`): UI, `mlflow-users` Job |
 | `platform/mlflow/jupyter` (`username`, `password`) | `mlflow` | MLflow user `jupyter`: `mlflow-users` Job (`mlflow-jupyter`), JupyterLab with hvac (role `jupyter`) |
+| `platform/mlflow/serving` (`username`, `password`) | `mlflow` | MLflow user `serving` (no grant, default READ): `mlflow-users` Job (`mlflow-serving`), inference API (`mlflow-serving` in namespace `serving`) (REQ-025) |
 | `platform/mlflow/flask` (`secretKey`) | `mlflow` | MLflow Flask secret key (`mlflow-flask`, chart `valuesFrom`) |
 | `platform/rustfs/mlflow` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-mlflow`), MLflow artifacts (`mlflow-s3`) |
-| `platform/datasets-db/reader` (`username`, `password`) | `datasets-db` | CNPG managed role `reader` (`datasets-db-reader`); for other applications, no policy reads it yet |
+| `platform/harbor/db` (`username`, `password`) | `harbor` (`apps/harbor/tofu`) | CNPG `bootstrap.initdb.secret` and Harbor database `registry` (`harbor-db-credentials`) |
+| `platform/harbor/admin` (`username`, `password`) | `harbor` | Harbor admin (`harbor-admin`, key `HARBOR_ADMIN_PASSWORD`): UI, API, projects and robot accounts |
+| `platform/harbor/internal` (`secretKey`, `secret`, `CSRF_KEY`, `JOBSERVICE_SECRET`, `REGISTRY_HTTP_SECRET`) | `harbor` | Harbor encryption key and service secrets (`harbor-internal`) |
+| `platform/harbor/registry` (`REGISTRY_PASSWD`, `REGISTRY_HTPASSWD`) | `harbor` | Registry user of Harbor core and jobservice (`harbor-registry-credentials`) |
+| `platform/harbor/ci-robot` (`username`, `password`) | `harbor-ci` (`apps/harbor/tofu-ci`) | Harbor robot of the release pipeline (REQ-024); also Gitea org `mlops` secret `HARBOR_PASSWORD` (the password stays in that module's encrypted state, the Gitea provider has no write-only attribute) |
+| `platform/harbor/pull-robot` (`username`, `password`) | `harbor-ci` | Harbor robot `cluster-pull` (pull only, project `mlops`): pods and the tag lookup in namespace `serving` (`harbor-pull`) (REQ-025) |
+| `platform/grafana/admin` (`username`, `password`) | `monitoring` (`platform-config/monitoring/tofu`) | Grafana admin (`grafana-admin`) (REQ-026) |
+| `platform/rustfs/harbor` (`accesskey`, `secretkey`) | `rustfs` | RustFS Tenant (`rustfs-harbor`), Harbor image and chart storage (`harbor-s3`) |
+| `platform/datasets-db/serving` (`username`, `password`) | `datasets-db` | CNPG managed role `serving`, insert-only into `serving.predictions` (`datasets-db-serving`); inference API (`datasets-db-serving` in namespace `serving`) (REQ-027) |
+| `platform/datasets-db/reader` (`username`, `password`) | `datasets-db` | CNPG managed role `reader` (`datasets-db-reader`); Grafana's datasource `datasets` (`grafana-datasets-reader`, REQ-027) |
 
 **How a module writes.** Generated passwords are `ephemeral "random_password"` values written
 with `vault_kv_secret_v2.data_json_wo`: they never appear in a plan or a state. Credentials read

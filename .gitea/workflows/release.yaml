@@ -1,0 +1,89 @@
+---
+# REQ-024 / T-064 — Spec: specs/requirements.md#REQ-024
+# On every push to main: next semantic version from the Conventional Commits since the last tag
+# (scripts/next-version.sh), tag and Gitea release, then one Kaniko build per images/<name>/
+# pushed to harbor.ai.local.test/mlops/<name>:<version>. Runs only on Gitea: GitHub reads
+# .github/workflows. Job pods trust the local CA (runner pod_template), so TLS stays verified.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      images: ${{ steps.next.outputs.images }}
+    steps:
+      # Plain git instead of actions/checkout: full history and tags are needed anyway.
+      - name: Clone with history and tags
+        env:
+          TOKEN: ${{ github.token }}
+          SERVER: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git clone --quiet "${SERVER%%://*}://x-access-token:${TOKEN}@${SERVER#*://}/${REPO}.git" src
+          git -C src checkout --quiet "$SHA"
+      - name: Next version
+        id: next
+        working-directory: src
+        run: |
+          version="$(./scripts/next-version.sh)"
+          images=""
+          if [ -d images ]; then # bash -eo pipefail: find fails on a missing directory
+            images="$(find images -mindepth 2 -maxdepth 2 -name Dockerfile \
+              | sort | awk -F/ '{printf "%s\"%s\"", (n++ ? "," : ""), $2}')"
+          fi
+          echo "version=${version}" >>"$GITHUB_OUTPUT"
+          echo "images=[${images}]" >>"$GITHUB_OUTPUT"
+          echo "next version: ${version:-none}; images: [${images}]"
+      - name: Tag and release
+        if: steps.next.outputs.version != ''
+        working-directory: src
+        env:
+          TOKEN: ${{ github.token }}
+          SERVER: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          git -c user.name=gitea-actions -c user.email=actions@gitea.ai.local.test \
+            tag -a "v${VERSION}" -m "v${VERSION}"
+          git push origin "v${VERSION}"
+          previous="$(git describe --tags --abbrev=0 "v${VERSION}^" 2>/dev/null || true)"
+          notes="$(git log -n 200 --format='- %s' "${previous:+${previous}..}v${VERSION}")" # -n: head would SIGPIPE under pipefail
+          jq -n --arg tag "v${VERSION}" --arg body "$notes" '{tag_name: $tag, name: $tag, body: $body}' \
+            | curl --fail-with-body --silent --show-error --cacert /etc/local-ca/ca.crt \
+                -H "Authorization: token ${TOKEN}" -H 'Content-Type: application/json' \
+                --data @- "${SERVER}/api/v1/repos/${REPO}/releases"
+
+  build:
+    needs: version
+    if: needs.version.outputs.version != '' && needs.version.outputs.images != '[]'
+    runs-on: kaniko
+    # The Kaniko debug image has busybox sh, no bash.
+    defaults:
+      run:
+        shell: sh
+    strategy:
+      matrix:
+        image: ${{ fromJSON(needs.version.outputs.images) }}
+    steps:
+      # The robot user name contains "$": it only travels in environment variables.
+      - name: Harbor credentials for Kaniko
+        env:
+          HARBOR_USERNAME: ${{ vars.HARBOR_USERNAME }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+        run: |
+          auth="$(printf '%s:%s' "$HARBOR_USERNAME" "$HARBOR_PASSWORD" | base64 | tr -d '\n')"
+          mkdir -p /kaniko/.docker
+          printf '{"auths":{"harbor.ai.local.test":{"auth":"%s"}}}' "$auth" >/kaniko/.docker/config.json
+      # No checkout: Kaniko clones the pushed commit from Gitea itself (git context).
+      - name: Build and push
+        uses: https://github.com/osscontainertools/kaniko-action@ceb92e98221fffab4125600c76fffa6eda8ac17d # v1.1.0
+        with:
+          context: images/${{ matrix.image }}
+          destination: harbor.ai.local.test/mlops/${{ matrix.image }}:${{ needs.version.outputs.version }}
+          provenance: "false"

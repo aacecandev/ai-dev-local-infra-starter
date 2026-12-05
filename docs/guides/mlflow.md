@@ -17,7 +17,8 @@ The UI and API are at `https://mlflow.ai.local.test`, behind basic auth.
 | User | Who | Can | Password |
 | --- | --- | --- | --- |
 | `admin` | You, in the UI | Everything, including users and permissions | `bao kv get secret/platform/mlflow/admin` |
-| `jupyter` | JupyterLab (Titanic notebook) | Create experiments, runs and registered models; manage what it creates; read the rest | `secret/platform/mlflow/jupyter`, read with hvac (policy `jupyter`) |
+| `jupyter` | JupyterLab (Titanic notebook) | Create experiments, runs and registered models; manage what it creates; add versions and aliases to `titanic-survival`; read the rest | `secret/platform/mlflow/jupyter`, read with hvac (policy `jupyter`) |
+| `prefect` | Prefect worker (`titanic-train`, REQ-021) | Same as `jupyter` | `secret/platform/mlflow/prefect`, read with hvac (policy `prefect`) |
 
 Every authenticated user can read every experiment and model (`defaultPermission: READ`);
 writing needs ownership (a user owns what it creates) or a grant from the admin. Requests without
@@ -27,6 +28,26 @@ list it in `MLFLOW_USERS`.
 
 Clients never touch the bucket: MLflow stores and serves the artifacts itself
 (`--serve-artifacts`), so JupyterLab keeps no S3 access (REQ-004).
+
+## Models and the champion alias
+
+The Job `mlflow-users` also creates the registered model `titanic-survival` and gives `jupyter`
+and `prefect` EDIT on it (MLflow 3.16 permissions API), so both can add versions and set aliases
+whoever registered first. The notebook adds versions by hand; `titanic-train` (REQ-021, REQ-028)
+trains on `titanic.joined` (original plus synthetic rows), tests on a fixed 20 % of the **real**
+passengers, adds a version after each training and moves the alias **`champion`** to it when
+there is no champion, when the real test set changed (the original data changed: the champion's
+run has another `test_sha256`, so scores are not comparable), or when its ROC AUC on the same real
+test set is higher. Synthetic rows alone never promote a version that is not better. The flow
+never loads the champion's model to compare (a version registered by another client could carry
+an unsafe serialization format); it reads the metric and the test fingerprint the champion's run
+recorded. Deleting an
+alias needs more than EDIT: do it as `admin`. Serving (next step) loads
+`models:/titanic-survival@champion`. To pin a version by hand, set the alias in the UI (model page
+> version > **Aliases**) as `admin`, `jupyter` or `prefect`.
+
+The first run of the whole pipeline, step by step, is in
+[experiments/2026-12-05-titanic-champion.md](../experiments/2026-12-05-titanic-champion.md).
 
 ## Use it from JupyterLab
 

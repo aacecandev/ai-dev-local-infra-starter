@@ -1,0 +1,10 @@
+---
+# Baseline, not restricted: Kaniko job pods build images as root (no privileges, no extra
+# capabilities, default seccomp). The runner pod itself meets restricted.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitea-actions
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted

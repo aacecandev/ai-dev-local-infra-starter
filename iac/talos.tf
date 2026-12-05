@@ -28,6 +28,15 @@ locals {
   # v1alpha1 switch (allowed once that document is gone) turns it off.
   proxy_patch = yamlencode({ cluster = { proxy = { disabled = true } } })
 
+  # REQ-025 / T-066: the nodes (containerd) trust the local CA, so pods pull images from
+  # harbor.ai.local.test, whose certificate the OpenBao issuer signs with that CA.
+  trusted_roots_patch = yamlencode({
+    apiVersion   = "v1alpha1"
+    kind         = "TrustedRootsConfig"
+    name         = "local-ca"
+    certificates = file("${local.secrets_dir}/ca.crt")
+  })
+
   # One document: Talos requires provisioning.diskSelector.match in every
   # UnattendedInstallConfig patch. The installer matches the schematic, so
   # upgrades keep the system extensions.
@@ -75,7 +84,7 @@ data "talos_machine_configuration" "this" {
   machine_secrets    = talos_machine_secrets.this.machine_secrets
   talos_version      = var.talos_version
   kubernetes_version = var.kubernetes_version
-  config_patches     = concat([local.base_patch, local.proxy_patch, local.install_patch, local.manifests_patch], local.gpu_enabled ? [local.gpu_patch] : [])
+  config_patches     = concat([local.base_patch, local.proxy_patch, local.trusted_roots_patch, local.install_patch, local.manifests_patch], local.gpu_enabled ? [local.gpu_patch] : [])
 }
 
 data "talos_client_configuration" "this" {
