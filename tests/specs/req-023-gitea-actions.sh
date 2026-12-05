@@ -33,6 +33,8 @@ has "$(grep -A4 'name: GITEA_RUNNER_REGISTRATION_TOKEN$' <<<"$gitea")" "name: gi
 sts="$(doc StatefulSet gitea-runner)"
 has "$sts" "namespace: gitea-actions" "runner in gitea-actions"
 has "$sts" "image: docker.gitea.com/runner:[0-9.]+@sha256:" "runner image pinned by tag and digest"
+has "$sts" "value: https://gitea.ai.local.test$" "runner registers with the public URL (jobs clone over HTTPS, T-065)"
+has "$sts" "secretName: gitea-actions-ca" "runner trusts the local CA"
 has "$(grep -A4 'name: GITEA_RUNNER_REGISTRATION_TOKEN$' <<<"$sts")" "name: gitea-runner-token" "runner registers with the token from OpenBao"
 # Generated with a hash suffix.
 cfg="$(awk 'BEGIN{RS="---"} /\nkind: ConfigMap\n/ && /\n  name: gitea-runner-config-/' <<<"$out")"
