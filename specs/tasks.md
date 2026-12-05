@@ -73,4 +73,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-066 | REQ-025 | Talos nodes trust the local CA (`TrustedRootsConfig` from `.secrets/ca.crt`); tofu test | T-065 | done | |
 | T-067 | REQ-025 | API `images/serving/` (FastAPI, champion reload); tests against a real MLflow registry | T-066 | done | |
 | T-068 | REQ-025 | Deploy: pull robot, MLflow user `serving`, namespace `serving`, ResourceSetInputProvider + ResourceSet, HTTPRoute, Homepage, docs; `images/hello` removed; spec test | T-067 | done | |
-| T-069 | REQ-025 | Live check on a new cluster | T-068 | pending | |
+| T-069 | REQ-025 | Live check on a new cluster | T-068 | done | |
