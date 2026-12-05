@@ -10,3 +10,4 @@ resources:
   - mlflow
   - homepage
   - titanic-code
+  - harbor

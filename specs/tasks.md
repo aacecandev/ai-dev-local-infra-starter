@@ -65,4 +65,5 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-058 | REQ-021 | MLflow user `prefect`; registered model `titanic-survival` with EDIT for `jupyter` and `prefect` (users Job); OpenBao policy `prefect`; worker MLflow settings | T-057 | done | |
 | T-059 | REQ-021 | Flow `titanic-train` + promotion to `champion`, chained after `titanic-load-db`; tests against PostgreSQL and MLflow; docs | T-058 | done | |
 | T-060 | REQ-021 | Live check on a new cluster | T-059 | done | |
+| T-061 | REQ-022 | Harbor (chart 1.19.4): S3 on RustFS bucket `harbor` (own user and policy), CNPG `harbor-db`, internal Redis, Trivy off, credentials from OpenBao, token certificate from the OpenBao issuer, HTTPRoute `harbor.ai.local.test`, Homepage button; spec test; docs | T-060 | done | |
 

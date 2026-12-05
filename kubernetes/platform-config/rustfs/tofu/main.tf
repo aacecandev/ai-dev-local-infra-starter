@@ -1,4 +1,4 @@
-# REQ-010 / T-031 — RustFS admin, prefect (REQ-011) and mlflow (REQ-014) credentials, generated here and stored only in
+# REQ-010 / T-031 — RustFS admin, prefect (REQ-011), mlflow (REQ-014) and harbor (REQ-022) credentials, generated here and stored only in
 # OpenBao (ephemeral passwords, write-only attributes). The RustFS Operator needs access keys of
 # at least 8 characters. Rotate by incrementing data_json_wo_version.
 terraform {
@@ -69,3 +69,18 @@ resource "vault_kv_secret_v2" "mlflow" {
   data_json_wo_version = 1
 }
 
+# User harbor, policy harbor-rw: Harbor image and chart storage (REQ-022).
+ephemeral "random_password" "harbor" {
+  length  = 40
+  special = false
+}
+
+resource "vault_kv_secret_v2" "harbor" {
+  mount = "secret"
+  name  = "platform/rustfs/harbor"
+  data_json_wo = jsonencode({
+    accesskey = "harbor-registry"
+    secretkey = ephemeral.random_password.harbor.result
+  })
+  data_json_wo_version = 1
+}

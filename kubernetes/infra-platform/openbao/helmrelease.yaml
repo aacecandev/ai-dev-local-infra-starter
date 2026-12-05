@@ -312,8 +312,10 @@ spec:
                 allow_wildcard_certificates = true
                 # cert-manager sends SAN-only requests (no common name).
                 require_cn       = false
-                key_type         = "ec"
-                key_bits         = 256
+                # The key type follows the CSR: EC for the Gateway and Jupyter, RSA for the
+                # Harbor token certificate (REQ-022: Harbor signs registry tokens with RS256).
+                key_type         = "any"
+                key_bits         = 0
                 max_ttl          = "2160h"
               }
             }
