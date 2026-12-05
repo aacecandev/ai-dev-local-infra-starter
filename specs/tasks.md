@@ -59,4 +59,5 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-052 | REQ-015, REQ-016, REQ-017 | Live check on a new cluster | T-051 | done | |
 | T-053 | REQ-018 | Homepage (`kubernetes/apps/homepage`): config in Git (services grouped Platform/Data/ML), HTTPRoute `home.ai.local.test`; spec test ties the buttons to the HTTPRoute hostnames; docs | T-052 | done | |
 | T-054 | REQ-018 | Live check | T-053 | pending | |
+| T-055 | REQ-019 | `mise run bao:secrets` (`scripts/bao-secrets.sh`): admin login over stdin, recursive listing under `secret/`, fzf with a field-names-only preview, non-interactive filter mode, token revoked on exit; fzf pinned; spec test; docs | T-054 | done | |
 

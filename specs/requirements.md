@@ -221,3 +221,16 @@ All requirements use EARS syntax with brackets. Template:
 - **Depends on:** REQ-008
 - **Tests:** `tests/specs/req-018-homepage.sh`
 
+### REQ-019: Browse the OpenBao secrets with fzf
+- **Pattern:** Event-Driven
+- **Requirement:** When [an operator runs `mise run bao:secrets`], the system shall [list every secret path under `secret/` in OpenBao, let the operator pick one with fzf and print it]
+- **Rationale:** Platform credentials live only in OpenBao (REQ-010); reading one should not need remembering paths or typing the admin login by hand (translated user request: "a mise function to access the apps' secrets in OpenBao using fzf").
+- **Acceptance Criteria:**
+  1. `mise run bao:secrets [-- <query>]` logs in as `admin` with the password from `.secrets/openbao-admin-password.sops`, passed over stdin (never on a command line or in the pod environment), and revokes the token on exit.
+  2. The fzf list holds every leaf path under `secret/`; the preview shows field names and version only; the chosen secret is printed with `bao kv get`.
+  3. Without a terminal it prints the best match of `<query>` (fzf filter), and fails with a message when there is no query or no match.
+  4. fzf is pinned in `mise.toml`.
+- **Priority:** ADVANCED
+- **Depends on:** REQ-009, REQ-010
+- **Tests:** `tests/specs/req-019-bao-secrets.sh`
+
