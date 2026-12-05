@@ -58,3 +58,29 @@ resource "vault_kv_secret_v2" "jupyter_user" {
   })
   data_json_wo_version = 1
 }
+
+# REQ-030 / T-082 — Gitea user release-bot: Job serving-image-bootstrap dispatches the release
+# workflow of mlops/titanic with its token (tofu-token). Write on that repository only (tofu-repos).
+resource "random_password" "release_bot" {
+  length  = 32
+  special = false
+}
+
+resource "gitea_user" "release_bot" {
+  username             = "release-bot"
+  login_name           = "release-bot"
+  email                = "release-bot@ai.local.test"
+  password             = random_password.release_bot.result
+  admin                = false
+  must_change_password = false
+}
+
+resource "vault_kv_secret_v2" "release_bot_user" {
+  mount = "secret"
+  name  = "platform/gitea/release-bot-user"
+  data_json_wo = jsonencode({
+    username = gitea_user.release_bot.username
+    password = random_password.release_bot.result
+  })
+  data_json_wo_version = 1
+}
