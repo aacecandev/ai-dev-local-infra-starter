@@ -7,6 +7,8 @@ opentofu = "1.13.11"
 talosctl = "1.14.7"
 kubectl = "1.37.3"
 flux2 = "2.10.1"
+# Renders ResourceSets in the spec tests (REQ-029); same version as the operator (iac/flux.tf).
+flux-operator = "0.64.0"
 sops = "3.13.3"
 age = "1.4.0"
 helm = "4.3.2"

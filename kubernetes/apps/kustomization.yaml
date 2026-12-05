@@ -1,5 +1,7 @@
 ---
-# Flux layer apps (specs/design.md). Add resources as the tasks land.
+# Applications (REQ-029). Flux does not reconcile this file: the ResourceSet apps
+# (kubernetes/flux/cluster/apps.yaml) generates one Kustomization per directory listed here.
+# The spec tests render the whole list from it; keep both in sync.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

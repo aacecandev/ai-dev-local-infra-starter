@@ -107,4 +107,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-077 | REQ-028 | Fixed real test split; `titanic-train` and the notebook train on `joined`; promotion by ROC AUC on real test rows; tests; docs | T-076 | done | | [joined-training](features/joined-training.md) |
 | T-078 | REQ-028 | `mise run titanic:synthetic [rows] [seed]`; docs | T-077 | done | | [joined-training](features/joined-training.md) |
 | T-079 | REQ-028 | Live check on a new cluster | T-078 | done | | [joined-training](features/joined-training.md) |
-| T-080 | REQ-029 | ResourceSet `apps` generating one Flux Kustomization per application with `dependsOn`; tests; architecture doc | T-079 | in progress | | [per-app-flux](features/req29-per-app-flux.md) |
+| T-080 | REQ-029 | ResourceSet `apps` generating one Flux Kustomization per application with `dependsOn`; tests; architecture doc | T-079 | done | | [per-app-flux](features/req29-per-app-flux.md) |
