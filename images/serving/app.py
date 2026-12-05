@@ -9,7 +9,7 @@ Every prediction is stored in datasets-db (`serving.predictions`, REQ-027) by a 
 thread, when PGHOST is set (libpq variables, role `serving`, insert only); a database problem drops
 rows (counted in /metrics) and never fails /predict.
 
-Metrics at /metrics (REQ-026): requests and latency by endpoint, the loaded champion, reloads by
+Metrics at /metrics (REQ-026): requests and latency by route, the loaded champion, reloads by
 outcome, predicted probabilities. Reloads are logged at INFO on stderr.
 
 Settings (environment): MLFLOW_TRACKING_URI, MLFLOW_TRACKING_USERNAME/PASSWORD (user `serving`,
@@ -81,12 +81,12 @@ class Metrics:
         self.registry = CollectorRegistry()
         r = self.registry
         self.requests = Counter(
-            "serving_requests", "HTTP requests.", ["endpoint", "status"], registry=r
+            "serving_requests", "HTTP requests.", ["route", "status"], registry=r
         )
         self.latency = Histogram(
             "serving_request_duration_seconds",
             "Request latency.",
-            ["endpoint"],
+            ["route"],
             registry=r,
         )
         self.loaded = Gauge(
@@ -272,12 +272,11 @@ def create_app(reload_seconds: float | None = None) -> FastAPI:
     async def measure(request: Request, call_next):
         start = time.perf_counter()
         response = await call_next(request)
-        endpoint = (
-            request.scope.get("route").path if request.scope.get("route") else "other"
-        )
-        if endpoint != "/metrics":
-            metrics.requests.labels(endpoint, str(response.status_code)).inc()
-            metrics.latency.labels(endpoint).observe(time.perf_counter() - start)
+        # "route", not "endpoint": Prometheus Operator sets endpoint (the port) on the target.
+        route = request.scope["route"].path if request.scope.get("route") else "other"
+        if route != "/metrics":
+            metrics.requests.labels(route, str(response.status_code)).inc()
+            metrics.latency.labels(route).observe(time.perf_counter() - start)
         return response
 
     @app.get("/metrics", include_in_schema=False)
