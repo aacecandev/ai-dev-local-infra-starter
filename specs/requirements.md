@@ -234,3 +234,17 @@ All requirements use EARS syntax with brackets. Template:
 - **Depends on:** REQ-009, REQ-010
 - **Tests:** `tests/specs/req-019-bao-secrets.sh`
 
+### REQ-020: Dependency updates with Renovate
+- **Pattern:** Event-Driven
+- **Requirement:** When [a pinned version in the repository has a newer release], the system shall [open a pull request that updates it, through Renovate running in GitHub Actions as a GitHub App]
+- **Rationale:** Every version in this repository is pinned (charts, images, providers, tools, actions); updating them by hand does not scale (translated user request: "create a Renovate GitHub workflow, use Mafyuh/iac as inspiration").
+- **Acceptance Criteria:**
+  1. `.github/workflows/renovate.yaml` runs Renovate (pinned) every 6 hours, on demand (with dry run) and after a config change; actions are pinned by SHA; the workflow's own token is read-only and Renovate uses a 1-hour GitHub App token (`RENOVATE_APP_CLIENT_ID`, `RENOVATE_APP_PRIVATE_KEY`).
+  2. `.github/renovate.json5` extends local presets in `.renovate/` (Conventional Commit messages, labels, groups, custom managers), like Mafyuh/iac; nothing is merged automatically.
+  3. Versions no built-in manager finds (Talos, Kubernetes, Flux Operator, Cilium, Gateway API, JupyterLab images, `prefectTag`, the MLflow digest) carry a `# renovate:` comment read by a custom manager; the hash-locked Prefect flow requirements are excluded (updated by hand).
+  4. The config and the presets are validated by the `renovate-config-validator` pre-commit hook (`--strict`).
+  5. `docs/guides/renovate.md` holds the GitHub App setup (permissions, installation, variable and secret).
+- **Priority:** ADVANCED
+- **Depends on:** none
+- **Tests:** `tests/specs/req-020-renovate.sh`; `renovate --platform=local --dry-run=extract` (manual, see the guide)
+

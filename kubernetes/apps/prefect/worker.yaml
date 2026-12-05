@@ -38,6 +38,7 @@ spec:
         type: process
         installPolicy: never
       image:
+        # renovate: datasource=docker depName=prefecthq/prefect
         prefectTag: 3.9.6-python3.11
       resources:
         requests:

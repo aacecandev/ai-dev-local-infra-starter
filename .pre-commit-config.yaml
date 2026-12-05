@@ -13,6 +13,9 @@ repos:
     rev: 44.263.5
     hooks:
       - id: renovate-config-validator
+        # The repository config and its local presets (REQ-020).
+        files: ^(\.github/renovate\.json5|\.renovate/.+\.json5)$
+        args: [--strict]
 
   # Python: lint (with safe fixes) and format.
   - repo: https://github.com/astral-sh/ruff-pre-commit

@@ -13,13 +13,15 @@ variable "name" {
 variable "talos_version" {
   description = "Talos Linux version (REQ-001)."
   type        = string
-  default     = "v1.14.7"
+  # renovate: datasource=github-releases depName=siderolabs/talos
+  default = "v1.14.7"
 }
 
 variable "kubernetes_version" {
   description = "Kubernetes version (REQ-001)."
   type        = string
-  default     = "1.37.3"
+  # renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>.+)$
+  default = "1.37.3"
 }
 
 variable "secrets_dir" {
@@ -107,13 +109,15 @@ variable "gpu_time_slices" {
 variable "jupyter_image" {
   description = "JupyterLab image without a GPU (Jupyter Docker Stacks scipy-notebook, T-026)."
   type        = string
-  default     = "quay.io/jupyter/scipy-notebook:2026-11-29"
+  # renovate: image
+  default = "quay.io/jupyter/scipy-notebook:2026-11-29"
 }
 
 variable "jupyter_gpu_image" {
   description = "JupyterLab image in GPU mode: CUDA build of Jupyter Docker Stacks pytorch-notebook (REQ-007, T-026)."
   type        = string
-  default     = "quay.io/jupyter/pytorch-notebook:cuda13-pytorch-2.14.1"
+  # renovate: image
+  default = "quay.io/jupyter/pytorch-notebook:cuda13-pytorch-2.14.1"
 }
 
 variable "ovmf_dir" {
