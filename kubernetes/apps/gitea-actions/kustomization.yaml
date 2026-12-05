@@ -1,0 +1,15 @@
+---
+# REQ-023 — Gitea Actions runner in Kubernetes mode: every job is a pod in this namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - credentials.yaml
+  - rbac.yaml
+  - runner.yaml
+# Hash suffix: a config change renames the ConfigMap and rolls the runner.
+configMapGenerator:
+  - name: gitea-runner-config
+    namespace: gitea-actions
+    files:
+      - config.yaml

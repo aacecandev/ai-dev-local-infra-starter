@@ -51,3 +51,20 @@ resource "vault_kv_secret_v2" "db" {
   })
   data_json_wo_version = 1
 }
+
+# REQ-023 / T-062 — global runner registration token. Gitea reads it at start
+# (GITEA_RUNNER_REGISTRATION_TOKEN, at least 32 characters) and the runner registers with it.
+# Rotate: increment data_json_wo_version and restart Gitea; registered runners keep working.
+ephemeral "random_password" "runner_token" {
+  length  = 48
+  special = false
+}
+
+resource "vault_kv_secret_v2" "runner_token" {
+  mount = "secret"
+  name  = "platform/gitea/runner-token"
+  data_json_wo = jsonencode({
+    token = ephemeral.random_password.runner_token.result
+  })
+  data_json_wo_version = 1
+}

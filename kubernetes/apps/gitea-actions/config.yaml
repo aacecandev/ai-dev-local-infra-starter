@@ -1,0 +1,32 @@
+---
+# REQ-023 / T-062 — gitea-runner configuration (config.example.yaml of the runner).
+log:
+  level: info
+runner:
+  file: /data/.runner
+  capacity: 2
+  # Below the pod's terminationGracePeriodSeconds, so running jobs can finish on a restart.
+  shutdown_timeout: 50m
+  # Only Kubernetes job pods: no Docker on this platform. `container:` in a job replaces the
+  # label's image.
+  labels:
+    - "ubuntu-latest:kubernetes://docker.gitea.com/runner-images:ubuntu-latest"
+    - "kaniko:kubernetes://ghcr.io/osscontainertools/kaniko:v1.29.2-debug"
+cache:
+  # The cache server would need job pods to reach the runner; off for now.
+  enabled: false
+kubernetes:
+  namespace: gitea-actions
+  pod_template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: job
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            limits:
+              memory: 4Gi

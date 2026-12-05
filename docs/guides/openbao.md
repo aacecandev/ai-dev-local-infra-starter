@@ -220,6 +220,7 @@ flowchart LR
 | OpenBao entry | Written by (module) | Read by |
 |---------------|---------------------|---------|
 | `platform/gitea/admin` (`username`, `password`) | `gitea` (`apps/gitea/tofu`) | Gitea (`gitea-admin`), `gitea-users` |
+| `platform/gitea/runner-token` (`token`) | `gitea` | Global runner registration token: Gitea (`GITEA_RUNNER_REGISTRATION_TOKEN`) and the runner in `gitea-actions` (`gitea-runner-token`) |
 | `platform/gitea/db` (`username`, `password`) | `gitea` | CNPG `bootstrap.initdb.secret` and Gitea (`gitea-db-credentials`) |
 | `platform/gitea/jupyter-user` (`username`, `password`) | `gitea-users` (`apps/gitea/tofu-users`) | `gitea-token` |
 | `platform/gitea/jupyter` (`username`, `token`) | `gitea-token` (`apps/gitea/tofu-token`) | JupyterLab (`jupyter-git`) |

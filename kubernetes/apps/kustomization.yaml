@@ -11,3 +11,4 @@ resources:
   - homepage
   - titanic-code
   - harbor
+  - gitea-actions
