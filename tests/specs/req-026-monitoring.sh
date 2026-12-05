@@ -38,4 +38,28 @@ for h in grafana prometheus; do
 done
 has "$(cat docs/guides/openbao.md)" "platform/grafana/admin" "OpenBao guide lists the Grafana admin"
 
+# --- criterion 3: API metrics and logs ------------------------------------------------------
+img=images/serving
+has "$(cat $img/app.py)" '@app.get\("/metrics"' "API exposes /metrics"
+for m in serving_requests serving_request_duration_seconds serving_model_loaded serving_model_info serving_model_reloads serving_prediction_probability; do
+  has "$(cat $img/app.py)" "\"$m\"" "metric $m"
+done
+has "$(cat $img/app.py)" "_log_to_stderr\(\)" "reloads logged at INFO on stderr"
+
+# --- criterion 4: ServiceMonitor, dashboard, alerts -----------------------------------------
+out="$(mise exec -- kubectl kustomize kubernetes/apps)"
+sm="$(doc ServiceMonitor serving)"
+has "$sm" "path: /metrics" "ServiceMonitor scrapes /metrics"
+has "$sm" "app.kubernetes.io/name: serving" "ServiceMonitor selects the serving Service"
+has "$(doc ResourceSet serving)" "        labels:\n|app.kubernetes.io/name: serving" "Service labelled for the ServiceMonitor"
+rules="$(doc PrometheusRule serving)"
+for a in ServingNoChampion ServingHighErrorRatio ServingDown; do
+  has "$rules" "alert: $a" "alert $a"
+done
+has "$rules" "serving_model_loaded" "no-champion alert uses serving_model_loaded"
+has "$rules" '> 0.05' "error alert above 5 %"
+dash="$(awk 'BEGIN{RS="---"} /\nkind: ConfigMap\n/ && /grafana_dashboard: "1"/ && /namespace: serving/' <<<"$out")"
+has "$dash" "serving_model_info" "dashboard shows the champion version"
+has "$dash" "serving_prediction_probability" "dashboard shows predicted probabilities"
+
 exit "$fail"

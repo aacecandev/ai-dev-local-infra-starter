@@ -9,3 +9,14 @@ resources:
   - image.yaml
   - resourceset.yaml
   - httproute.yaml
+  - monitoring.yaml
+configMapGenerator:
+  # REQ-026: Grafana loads it (label grafana_dashboard, any namespace).
+  - name: serving-dashboard
+    namespace: serving
+    files:
+      - dashboard.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"

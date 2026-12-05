@@ -159,6 +159,10 @@ prettytable==3.19.0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     --hash=sha256:0ecedd6d9a560b330503bef15791b77954fa46b7123203d91e463330b61959ba \
     --hash=sha256:66d0eaf75f21198e92ce09e59a12c140be76c78b8a89252e7e87ac8994f96383
     # via skops
+prometheus-client==0.24.1 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
+    --hash=sha256:150db128af71a5c2482b36e588fc8a6b95e498750da4b17065947c16070f4055 \
+    --hash=sha256:7e0ced7fbbd40f7b84962d5d2ab6f17ef88a72504dcf7c0b40737b43b2a461f9
+    # via titanic-serving
 protobuf==7.36.2 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     --hash=sha256:497d0463ff3316681da6c0b9e8d06cb465d61abce00b613ab42226175644d1bb \
     --hash=sha256:89f23aa53c24553a2416fd4fd1ec06f74fa42b14b546d8883128813f775bbfd2 \
