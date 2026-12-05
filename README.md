@@ -99,6 +99,7 @@ Network (address plan, ports, host and in-cluster DNS, Cilium): [docs/guides/net
 CI and releases (Gitea Actions in Kubernetes mode, semantic versioning, Kaniko to Harbor): [docs/guides/gitea-actions.md](docs/guides/gitea-actions.md).
 Inference API (deployment without commits, champion switch, how to test it): [docs/guides/serving.md](docs/guides/serving.md).
 Monitoring (Prometheus, Grafana, API metrics, prediction log, data drift, how to test it): [docs/guides/monitoring.md](docs/guides/monitoring.md).
+Architecture (components, MLOps flow, Flux layers): [docs/architecture/](docs/architecture/). Inference API reference: [docs/api/inference-api.md](docs/api/inference-api.md).
 
 ## Workflow
 1. Write an EARS requirement in `specs/requirements.md`
