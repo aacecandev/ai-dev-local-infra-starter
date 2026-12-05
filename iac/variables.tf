@@ -110,7 +110,7 @@ variable "jupyter_image" {
   description = "JupyterLab image without a GPU (Jupyter Docker Stacks scipy-notebook, T-026)."
   type        = string
   # renovate: image
-  default = "quay.io/jupyter/scipy-notebook:2026-11-29"
+  default = "quay.io/jupyter/scipy-notebook:2026-12-03"
 }
 
 variable "jupyter_gpu_image" {
