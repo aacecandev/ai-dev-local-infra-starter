@@ -129,12 +129,18 @@ stands when the alias moves. On 2026-12-05 it took 15 s (v1 → v2) and 43.9 s (
    To skip the wait: `kubectl -n serving annotate resourcesetinputprovider serving-image
    reconcile.fluxcd.io/requestedAt="$(date +%s)" --overwrite`.
 
+## Monitoring
+
+`/metrics` (Prometheus), the reload logs, the stored predictions (`serving.predictions`) and the
+drift checks are described in [monitoring.md](monitoring.md) (REQ-026, REQ-027).
+
 ## Credentials
 
 | What | Where |
 | --- | --- |
 | MLflow user `serving` | `platform/mlflow/serving`; no grant: it reads through MLflow's default READ permission and cannot write |
 | Harbor robot `cluster-pull` (pull only, project `mlops`) | `platform/harbor/pull-robot`; Secret `harbor-pull` (pods and the tag lookup) |
+| datasets-db role `serving` (insert only into `serving.predictions`) | `platform/datasets-db/serving`; Secret `datasets-db-serving` (libpq variables) |
 
 Nodes trust the local CA through a Talos `TrustedRootsConfig`, so containerd pulls from
 `harbor.ai.local.test`.
