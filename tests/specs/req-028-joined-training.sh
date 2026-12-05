@@ -58,4 +58,17 @@ else
   tail -20 <<<"$log"
 fi
 
+# --- criterion 4: mise run titanic:synthetic -----------------------------------------------
+has "$(cat mise.toml)" '\[tasks."titanic:synthetic"\]' "mise task titanic:synthetic"
+fake="$(mktemp -d)"; trap 'rm -rf "$fake"' EXIT
+printf '#!/bin/sh\necho "kubectl $*" >> "%s/calls"\n' "$fake" > "$fake/kubectl"; chmod +x "$fake/kubectl"
+run() { PATH="$fake:$PATH" scripts/titanic-synthetic.sh "$@" >/dev/null 2>&1; }
+run 2000 42 && has "$(cat "$fake/calls")" "^kubectl -n prefect exec deploy/prefect-worker -- prefect deployment run titanic-synthetic/titanic-synthetic --param num_rows=2000 --param seed=42$" "rows and seed passed to the deployment"
+: > "$fake/calls"; run && has "$(cat "$fake/calls")" "num_rows=891$" "defaults: 891 rows, random seed (no seed parameter)"
+for bad in "0" "abc" "10 -1" "10 x" "1 2 3"; do
+  # shellcheck disable=SC2086 # word-split on purpose: each case is a whole argument list
+  code=0; run $bad || code=$?
+  if [ "$code" = 2 ]; then ok "rejects '$bad' (exit 2)"; else no "rejects '$bad' (exit 2, got $code)"; fi
+done
+
 exit "$fail"

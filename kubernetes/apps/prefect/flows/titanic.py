@@ -156,7 +156,7 @@ def ingest_titanic() -> bool:
 
 @flow(name="titanic-synthetic")
 def synthesize_titanic(num_rows: int = DEFAULT_ROWS, seed: int | None = None) -> str:
-    """Generate SDV GaussianCopula synthetic Titanic rows (manual runs only).
+    """Generate synthetic Titanic rows with SDV (TVAE on the cleaned features; manual runs only).
 
     Leave `seed` empty for new rows on every run; set it to reproduce an earlier run.
     """

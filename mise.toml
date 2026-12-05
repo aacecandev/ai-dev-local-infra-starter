@@ -57,6 +57,10 @@ run = "scripts/dns-host.sh remove"
 description = "Pick an app secret in OpenBao with fzf and print it (as admin; -- <query> pre-fills the search)"
 run = "scripts/bao-secrets.sh"
 
+[tasks."titanic:synthetic"]
+description = "Generate synthetic Titanic passengers in the cluster (then load, rebuild titanic.joined, retrain); -- [rows] [seed]"
+run = "scripts/titanic-synthetic.sh"
+
 [tasks."ca:status"]
 description = "Show whether the host trusts the local CA (read-only)"
 run = "scripts/ca-trust.sh status"
