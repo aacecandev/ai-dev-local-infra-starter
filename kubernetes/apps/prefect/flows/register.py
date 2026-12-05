@@ -44,6 +44,10 @@ def main() -> None:
     flow.from_source(source=SOURCE, entrypoint="train.py:train_titanic").deploy(
         name="titanic-train", work_pool_name=POOL
     )
+    # REQ-027: hourly drift of the last 24 h of inference inputs against the training data.
+    flow.from_source(source=SOURCE, entrypoint="drift.py:drift_titanic").deploy(
+        name="titanic-drift", work_pool_name=POOL, cron="0 * * * *"
+    )
     run_deployment("titanic-ingest/titanic-ingest", timeout=0)
 
 

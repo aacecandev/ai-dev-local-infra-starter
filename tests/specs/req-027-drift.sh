@@ -39,4 +39,37 @@ else
   tail -20 <<<"$log"
 fi
 
+# --- criterion 2: drift flow ---------------------------------------------------------------
+flows=kubernetes/apps/prefect/flows
+has "$(cat $flows/drift.py)" '@flow\(name="titanic-drift"\)' "flow titanic-drift"
+has "$(cat $flows/drift.py)" "DataDriftPreset" "Evidently data drift"
+has "$(cat $flows/drift.py)" 'EXPERIMENT = "titanic-monitoring"' "report in MLflow experiment titanic-monitoring"
+has "$(cat $flows/drift.py)" "CREATE TABLE IF NOT EXISTS serving.drift" "result table serving.drift"
+has "$(cat $flows/register.py)" 'name="titanic-drift", work_pool_name=POOL, cron=' "deployment titanic-drift scheduled"
+has "$(cat $flows/pyproject.toml)" '"evidently==[0-9.]+"' "Evidently pinned"
+has "$(cat $flows/requirements.txt)" "^evidently==" "Evidently in the worker's requirements"
+has "$(doc ConfigMap prefect-flows 2>/dev/null; awk 'BEGIN{RS="---"} /\nkind: ConfigMap\n/ && /drift.py:/' <<<"$out")" "drift.py:" "drift.py shipped to the worker"
+venv="${XDG_CACHE_HOME:-$HOME/.cache}/ai-dev-local-infra-starter/prefect-flows-venv"
+if log="$(cd $flows && PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT="$venv" \
+  mise exec -- uv run -q --frozen python -m pytest -q -rs -p no:cacheprovider test_drift.py 2>&1)" &&
+  ! grep -q "skipped" <<<"$log"; then
+  ok "drift flow tests pass against PostgreSQL and MLflow"
+else
+  no "drift flow tests pass against PostgreSQL and MLflow"
+  tail -20 <<<"$log"
+fi
+
+# --- criterion 3: Grafana -------------------------------------------------------------------
+plat="$(mise exec -- kubectl kustomize kubernetes/platform-config)"
+hr="$(awk 'BEGIN{RS="---"} /\nkind: HelmRelease\n/ && /\n  name: kube-prometheus-stack\n/' <<<"$plat")"
+has "$hr" "type: grafana-postgresql-datasource" "Grafana datasource for datasets-db"
+has "$hr" 'DATASETS_READER_PASSWORD' "datasource password from the environment"
+has "$hr" "name: grafana-datasets-reader" "environment from the grafana-datasets-reader Secret"
+has "$(awk 'BEGIN{RS="---"} /\nkind: ExternalSecret\n/ && /grafana-datasets-reader/' <<<"$plat")" "key: platform/datasets-db/reader" "reader credentials from OpenBao"
+alert="$(awk 'BEGIN{RS="---"} /\nkind: ConfigMap\n/ && /grafana_alert: "1"/' <<<"$plat")"
+has "$alert" "title: TitanicDatasetDrift" "Grafana alert on dataset drift"
+has "$alert" "FROM serving.drift" "alert reads the drift results"
+has "$(cat kubernetes/apps/serving/dashboard.json)" "FROM serving.drift" "dashboard shows the drift results"
+hasnt "$(cat kubernetes/apps/serving/dashboard.json)" '\$' "no \$ in the dashboard (the apps layer substitutes variables)"
+
 exit "$fail"

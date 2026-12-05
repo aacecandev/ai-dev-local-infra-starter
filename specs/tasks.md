@@ -77,5 +77,5 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-070 | REQ-026 | kube-prometheus-stack in `monitoring`, Grafana admin from OpenBao, HTTPRoutes, Homepage, docs; spec test | T-069 | done | |
 | T-071 | REQ-026 | API `/metrics` and reload logs, ServiceMonitor, dashboard, PrometheusRules; tests | T-070 | done | |
 | T-072 | REQ-027 | `serving.predictions` (bootstrap SQL), role `serving` insert-only, API background writes; tests against PostgreSQL | T-071 | done | |
-| T-073 | REQ-027 | Flow `titanic-drift` (Evidently), `serving.drift`, report in MLflow, Grafana datasource, panel and alert; tests | T-072 | pending | |
+| T-073 | REQ-027 | Flow `titanic-drift` (Evidently), `serving.drift`, report in MLflow, Grafana datasource, panel and alert; tests | T-072 | done | |
 | T-074 | REQ-026, REQ-027 | Live check on a new cluster with drifted traffic | T-073 | pending | |

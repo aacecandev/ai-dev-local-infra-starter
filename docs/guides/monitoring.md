@@ -48,6 +48,36 @@ kubectl -n datasets exec datasets-db-1 -c postgres -- psql -U postgres -d datase
 
 They show in Prometheus (Alerts) and Alertmanager; no notification receiver is configured.
 
+## Data drift
+
+Deployment `titanic-drift` (Prefect, every hour) compares the inputs of the last 24 h in
+`serving.predictions` with `titanic.original`, cleaned exactly as for training:
+
+- one Evidently test per feature: K-S for `age` and `fare`, chi-square or Z-test for the others;
+  a feature drifts when p < 0.05;
+- **dataset drift** when at least half of the seven features drift;
+- fewer than 50 rows in the window: the run is recorded as `skipped` and nothing is compared.
+
+Each run adds a row to `serving.drift` (window, rows compared, drifted features, share, dataset
+drift, per-feature results, MLflow run). Compared runs log the HTML report (`drift-report.html`)
+and their numbers to MLflow, experiment **titanic-monitoring**.
+
+Grafana reads `datasets-db` as role `reader` (datasource **datasets**): the **Titanic inference
+API** dashboard shows the last result, the drifted share over 7 days, the per-feature table and
+the stored predictions per hour. The Grafana alert **TitanicDatasetDrift** (folder MLOps) fires when
+the last compared run found dataset drift.
+
+Run it now instead of waiting for the hour:
+
+```bash
+kubectl -n prefect exec deploy/prefect-worker -- prefect deployment run titanic-drift/titanic-drift
+kubectl -n datasets exec datasets-db-1 -c postgres -- psql -U postgres -d datasets -c \
+  'SELECT run_at, status, rows_current, drifted_columns, drift_share, dataset_drift FROM serving.drift ORDER BY id DESC LIMIT 3'
+```
+
+To see it fire, send passengers unlike the training data (for example only first-class women of
+70 with high fares) until there are at least 50 in the window, then run the deployment.
+
 ## Dashboards and rules from other apps
 
 Prometheus selects ServiceMonitors, PodMonitors and PrometheusRules of every namespace; Grafana
