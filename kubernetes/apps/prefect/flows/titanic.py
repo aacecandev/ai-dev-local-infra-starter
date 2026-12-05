@@ -194,4 +194,11 @@ def load_titanic_db() -> dict:
         " already there %(skipped)d",
         done,
     )
+    if done["original"]:
+        # REQ-021: new training data, so retrain (titanic-train trains on titanic.original).
+        from prefect.deployments import run_deployment
+
+        run_deployment(
+            "titanic-train/titanic-train", parameters={"trigger": "new-data"}, timeout=0
+        )
     return done

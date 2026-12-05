@@ -46,4 +46,15 @@ has "$(cat $flows/train.py 2>/dev/null)" "log_to_mlflow\(" "registers with titan
 has "$(cat $flows/train.py 2>/dev/null)" 'CHAMPION = "champion"' "promotes with the alias champion"
 has "$(cat $flows/register.py)" 'name="titanic-train"' "deployment titanic-train registered"
 has "$(cat $flows/titanic.py)" 'run_deployment\(\s*"titanic-train/titanic-train"|titanic-train/titanic-train' "titanic-load-db starts titanic-train when it loaded rows"
+# The shared modules also pass their own tests with the worker's versions (Python 3.11, pandas
+# of flows/uv.lock), not only with JupyterLab's.
+venv="${XDG_CACHE_HOME:-$HOME/.cache}/ai-dev-local-infra-starter/prefect-flows-venv"
+if log="$(cd kubernetes/apps/prefect/flows && PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT="$venv" \
+  mise exec -- uv run -q --frozen python -m pytest -q -rs -p no:cacheprovider ../../titanic-code 2>&1)" &&
+  ! grep -q "skipped" <<<"$log"; then
+  ok "titanic_eda and titanic_model tests pass with the worker's dependencies"
+else
+  no "titanic_eda and titanic_model tests pass with the worker's dependencies"
+  tail -20 <<<"$log"
+fi
 exit $fail

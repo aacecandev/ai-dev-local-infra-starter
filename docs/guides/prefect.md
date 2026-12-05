@@ -10,7 +10,8 @@ the RustFS bucket `datasets` and generate synthetic copies of it with
 | --- | --- |
 | `kubernetes/apps/prefect/server.yaml` | Prefect server (API + UI), basic auth, database `prefect-db` (CloudNativePG) |
 | `kubernetes/apps/prefect/worker.yaml` | Process worker, work pool `local`. Flow runs execute in this pod. An init container installs `flows/requirements.txt` (exported from `flows/uv.lock`, every package hash-pinned, CPU-only torch; about 1.4 GB) into an emptyDir with `pip --require-hashes --no-deps` |
-| `kubernetes/apps/prefect/flows/titanic.py` | Flows `titanic-ingest` and `titanic-synthetic` |
+| `kubernetes/apps/prefect/flows/titanic.py` | Flows `titanic-ingest`, `titanic-synthetic` and `titanic-load-db` |
+| `kubernetes/apps/prefect/flows/train.py` | Flow `titanic-train` (REQ-021); imports `titanic_eda` and `titanic_model` from the shared ConfigMap `titanic-code` (`kubernetes/apps/titanic-code`, mounted at `/opt/titanic`), the same files JupyterLab uses |
 | `kubernetes/apps/prefect/flows/register.py` | Run by the Job `prefect-register`: registers both deployments and runs `titanic-ingest` once |
 | `kubernetes/apps/prefect/tofu/` | Generates `platform/prefect/db` and `platform/prefect/admin` in OpenBao (REQ-010) |
 
@@ -24,7 +25,8 @@ the pod environment.
 | --- | --- | --- |
 | `titanic-ingest/titanic-ingest` | Once after registration; by hand afterwards | Uploads `s3://datasets/titanic/titanic.csv` (891 rows) from a pinned commit of `datasciencedojo/datasets` after checking its SHA-256. If the object already exists it does nothing. Ends with `titanic-load-db` |
 | `titanic-synthetic/titanic-synthetic` | Only by hand (no schedule) | Fits a GaussianCopula on `titanic/titanic.csv` and writes `titanic/synthetic/titanic_synthetic_<UTC timestamp>.csv` (`num_rows`, default 891). `seed`: empty draws a random one, so every run gives new rows; set it to reproduce a run. Logs the seed and the SDV quality score; the seed and the flow run id go in the object metadata (`seed`, `run-id`). Ends with `titanic-load-db`. Fails, writing nothing, if the original is missing |
-| `titanic-load-db/titanic-load-db` | After ingest and synthetic; by hand | Loads the bucket into `datasets-db` ([datasets-db.md](datasets-db.md)): the original when its content changes, each synthetic object once. A run with nothing new changes nothing |
+| `titanic-load-db/titanic-load-db` | After ingest and synthetic; by hand | Loads the bucket into `datasets-db` ([datasets-db.md](datasets-db.md)): the original when its content changes, each synthetic object once. A run with nothing new changes nothing. When the original was (re)loaded it starts `titanic-train` |
+| `titanic-train/titanic-train` | After a load that changed the original; by hand | REQ-021: reads `titanic.original`, cleans it with `titanic_eda.clean()`, trains with `titanic_model.train()` on a fixed stratified split and registers a new version of `titanic-survival` in MLflow as the user `prefect` (experiment `titanic-training`). The new version gets the alias `champion` when there is none or when its ROC AUC on the held-out rows beats the champion's on the same rows ([mlflow.md](mlflow.md#models-and-the-champion-alias)) |
 
 ## Generate synthetic data
 

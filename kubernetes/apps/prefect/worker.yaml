@@ -90,12 +90,17 @@ spec:
         - name: flows
           configMap:
             name: prefect-flows
+        - name: titanic-code
+          configMap:
+            name: titanic-code
       extraVolumeMounts:
         - {name: deps, mountPath: /deps}
         - {name: flows, mountPath: /opt/flows}
+        - {name: titanic-code, mountPath: /opt/titanic, readOnly: true}
       extraEnvVars:
+        # /opt/titanic: titanic_eda and titanic_model, shared with JupyterLab (REQ-021).
         - name: PYTHONPATH
-          value: /deps
+          value: /deps:/opt/titanic
         # S3 keys of the RustFS user prefect, read from OpenBao with hvac at run time (REQ-011
         # criterion 4); in-cluster endpoints, as the tofu modules use.
         - name: S3_CREDENTIALS_PATH
