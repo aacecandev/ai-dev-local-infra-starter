@@ -21,6 +21,7 @@ breaking_re='^[a-z]+(\([^)]*\))?!: '
 feat_re='^feat(\([^)]*\))?: '
 fix_re='^(fix|perf)(\([^)]*\))?: '
 while IFS= read -r -d '' msg; do
+  msg="${msg#"${msg%%[!$'\n']*}"}" # git log puts a newline before every record but the first
   subject="${msg%%$'\n'*}"
   if [[ $subject =~ $breaking_re ]] || grep -qE '^BREAKING[ -]CHANGE: ' <<<"$msg"; then
     bump=3

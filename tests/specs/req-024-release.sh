@@ -35,6 +35,8 @@ eq "$(next "$(repo 'feat: a' 'tag:v1.2.3' $'fix: c\n\nBREAKING CHANGE: gone')")"
 eq "$(next "$(repo 'feat: a' 'tag:v1.2.3' 'docs: b' 'chore(deps): c')")" "" "no releasable commit prints nothing"
 eq "$(next "$(repo 'feat: a' 'tag:v1.2.3' 'tag:v1.4.0' 'fix: b')")" "1.4.1" "starts from the highest tag"
 eq "$(next "$(repo 'feat: a' 'tag:v1.2.3' 'Merge feat into main' 'fixup typo')")" "" "only Conventional Commit types count"
+eq "$(next "$(repo 'feat: a' 'docs: b' 'chore: c')")" "0.1.0" "a releasable commit counts when it is not the newest"
+eq "$(next "$(repo 'chore: init' 'tag:v1.0.0' 'feat!: a' 'fix: b')")" "2.0.0" "an older breaking change still bumps major"
 
 # --- criterion 2: workflow ------------------------------------------------------------------
 wf="$(cat .gitea/workflows/release.yaml)"
