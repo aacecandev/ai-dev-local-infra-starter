@@ -190,3 +190,41 @@ def test_req_012_synthetic_object_carries_seed_and_run_id():
         generate=lambda real, n, seed: (real[synthetic.COLUMNS].head(n), 0.5),
     )
     assert s3.metadata[("datasets", key)] == {"seed": "9", "run-id": "run-1"}
+
+
+@pytest.mark.parametrize(
+    ("done", "joined_exists", "rebuilt", "trained"),
+    [
+        ({"original": 1, "synthetic": 0, "skipped": 0}, True, True, True),
+        ({"original": 0, "synthetic": 2, "skipped": 1}, True, True, True),
+        ({"original": 0, "synthetic": 0, "skipped": 3}, True, False, False),
+        ({"original": 0, "synthetic": 0, "skipped": 3}, False, True, True),
+    ],
+)
+def test_req_028_load_rebuilds_joined_and_retrains_when_it_changed(
+    monkeypatch, done, joined_exists, rebuilt, trained
+):
+    """titanic-load-db: new original or synthetic rows (or no joined yet) -> rebuild + train."""
+    import contextlib
+
+    import prefect.deployments
+
+    calls = []
+    monkeypatch.setattr(titanic, "s3_client", lambda: None)
+    monkeypatch.setattr(titanic, "get_run_logger", lambda: logging.getLogger("test"))
+    monkeypatch.setattr(datasets_db, "connect", lambda: contextlib.nullcontext("conn"))
+    monkeypatch.setattr(datasets_db, "load_bucket", lambda *a: dict(done))
+    monkeypatch.setattr(datasets_db, "joined_exists", lambda conn: joined_exists)
+    monkeypatch.setattr(
+        datasets_db, "rebuild_joined", lambda conn: calls.append("rebuild") or 9
+    )
+    monkeypatch.setattr(
+        prefect.deployments,
+        "run_deployment",
+        lambda name, **kw: calls.append((name, kw["parameters"])),
+    )
+    titanic.load_titanic_db.fn()
+    assert ("rebuild" in calls) == rebuilt
+    assert (
+        ("titanic-train/titanic-train", {"trigger": "new-data"}) in calls
+    ) == trained

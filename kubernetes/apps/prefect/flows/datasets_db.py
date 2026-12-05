@@ -185,6 +185,39 @@ def load_bucket(
     return done
 
 
+JOINED_DDL = f"""
+CREATE TABLE IF NOT EXISTS titanic.joined (
+    source text NOT NULL,{PASSENGER_DDL}
+)
+"""
+
+
+def joined_exists(conn) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('titanic.joined')")
+        return cur.fetchone()[0] is not None
+
+
+def rebuild_joined(conn) -> int:
+    """REQ-028: titanic.joined = every original row plus every synthetic row, in one transaction.
+
+    `source` is `original` or the synthetic object's key. Readers see either the old or the new
+    content, never a half-built table. Returns the row count.
+    """
+    columns = ", ".join(COLUMNS.values())
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(SCHEMA_DDL)
+        cur.execute(JOINED_DDL)
+        cur.execute("TRUNCATE titanic.joined")
+        cur.execute(
+            f"INSERT INTO titanic.joined (source, {columns})"
+            f" SELECT 'original', {columns} FROM titanic.original"
+            f" UNION ALL SELECT source_key, {columns} FROM titanic.synthetic"
+        )
+        cur.execute("SELECT count(*) FROM titanic.joined")
+        return cur.fetchone()[0]
+
+
 def _already_loaded(conn, key) -> bool:
     with conn.cursor() as cur:
         cur.execute("SELECT to_regclass('titanic.loads')")

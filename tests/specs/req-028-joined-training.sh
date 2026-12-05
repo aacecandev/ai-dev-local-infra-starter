@@ -27,4 +27,17 @@ else
   tail -20 <<<"$log"
 fi
 
+# --- criterion 2: titanic.joined -----------------------------------------------------------
+has "$(cat $flows/datasets_db.py)" "def rebuild_joined" "titanic-load-db rebuilds titanic.joined"
+has "$(cat $flows/datasets_db.py)" "UNION ALL SELECT source_key" "original plus synthetic, with their source"
+has "$(cat $flows/titanic.py)" 'done\["original"\] or done\["synthetic"\]' "rebuilt and retrained when new rows arrived"
+if log="$(cd $flows && PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT="$venv" \
+  mise exec -- uv run -q --frozen python -m pytest -q -rs -p no:cacheprovider -k req_028 test_load_db.py test_titanic.py 2>&1)" &&
+  ! grep -q "skipped" <<<"$log"; then
+  ok "joined tests pass against PostgreSQL"
+else
+  no "joined tests pass against PostgreSQL"
+  tail -20 <<<"$log"
+fi
+
 exit "$fail"

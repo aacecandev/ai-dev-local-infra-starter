@@ -179,13 +179,19 @@ def load_titanic_db() -> dict:
         done = datasets_db.load_bucket(
             s3_client(), conn, BUCKET, ORIGINAL_KEY, SYNTHETIC_PREFIX
         )
+        # REQ-028: titanic.joined (what titanic-train trains on) follows every new load.
+        changed = bool(
+            done["original"] or done["synthetic"]
+        ) or not datasets_db.joined_exists(conn)
+        if changed:
+            done["joined"] = datasets_db.rebuild_joined(conn)
     get_run_logger().info(
         "datasets-db: original loaded %(original)d, synthetic loaded %(synthetic)d,"
-        " already there %(skipped)d",
-        done,
+        " already there %(skipped)d, joined rows %(joined)s",
+        {"joined": "unchanged", **done},
     )
-    if done["original"]:
-        # REQ-021: new training data, so retrain (titanic-train trains on titanic.original).
+    if changed:
+        # New training data, so retrain.
         from prefect.deployments import run_deployment
 
         run_deployment(

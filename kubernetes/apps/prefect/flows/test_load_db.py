@@ -91,7 +91,7 @@ def pg():
 def owner(pg):
     with psycopg.connect(pg["owner"], autocommit=True) as conn:
         conn.execute(
-            "DROP TABLE IF EXISTS titanic.synthetic, titanic.original, titanic.loads"
+            "DROP TABLE IF EXISTS titanic.joined, titanic.synthetic, titanic.original, titanic.loads"
         )
         with psycopg.connect(pg["jupyter"], autocommit=True) as jupyter:
             jupyter.execute("DROP TABLE IF EXISTS features.passenger")
@@ -245,3 +245,41 @@ def test_req_004_jupyter_reads_raw_and_owns_features(pg, owner):
         pytest.raises(psycopg.errors.InsufficientPrivilege),
     ):
         app.execute("CREATE TABLE features.y (a int)")
+
+
+def test_req_028_joined_has_original_and_synthetic_with_source(owner):
+    s3 = FakeS3({
+        "titanic/titanic.csv": (ORIGINAL, {}),
+        "titanic/synthetic/a.csv": (SYNTHETIC, {"seed": "42"}),
+    })  # fmt: skip
+    load(s3, owner)
+    assert datasets_db.rebuild_joined(owner) == 6
+    rows = owner.execute(
+        "SELECT source, count(*) FROM titanic.joined GROUP BY source ORDER BY source"
+    ).fetchall()
+    assert rows == [("original", 3), ("titanic/synthetic/a.csv", 3)]
+    cols = [
+        c.name
+        for c in owner.execute("SELECT * FROM titanic.joined LIMIT 0").description
+    ]
+    assert cols[0] == "source" and set(datasets_db.COLUMNS.values()) <= set(cols)
+
+
+def test_req_028_rebuild_replaces_the_previous_content(owner):
+    s3 = FakeS3({"titanic/titanic.csv": (ORIGINAL, {})})
+    load(s3, owner)
+    datasets_db.rebuild_joined(owner)
+    s3.objects["titanic/synthetic/b.csv"] = (SYNTHETIC, {})
+    load(s3, owner)
+    assert datasets_db.rebuild_joined(owner) == 6
+    assert datasets_db.rebuild_joined(owner) == 6  # idempotent: no duplicates
+
+
+def test_req_028_readers_can_select_joined(pg, owner):
+    load(FakeS3({"titanic/titanic.csv": (ORIGINAL, {})}), owner)
+    datasets_db.rebuild_joined(owner)
+    for role in ("reader", "jupyter"):
+        with psycopg.connect(pg[role]) as conn:
+            assert (
+                conn.execute("SELECT count(*) FROM titanic.joined").fetchone()[0] == 3
+            )
