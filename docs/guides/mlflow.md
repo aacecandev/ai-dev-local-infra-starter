@@ -33,12 +33,15 @@ Clients never touch the bucket: MLflow stores and serves the artifacts itself
 
 The Job `mlflow-users` also creates the registered model `titanic-survival` and gives `jupyter`
 and `prefect` EDIT on it (MLflow 3.16 permissions API), so both can add versions and set aliases
-whoever registered first. The notebook adds versions by hand; `titanic-train` (REQ-021) adds one
-after each training and moves the alias **`champion`** to it when there is no champion, when the
-champion was trained on other data (its run's `data_sha256` differs), or when, on the same data,
-its ROC AUC on the same deterministic held-out rows is higher. The flow never loads the champion's
-model to compare (a version registered by another client could carry an unsafe serialization
-format); it reads the metric and the data fingerprint the champion's run recorded. Deleting an
+whoever registered first. The notebook adds versions by hand; `titanic-train` (REQ-021, REQ-028)
+trains on `titanic.joined` (original plus synthetic rows), tests on a fixed 20 % of the **real**
+passengers, adds a version after each training and moves the alias **`champion`** to it when
+there is no champion, when the real test set changed (the original data changed: the champion's
+run has another `test_sha256`, so scores are not comparable), or when its ROC AUC on the same real
+test set is higher. Synthetic rows alone never promote a version that is not better. The flow
+never loads the champion's model to compare (a version registered by another client could carry
+an unsafe serialization format); it reads the metric and the test fingerprint the champion's run
+recorded. Deleting an
 alias needs more than EDIT: do it as `admin`. Serving (next step) loads
 `models:/titanic-survival@champion`. To pin a version by hand, set the alias in the UI (model page
 > version > **Aliases**) as `admin`, `jupyter` or `prefect`.

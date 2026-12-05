@@ -40,4 +40,22 @@ else
   tail -20 <<<"$log"
 fi
 
+# --- criterion 3: real test set, joined training, promotion ---------------------------------
+code=kubernetes/apps/titanic-code
+has "$(cat $code/titanic_model.py)" "def split_joined" "fixed real test split in the shared module"
+has "$(cat $code/titanic_eda.py)" "def clean_joined" "each source cleaned apart"
+has "$(cat $flows/train.py)" "FROM titanic.joined" "titanic-train reads titanic.joined"
+has "$(cat $flows/train.py)" 'champion.get\("test_sha256"\) != test_fingerprint' "promotion compares on the same real test set"
+nb="$(python3 -c "import json,sys;print(''.join(''.join(c['source']) for c in json.load(open(sys.argv[1]))['cells']))" kubernetes/apps/jupyter/notebooks/titanic.ipynb)"
+has "$nb" "FROM titanic.joined" "the notebook trains on titanic.joined"
+has "$nb" "tm.split_joined\(" "the notebook tests on the real passengers only"
+if log="$(cd $flows && PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT="$venv" \
+  mise exec -- uv run -q --frozen python -m pytest -q -rs -p no:cacheprovider -k "req_028" test_train.py ../../titanic-code 2>&1)" &&
+  ! grep -q "skipped" <<<"$log"; then
+  ok "training and shared-module tests pass against a real MLflow"
+else
+  no "training and shared-module tests pass against a real MLflow"
+  tail -20 <<<"$log"
+fi
+
 exit "$fail"

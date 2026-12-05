@@ -39,6 +39,21 @@ def split(
     )
 
 
+def split_joined(
+    frame: pd.DataFrame, test_size: float = 0.2, random_state: int = RANDOM_STATE
+):
+    """REQ-028: test on real passengers only; train on everything else.
+
+    The test set is the same stratified split of the original rows that `split` gives, so it does
+    not move when synthetic rows are added. Training gets the remaining original rows plus every
+    synthetic row. `frame` has a `source` column (`original` or a synthetic batch).
+    """
+    real = frame[frame["source"] == "original"]
+    train_real, test = split(real, test_size=test_size, random_state=random_state)
+    train = pd.concat([train_real, frame[frame["source"] != "original"]])
+    return train, test
+
+
 def build_pipeline(random_state: int = RANDOM_STATE) -> Pipeline:
     """Imputation + one-hot encoding + random forest; handles the NULLs of age and embarked."""
     preprocess = ColumnTransformer(

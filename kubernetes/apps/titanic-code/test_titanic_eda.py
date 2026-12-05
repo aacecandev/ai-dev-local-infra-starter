@@ -110,3 +110,15 @@ def test_req_013_eda_module_has_no_notebook_or_cluster_dependency():
         for alias in node.names
     }  # fmt: skip
     assert imported <= {"__future__", "pandas", "numpy"}, imported
+
+
+def test_req_028_clean_joined_cleans_each_source_apart():
+    """Synthetic batches reuse passenger ids 1..n: cleaned per source, nothing collides."""
+    real = raw().assign(source="original")
+    batch = raw().assign(source="titanic/synthetic/a.csv")
+    clean, report = eda.clean_joined(pd.concat([real, batch], ignore_index=True))
+    alone, _ = eda.clean(raw())
+    assert (clean["source"] == "original").sum() == len(alone)
+    assert (clean["source"] == "titanic/synthetic/a.csv").sum() == len(alone)
+    assert set(report) == {"original", "titanic/synthetic/a.csv"}
+    assert report["original"]["rows_in"] == len(raw())
