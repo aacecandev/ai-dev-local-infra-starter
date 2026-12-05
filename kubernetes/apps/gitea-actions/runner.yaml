@@ -1,0 +1,76 @@
+---
+# REQ-023 / T-062 — gitea-runner 6.x in Kubernetes mode (no Docker). It registers once with the
+# global token (registration kept in /data/.runner on the volume) and then runs every job as a
+# pod in this namespace.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: gitea-runner
+  namespace: gitea-actions
+spec:
+  serviceName: gitea-runner
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitea-runner
+  template:
+    metadata:
+      labels:
+        app: gitea-runner
+    spec:
+      serviceAccountName: gitea-runner
+      terminationGracePeriodSeconds: 3600
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: runner
+          image: docker.gitea.com/runner:6.1.0@sha256:09501115b020db95120141bd79ef51fb310f18ef6190f082f8b48a6170c08a2e
+          env:
+            - name: CONFIG_FILE
+              value: /etc/gitea-runner/config.yaml
+            - name: HOME
+              value: /data
+            - name: GITEA_INSTANCE_URL
+              value: http://gitea-http.gitea.svc:3000
+            - name: GITEA_RUNNER_NAME
+              value: gitea-runner
+            - name: GITEA_RUNNER_REGISTRATION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: gitea-runner-token
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /etc/gitea-runner
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: gitea-runner-config
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: openebs-hostpath
+        resources:
+          requests:
+            storage: 1Gi

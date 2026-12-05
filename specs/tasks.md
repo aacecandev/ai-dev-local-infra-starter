@@ -66,4 +66,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-059 | REQ-021 | Flow `titanic-train` + promotion to `champion`, chained after `titanic-load-db`; tests against PostgreSQL and MLflow; docs | T-058 | done | |
 | T-060 | REQ-021 | Live check on a new cluster | T-059 | done | |
 | T-061 | REQ-022 | Harbor (chart 1.19.4): S3 on RustFS bucket `harbor` (own user and policy), CNPG `harbor-db`, internal Redis, Trivy off, credentials from OpenBao, token certificate from the OpenBao issuer, HTTPRoute `harbor.ai.local.test`, Homepage button; spec test; docs | T-060 | done | |
-
+| T-062 | REQ-023 | Gitea Actions on; global runner token from OpenBao; runner in Kubernetes mode (`kubernetes/apps/gitea-actions`, baseline namespace, pod-only RBAC); spec test; docs | T-061 | done | |
