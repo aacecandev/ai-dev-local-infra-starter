@@ -187,3 +187,10 @@
 **Result:** ✅
 **Spec Updated:** REQ-015, REQ-016, REQ-017
 **Commit:** 97213d0
+
+## 2026-12-05 - REQ-021 Training flow with promotion in MLflow
+**H:** Step 3 of the MLOps path: a Prefect flow that retrains with the notebook's code and registers the model in MLflow with its own user.
+**AI:** Shared `kubernetes/apps/titanic-code` (one copy of the cleaning and training modules for JupyterLab and the worker); MLflow user `prefect` and a shared `titanic-survival` with EDIT for both clients; flow `titanic-train` chained after loads of the original, promoting `@champion` from recorded metrics and a data fingerprint (no model deserialization, per native review). Verified with a real MLflow 3.16 in tests and live.
+**Result:** ✅
+**Spec Updated:** REQ-021
+**Commit:** bbe86d0
