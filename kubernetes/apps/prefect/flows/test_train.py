@@ -62,6 +62,8 @@ def server():
                 break
             except OSError:
                 time.sleep(1)
+        else:
+            pytest.fail(f"MLflow test server {name} did not start")
         yield url
     finally:
         subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
@@ -120,40 +122,52 @@ def champion(client):
     ).version
 
 
-def test_req_021_first_version_becomes_champion(as_prefect):
-    result = train.train_and_promote(raw(), trigger="test")
-    assert result["champion_before"] is None
-    assert result["promoted"] is True
-    assert champion(as_prefect) == result["version"]
-    run = as_prefect.get_run(result["run_id"])
-    assert run.data.params["cleaning"] == "titanic_eda.clean"
-    assert run.data.params["trigger"] == "test"
-    assert as_prefect.get_experiment(run.info.experiment_id).name == train.EXPERIMENT
+@pytest.fixture
+def no_champion(as_prefect, monkeypatch):
+    """Each test starts without a champion (tests do not depend on each other's order).
+
+    Deleting an alias needs more than EDIT (MLflow answers 403 to prefect), so the admin does it.
+    """
+    from mlflow.exceptions import MlflowException
+
+    with monkeypatch.context() as admin:
+        admin.setenv("MLFLOW_TRACKING_USERNAME", "admin")
+        admin.setenv("MLFLOW_TRACKING_PASSWORD", "admin-password-1")
+        try:
+            mlflow.MlflowClient().delete_registered_model_alias(
+                tm.REGISTERED_MODEL, train.CHAMPION
+            )
+        except MlflowException as err:
+            if err.error_code not in train.MISSING_ALIAS:
+                raise
+    return as_prefect
 
 
-def test_req_021_worse_version_keeps_the_champion(as_prefect, monkeypatch):
-    """Same data as the champion, but a trivial classifier (ROC AUC 0.5) is trained."""
+@pytest.fixture
+def dummy_model(monkeypatch):
+    """Make tm.train fit a trivial classifier (ROC AUC 0.5) and log it like the real one."""
     from sklearn.dummy import DummyClassifier
     from sklearn.pipeline import Pipeline
 
-    before = champion(as_prefect)
     real_pipeline = tm.build_pipeline
-    monkeypatch.setattr(
-        tm,
-        "build_pipeline",
-        lambda random_state=tm.RANDOM_STATE: Pipeline(
-            [
-                ("preprocess", real_pipeline(random_state).named_steps["preprocess"]),
-                ("model", DummyClassifier(strategy="most_frequent")),
-            ]
-        ),
-    )
-    monkeypatch.setattr(tm, "log_to_mlflow", _log_any_model)
-    result = train.train_and_promote(raw(), trigger="test")
-    assert result["promoted"] is False
-    assert result["metrics"][train.METRIC] < result["champion_before"]
-    assert champion(as_prefect) == before
-    assert int(result["version"]) == int(before) + 1  # still registered, not promoted
+
+    def use_dummy():
+        monkeypatch.setattr(
+            tm,
+            "build_pipeline",
+            lambda random_state=tm.RANDOM_STATE: Pipeline(
+                [
+                    (
+                        "preprocess",
+                        real_pipeline(random_state).named_steps["preprocess"],
+                    ),
+                    ("model", DummyClassifier(strategy="most_frequent")),
+                ]
+            ),
+        )
+        monkeypatch.setattr(tm, "log_to_mlflow", _log_any_model)
+
+    return use_dummy
 
 
 def _log_any_model(model, metrics, train_frame, params=None, run_name=None, **_):
@@ -174,21 +188,103 @@ def _log_any_model(model, metrics, train_frame, params=None, run_name=None, **_)
     return {"run_id": run.info.run_id, "version": str(info.registered_model_version)}
 
 
-def test_req_021_better_version_takes_the_champion(as_prefect):
-    """Same data as the champion's but a champion trained on noise is beaten."""
-    noisy = train.train_and_promote(raw(signal=False, seed=2), trigger="test")
-    as_prefect.set_registered_model_alias(
-        tm.REGISTERED_MODEL, train.CHAMPION, noisy["version"]
-    )
-    result = train.train_and_promote(raw(seed=3), trigger="test")
+def test_req_021_first_version_becomes_champion(no_champion):
+    result = train.train_and_promote(raw(), trigger="test")
+    assert result["champion_before"] is None
     assert result["promoted"] is True
-    assert result["metrics"][train.METRIC] > result["champion_before"]
-    assert champion(as_prefect) == result["version"]
-
-
-def test_req_021_champion_loads_and_predicts(as_prefect):
+    assert champion(no_champion) == result["version"]
+    run = no_champion.get_run(result["run_id"])
+    assert run.data.params["cleaning"] == "titanic_eda.clean"
+    assert run.data.params["trigger"] == "test"
+    assert run.data.params["data_sha256"] == train.data_fingerprint(raw())
+    assert no_champion.get_experiment(run.info.experiment_id).name == train.EXPERIMENT
     model = mlflow.sklearn.load_model(f"models:/{tm.REGISTERED_MODEL}@{train.CHAMPION}")
     assert len(model.predict(raw(10, seed=4)[tm.FEATURES])) == 10
+
+
+def test_req_021_worse_version_on_the_same_data_keeps_the_champion(
+    no_champion, dummy_model
+):
+    first = train.train_and_promote(raw(), trigger="test")
+    dummy_model()
+    result = train.train_and_promote(raw(), trigger="test")
+    assert result["promoted"] is False
+    assert result["metrics"][train.METRIC] < result["champion_before"][train.METRIC]
+    assert champion(no_champion) == first["version"]
+    assert (
+        int(result["version"]) == int(first["version"]) + 1
+    )  # registered, not promoted
+
+
+def test_req_021_better_version_on_the_same_data_takes_the_champion(
+    no_champion, dummy_model, monkeypatch
+):
+    real_build, real_log = tm.build_pipeline, tm.log_to_mlflow
+    dummy_model()  # the champion is a trivial classifier
+    weak = train.train_and_promote(raw(), trigger="test")
+    monkeypatch.setattr(tm, "build_pipeline", real_build)  # back to the real pipeline
+    monkeypatch.setattr(tm, "log_to_mlflow", real_log)
+    assert champion(no_champion) == weak["version"]
+    result = train.train_and_promote(raw(), trigger="test")
+    assert result["promoted"] is True
+    assert result["metrics"][train.METRIC] > result["champion_before"][train.METRIC]
+    assert champion(no_champion) == result["version"]
+
+
+def test_req_021_new_data_takes_the_champion(no_champion, dummy_model):
+    """The champion learned from other data: the new version wins even with a lower score."""
+    train.train_and_promote(raw(seed=5), trigger="test")
+    dummy_model()
+    result = train.train_and_promote(raw(seed=6), trigger="test")
+    assert result["champion_before"]["data_sha256"] != train.data_fingerprint(
+        raw(seed=6)
+    )
+    assert result["promoted"] is True
+    assert champion(no_champion) == result["version"]
+
+
+def test_req_021_a_server_error_fails_instead_of_promoting():
+    from mlflow.exceptions import MlflowException
+
+    class Client:
+        def get_model_version_by_alias(self, name, alias):
+            raise MlflowException("boom", error_code="INTERNAL_ERROR")
+
+    with pytest.raises(MlflowException, match="boom"):
+        train.current_champion(Client(), tm.REGISTERED_MODEL)
+
+
+@pytest.mark.parametrize(
+    ("champion_info", "score", "expected"),
+    [
+        (None, 0.5, True),
+        ({"roc_auc": 0.8, "data_sha256": "same"}, 0.9, True),
+        ({"roc_auc": 0.8, "data_sha256": "same"}, 0.8, False),
+        ({"roc_auc": 0.8, "data_sha256": "same"}, 0.7, False),
+        ({"roc_auc": 0.8, "data_sha256": "older"}, 0.7, True),
+        ({"roc_auc": None, "data_sha256": "same"}, 0.7, True),
+    ],
+)
+def test_req_021_should_promote(champion_info, score, expected):
+    assert train.should_promote(champion_info, {"roc_auc": score}, "same") is expected
+
+
+def test_req_021_flow_wires_login_data_and_training(monkeypatch):
+    calls = []
+    monkeypatch.setattr(train, "mlflow_login", lambda: calls.append("login"))
+    monkeypatch.setattr(train, "read_original", lambda: calls.append("read") or "frame")
+    monkeypatch.setattr(
+        train, "get_run_logger", lambda: __import__("logging").getLogger("t")
+    )
+
+    def fake_train(raw, trigger, run_id):
+        calls.append(("train", raw, trigger))
+        return {"version": "3", "metrics": {"roc_auc": 0.9}, "champion_before": None,
+                "promoted": True, "run_id": "r"}  # fmt: skip
+
+    monkeypatch.setattr(train, "train_and_promote", fake_train)
+    assert train.train_titanic.fn(trigger="new-data")["version"] == "3"
+    assert calls == ["login", "read", ("train", "frame", "new-data")]
 
 
 def test_req_021_load_starts_training_only_when_the_original_changed(monkeypatch):

@@ -4,7 +4,13 @@ Spec: specs/requirements.md#REQ-021. Uses the notebook's own modules, unchanged
 (`titanic_eda`, `titanic_model`, mounted from the shared ConfigMap titanic-code): reads
 `titanic.original` from datasets-db, cleans it, trains on a fixed stratified split, logs and
 registers a new version of `titanic-survival` as the MLflow user `prefect`, and moves the alias
-`champion` to it when it beats the current champion on the same held-out rows.
+`champion` to it when it beats the current champion.
+
+Promotion never loads the champion's model: a version can be registered by another client
+(`jupyter` has EDIT too) with any serialization format, and loading it would run its code here.
+It compares what the champion's run recorded instead: when the training data is the same
+(`data_sha256`), the new version must have a higher ROC AUC on the same deterministic held-out
+rows; when the data changed, the new version wins (it learned from the current data).
 """
 
 from __future__ import annotations
@@ -16,6 +22,8 @@ from prefect import flow, get_run_logger, runtime
 CHAMPION = "champion"
 EXPERIMENT = "titanic-training"
 METRIC = "roc_auc"
+# MLflow error codes for "this model has no such alias".
+MISSING_ALIAS = {"RESOURCE_DOES_NOT_EXIST", "INVALID_PARAMETER_VALUE"}
 
 
 def read_original():
@@ -45,19 +53,43 @@ def mlflow_login() -> None:
     os.environ["MLFLOW_TRACKING_PASSWORD"] = user["password"]
 
 
-def champion_score(client, test, model_name: str) -> float | None:
-    """The current champion's METRIC on `test`, or None when there is no champion yet."""
-    import mlflow
+def data_fingerprint(raw) -> str:
+    """SHA-256 of the training data as read (rows in passenger order)."""
+    import hashlib
+
+    ordered = raw.sort_values("passenger_id").reset_index(drop=True)
+    return hashlib.sha256(ordered.to_csv(index=False).encode()).hexdigest()
+
+
+def current_champion(client, model_name: str) -> dict | None:
+    """What the champion's run recorded, or None when there is no champion yet.
+
+    Only a missing alias means "no champion"; any other MLflow error fails the run, so a
+    transient error never promotes without a comparison.
+    """
     from mlflow.exceptions import MlflowException
 
-    import titanic_model as tm
-
     try:
-        client.get_model_version_by_alias(model_name, CHAMPION)
-    except MlflowException:
-        return None
-    champion = mlflow.sklearn.load_model(f"models:/{model_name}@{CHAMPION}")
-    return tm.evaluate(champion, test)[METRIC]
+        version = client.get_model_version_by_alias(model_name, CHAMPION)
+    except MlflowException as err:
+        if err.error_code in MISSING_ALIAS:
+            return None
+        raise
+    run = client.get_run(version.run_id)
+    return {
+        "version": version.version,
+        METRIC: run.data.metrics.get(METRIC),
+        "data_sha256": run.data.params.get("data_sha256"),
+    }
+
+
+def should_promote(champion: dict | None, metrics: dict, fingerprint: str) -> bool:
+    """Promote when there is no champion, the data changed, or the new score is higher."""
+    if champion is None or champion.get(METRIC) is None:
+        return True
+    if champion.get("data_sha256") != fingerprint:
+        return True
+    return metrics[METRIC] > champion[METRIC]
 
 
 def train_and_promote(raw, trigger: str = "manual", run_id: str | None = None) -> dict:
@@ -71,9 +103,10 @@ def train_and_promote(raw, trigger: str = "manual", run_id: str | None = None) -
     train, test = tm.split(real)
     model, metrics = tm.train(train, test)
 
+    fingerprint = data_fingerprint(raw)
     mlflow.set_experiment(EXPERIMENT)
     client = mlflow.MlflowClient()
-    previous = champion_score(client, test, tm.REGISTERED_MODEL)
+    previous = current_champion(client, tm.REGISTERED_MODEL)
     logged = tm.log_to_mlflow(
         model,
         metrics,
@@ -84,11 +117,12 @@ def train_and_promote(raw, trigger: str = "manual", run_id: str | None = None) -
             "rows_in": report["rows_in"],
             "rows_out": report["rows_out"],
             "trigger": trigger,
+            "data_sha256": fingerprint,
             **({"prefect_flow_run": run_id} if run_id else {}),
         },
         run_name=f"titanic-train-{trigger}",
     )
-    promoted = previous is None or metrics[METRIC] > previous
+    promoted = should_promote(previous, metrics, fingerprint)
     if promoted:
         client.set_registered_model_alias(
             tm.REGISTERED_MODEL, CHAMPION, logged["version"]
@@ -114,7 +148,7 @@ def train_titanic(trigger: str = "manual") -> dict:
         result["version"],
         METRIC,
         result["metrics"][METRIC],
-        "none" if before is None else f"{before:.3f}",
+        "none" if before is None else f"v{before['version']} {before[METRIC]}",
         f"promoted to @{CHAMPION}" if result["promoted"] else f"@{CHAMPION} unchanged",
     )
     return result
