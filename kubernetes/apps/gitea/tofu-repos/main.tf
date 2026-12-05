@@ -68,6 +68,14 @@ resource "gitea_repository_collaborator" "jupyter" {
   permission = "write"
 }
 
+# REQ-030 / T-082: dispatching a workflow needs write access to the repository.
+resource "gitea_repository_collaborator" "release_bot" {
+  owner      = gitea_org.mlops.name
+  repo       = gitea_repository.titanic.name
+  username   = "release-bot"
+  permission = "write"
+}
+
 # A protected branch rejects force pushes and deletion; enable_push keeps normal pushes for
 # everyone with write access (JupyterLab pushes to main directly).
 resource "gitea_repository_branch_protection" "main" {

@@ -227,6 +227,8 @@ flowchart LR
 | `platform/gitea/db` (`username`, `password`) | `gitea` | CNPG `bootstrap.initdb.secret` and Gitea (`gitea-db-credentials`) |
 | `platform/gitea/jupyter-user` (`username`, `password`) | `gitea-users` (`apps/gitea/tofu-users`) | `gitea-token` |
 | `platform/gitea/jupyter` (`username`, `token`) | `gitea-token` (`apps/gitea/tofu-token`) | JupyterLab (`jupyter-git`) |
+| `platform/gitea/release-bot-user` (`username`, `password`) | `gitea-users` | `gitea-token` |
+| `platform/gitea/release-bot` (`username`, `token`) | `gitea-token` | Job `serving-image-bootstrap` (`gitea-release-bot`, REQ-030): dispatches the release workflow of `mlops/titanic` |
 | `platform/tofu/state` (`passphrase`) | self-init, from `.secrets/tofu-state-passphrase.sops` | ESO only (`flux-system/tofu-state-encryption`) |
 | `platform/rustfs/admin` (`accesskey`, `secretkey`) | `rustfs` (`platform-config/rustfs/tofu`) | RustFS Tenant (`rustfs-admin`) |
 | `platform/jupyter/token` (`token`) | `jupyter` (`apps/jupyter/tofu`) | JupyterLab (`jupyter-token`) |
