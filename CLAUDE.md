@@ -20,10 +20,8 @@ specs/
 ├── mvp-summary.md                  # MVP vs Advanced feature separation
 ├── testing-requirements.md         # Test coverage requirements
 ├── performance-benchmarks.md       # Performance targets and metrics
-├── user-testing-strategy.md        # User validation approach
 ├── system-monitoring.md            # Operational monitoring strategy
 ├── hooks.md                        # Development lifecycle automation
-├── agents.md                       # Multi-agent orchestration
 ├── context.md                      # Data classification and context management
 └── github-actions-requirements.md  # CI/CD automation specs
 ```
@@ -80,14 +78,15 @@ requirement_structure:
 ## 📁 Directory Structure
 ```
 project/
-├── src/                 # Source code
-├── tests/               # unit/, integration/, e2e/, specs/ (spec compliance)
+├── iac/                 # OpenTofu (libvirt VM, Talos, Cilium, Flux)
+├── kubernetes/          # Flux layers (GitOps manifests)
+├── images/              # Container images and their code
+├── tests/               # specs/ (spec compliance)
 ├── specs/               # SPECIFICATIONS (CRITICAL)
 ├── docs/                # api/, architecture/, guides/
 ├── .claude/             # commands/, hooks/, knowledge/
 ├── scripts/             # run.sh automation entry point
-├── ci/                  # CI/CD configuration
-├── config/              # Application configuration
+├── .github/workflows/   # CI/CD configuration
 └── AI_INTERACTIONS.md   # AI development log
 ```
 

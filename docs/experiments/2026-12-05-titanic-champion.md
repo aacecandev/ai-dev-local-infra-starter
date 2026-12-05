@@ -128,4 +128,4 @@ changes the fingerprint) or the model must improve (for example a better pipelin
 
 - Specs: REQ-011 (Prefect), REQ-012 (datasets-db), REQ-013 (notebook), REQ-014 (MLflow), REQ-021 (training flow) in `specs/requirements.md`
 - Guides: [prefect.md](../guides/prefect.md), [mlflow.md](../guides/mlflow.md), [datasets-db.md](../guides/datasets-db.md)
-- Feature log: `specs/features/training-flow.md` (L7)
+- Feature log: `specs/features/req21-training-flow.md` (L7)

@@ -8,7 +8,7 @@ Specs are the primary source of truth. Read in this order:
 4. [mvp-summary.md](mvp-summary.md) — MVP vs Advanced scope
 5. [features/](features/) — one document per feature: the user's requests quoted (`S#`), its tasks, and a log of decisions, evidence and live checks (`L#`)
 
-Supporting specs: [testing-requirements.md](testing-requirements.md), [performance-benchmarks.md](performance-benchmarks.md), [user-testing-strategy.md](user-testing-strategy.md), [system-monitoring.md](system-monitoring.md), [hooks.md](hooks.md), [agents.md](agents.md), [context.md](context.md), [github-actions-requirements.md](github-actions-requirements.md).
+Supporting specs: [testing-requirements.md](testing-requirements.md), [performance-benchmarks.md](performance-benchmarks.md), [system-monitoring.md](system-monitoring.md), [hooks.md](hooks.md), [context.md](context.md), [github-actions-requirements.md](github-actions-requirements.md).
 
 ## Workflow
 1. Add/modify a requirement in requirements.md (EARS, with brackets).
