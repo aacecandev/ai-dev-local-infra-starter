@@ -111,7 +111,11 @@ def run(http, cfg, sleep=time.sleep, log=print):
             else:
                 log(f"no tag after {dispatches} release runs: check the runs in Gitea")
                 return 1
-        except (OSError, RuntimeError) as e:  # Gitea or Harbor not answering yet
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+        ) as e:  # not answering yet, or not JSON
             log(f"retrying: {e}")
         sleep(cfg["poll_seconds"])
 
