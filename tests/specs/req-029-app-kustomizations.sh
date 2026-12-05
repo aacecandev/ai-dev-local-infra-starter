@@ -41,11 +41,31 @@ if [[ $n -eq ${#apps[@]} ]]; then ok "$n Kustomizations for ${#apps[@]} applicat
 
 # Dependencies required by the specification (criterion 2).
 for spec in "gitea-actions:gitea" "harbor:gitea" "jupyter:gitea" "prefect:datasets-db mlflow" \
-            "titanic-code:jupyter prefect" "serving:datasets-db harbor mlflow gitea-actions"; do
+            "serving:datasets-db harbor mlflow gitea-actions"; do
   a="${spec%%:*}"
   for dep in ${spec#*:}; do
     if grep -qw "$dep" <<<"$(deps "$a")"; then ok "$a dependsOn $dep"; else no "$a dependsOn $dep"; fi
   done
+done
+
+# No deadlock: an application whose pods mount a ConfigMap of another application cannot be a
+# dependency of that application (its pods would wait for a ConfigMap that is only applied once
+# they are Ready). titanic-code feeds jupyter and prefect.
+for a in "${apps[@]}"; do
+  mapfile -t cms < <(mise exec -- kubectl kustomize "kubernetes/apps/$a" 2>/dev/null |
+    awk 'BEGIN{RS="---"} index($0, "\nkind: ConfigMap\n") {if (match($0, /\n  name: [a-z0-9-]+/)) print substr($0, RSTART + 9, RLENGTH - 9)}' | sort -u)
+  for b in $(deps "$a"); do
+    [[ $b == platform-config ]] && continue
+    rendered="$(mise exec -- kubectl kustomize "kubernetes/apps/$b" 2>/dev/null)"
+    for cm in "${cms[@]}"; do
+      if awk -v n="name: $cm" '/configMap:/{f=1;next} f{ if (index($0, n)) hit=1; f=0 } END{exit !hit}' <<<"$rendered"; then
+        no "$a dependsOn $b, but $b mounts ConfigMap $cm of $a (deadlock)"
+      fi
+    done
+  done
+done
+for b in jupyter prefect; do
+  if grep -qw "$b" <<<"$(deps titanic-code)"; then no "titanic-code must not depend on $b"; else ok "titanic-code does not wait for $b"; fi
 done
 
 # The single apps layer is gone.
