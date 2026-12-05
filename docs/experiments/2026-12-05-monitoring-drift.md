@@ -91,6 +91,6 @@ traffic distributed like the reference, not a few repeated rows.
 ## Related
 
 - Specs: REQ-026 (monitoring), REQ-027 (prediction log and drift) in `specs/requirements.md`
-- Feature log: `odd/tasks/monitoring.md` (L8-L12)
+- Feature log: `specs/features/monitoring.md` (L8-L12)
 - Earlier reports: [2026-12-05-titanic-champion.md](2026-12-05-titanic-champion.md),
   [2026-12-05-serving-champion-switch.md](2026-12-05-serving-champion-switch.md)

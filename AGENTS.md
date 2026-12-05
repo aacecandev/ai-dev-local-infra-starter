@@ -13,3 +13,10 @@ development standards.
   description, to the right group of `kubernetes/apps/homepage/config/services.yaml` (REQ-018).
   Renaming or removing the route updates or removes the button. `tests/specs/req-018-homepage.sh`
   fails until the buttons and the routes match.
+
+## Feature documents
+
+Feature documents (requests quoted in English, tasks, log of decisions and evidence) live in
+`specs/features/<feature>.md`, next to the requirements they implement; there is no `odd/`
+directory. Every task row in `specs/tasks.md` links its feature document in the Feature column.
+
