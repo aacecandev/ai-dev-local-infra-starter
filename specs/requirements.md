@@ -256,7 +256,7 @@ All requirements use EARS syntax with brackets. Template:
   1. `titanic_eda.py` and `titanic_model.py` exist once (`kubernetes/apps/titanic-code/`) and reach both JupyterLab and the Prefect worker unchanged.
   2. Deployment `titanic-train`: reads `titanic.original`, cleans with `titanic_eda.clean()`, trains on a fixed stratified split with `titanic_model.train()`, logs and registers a new version with `titanic_model.log_to_mlflow()`.
   3. `titanic-load-db` runs `titanic-train` when it loaded new rows; `titanic-train` also runs by hand.
-  4. The new version gets the alias `champion` when there is none or when its ROC AUC on the held-out real rows is higher than the champion's on the same rows; otherwise the alias stays.
+  4. The new version gets the alias `champion` when there is none, when the champion was trained on other data (`data_sha256` of its run), or when its ROC AUC on the same deterministic held-out rows is higher; otherwise the alias stays. The flow never loads the champion's model (it reads the metric and fingerprint its run recorded), and an MLflow error other than a missing alias fails the run instead of promoting. (updated 2026-12-05, native review)
   5. MLflow user `prefect` (credentials `platform/mlflow/prefect`, read by policy `prefect`); the registered model `titanic-survival` exists and both `jupyter` and `prefect` can add versions to it.
 - **Priority:** ADVANCED
 - **Depends on:** REQ-012, REQ-013, REQ-014
