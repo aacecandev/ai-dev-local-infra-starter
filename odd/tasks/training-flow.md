@@ -15,8 +15,8 @@ Branch `feature/REQ-021-training-flow`; delivery `ask-on-risk`; runner `./script
 | ID | Specs | Task | Route | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
 | T-057 | S1 | Move `titanic_eda.py` / `titanic_model.py` (and their tests) to `kubernetes/apps/titanic-code/`, one ConfigMap per namespace (jupyter, prefect); JupyterLab seeds them from there | inline | done | see L3 |
-| T-058 | S5 | MLflow user `prefect`, registered model `titanic-survival` with EDIT for `jupyter` and `prefect` (users Job), OpenBao policy and worker settings | inline | in progress | |
-| T-059 | S2, S3, S4 | Flow `titanic-train` (deployment, chained after a load with new rows), promotion to `champion`; tests against PostgreSQL and MLflow | inline | pending | |
+| T-058 | S5 | MLflow user `prefect`, registered model `titanic-survival` with EDIT for `jupyter` and `prefect` (users Job), OpenBao policy and worker settings | inline | done | see L4 |
+| T-059 | S2, S3, S4 | Flow `titanic-train` (deployment, chained after a load with new rows), promotion to `champion`; tests against PostgreSQL and MLflow | inline | in progress | |
 | T-060 | S1-S5 | Live check on a new cluster | inline | pending | |
 
 ## Log
@@ -24,3 +24,4 @@ Branch `feature/REQ-021-training-flow`; delivery `ask-on-risk`; runner `./script
 - **L1** (2026-12-05, translated) "where do we continue?" → proposal for step 3 (MLflow user `prefect`, read access to the database, flow `titanic-train` reusing the notebook modules, manual and automatic trigger, promotion to `champion`) → "yes".
 - **L2** Kustomize does not load files outside a kustomization directory, so the Prefect kustomization cannot read `kubernetes/apps/jupyter/notebooks/*.py`; the modules move to a shared kustomization that generates a ConfigMap per namespace.
 - **L3** T-057: modules and their tests moved (git mv) to `kubernetes/apps/titanic-code/` (ConfigMap `titanic-code` in `jupyter` and `prefect`, fixed name). The first seed command used `${f##*/}`, which the apps layer's Flux postBuild substitution would have emptied; `req-003-jupyter.sh` caught it and the command now uses `$(basename $f)`. The rendered command, run twice in ubuntu:24.04, copies the three files once and keeps an edited file.
+- **L4** T-058: MLflow 3.16 moved the auth permission API to `/api/3.0/mlflow/users/permissions/{get,grant,revoke}` (`resource_type=registered_model`); `grant` refuses an existing permission (RESOURCE_ALREADY_EXISTS), so `ensure_users.py` reads it first, keeps EDIT/MANAGE and replaces weaker ones. Against a real MLflow 3.16.0: model created, EDIT granted to `jupyter` and `prefect`; both create versions and set the `champion` alias, a user without the grant is rejected; second run "kept"; a permission lowered to READ is raised back ("updated"). 10 unit tests. Spec test `req-021-training-flow.sh` written for T-057..T-059: the T-059 checks stay red until the flow lands.

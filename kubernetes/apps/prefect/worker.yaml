@@ -117,3 +117,9 @@ spec:
           value: datasets
         - name: DATASETS_DB_CREDENTIALS_PATH
           value: platform/datasets-db/owner
+        # REQ-021: MLflow as the user prefect (in-cluster Service, listed in MLflow's allowed
+        # hosts); the password is read from OpenBao at run time.
+        - name: MLFLOW_TRACKING_URI
+          value: http://mlflow.mlflow.svc
+        - name: MLFLOW_CREDENTIALS_PATH
+          value: platform/mlflow/prefect

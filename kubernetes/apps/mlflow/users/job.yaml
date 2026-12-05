@@ -31,7 +31,12 @@ spec:
             - name: MLFLOW_URL
               value: http://mlflow.mlflow.svc
             - name: MLFLOW_USERS
-              value: jupyter
+              value: jupyter prefect
+            # REQ-021: the shared registered model; both clients can add versions and aliases.
+            - name: MLFLOW_MODELS
+              value: titanic-survival
+            - name: MLFLOW_MODEL_EDITORS
+              value: jupyter prefect
             - name: MLFLOW_ADMIN_USERNAME
               valueFrom: {secretKeyRef: {name: mlflow-admin, key: username}}
             - name: MLFLOW_ADMIN_PASSWORD
@@ -40,6 +45,10 @@ spec:
               valueFrom: {secretKeyRef: {name: mlflow-jupyter, key: username}}
             - name: JUPYTER_PASSWORD
               valueFrom: {secretKeyRef: {name: mlflow-jupyter, key: password}}
+            - name: PREFECT_USERNAME
+              valueFrom: {secretKeyRef: {name: mlflow-prefect, key: username}}
+            - name: PREFECT_PASSWORD
+              valueFrom: {secretKeyRef: {name: mlflow-prefect, key: password}}
           volumeMounts:
             - {name: scripts, mountPath: /scripts, readOnly: true}
           securityContext:
