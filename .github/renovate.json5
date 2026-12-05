@@ -1,0 +1,29 @@
+{
+  // Renovate configuration (docs/guides/renovate.md). Run by .github/workflows/renovate.yaml.
+  // Presets in .renovate/ (inspired by github.com/Mafyuh/iac): commit messages, labels, groups.
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests",
+    ":dependencyDashboard",
+    "local>aacecandev/ai-dev-local-infra-starter//.renovate/semantic.json5",
+    "local>aacecandev/ai-dev-local-infra-starter//.renovate/labels.json5",
+    "local>aacecandev/ai-dev-local-infra-starter//.renovate/groups.json5",
+    "local>aacecandev/ai-dev-local-infra-starter//.renovate/customManagers.json5",
+  ],
+  timezone: "Europe/Madrid",
+  // Small project, one reviewer: no throttling, but nothing merges without a human (no CI runs
+  // the cluster tests on PRs).
+  prHourlyLimit: 0,
+  prConcurrentLimit: 10,
+  automerge: false,
+  // Weekly lock file refresh (uv.lock is excluded below, see ignorePaths).
+  lockFileMaintenance: { enabled: true, schedule: ["before 6am on monday"] },
+  "pre-commit": { enabled: true },
+  flux: { managerFilePatterns: ["/^kubernetes/.+\\.ya?ml$/"] },
+  kubernetes: { managerFilePatterns: ["/^kubernetes/.+\\.ya?ml$/"] },
+  // The Prefect worker installs flows/requirements.txt, exported from flows/uv.lock with hashes;
+  // Renovate cannot re-export it, so those pins are updated by hand (docs/guides/prefect.md).
+  ignorePaths: ["kubernetes/apps/prefect/flows/**"],
+}

@@ -1,0 +1,52 @@
+{
+  // Versions that must move together, in one PR.
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "Flux Operator: the operator (iac/flux.tf) and the Web UI chart (flux-web) share a version",
+      groupName: "Flux Operator",
+      matchPackageNames: ["/flux-operator/"],
+    },
+    {
+      description: "Flux: the CLI in mise.toml and the distribution (2.10.x in iac/flux.tf)",
+      groupName: "Flux",
+      matchPackageNames: ["flux2", "fluxcd/flux2"],
+    },
+    {
+      description: "Talos: talosctl and the cluster version",
+      groupName: "Talos",
+      matchPackageNames: ["talosctl", "siderolabs/talos"],
+    },
+    {
+      description: "Kubernetes: kubectl and the cluster version",
+      groupName: "Kubernetes",
+      matchPackageNames: ["kubectl", "kubernetes/kubernetes"],
+    },
+    {
+      description: "Cilium and the Gateway API CRDs it targets",
+      groupName: "Cilium",
+      matchPackageNames: ["cilium", "kubernetes-sigs/gateway-api"],
+    },
+    {
+      description: "Prefect: server and worker charts and images (the flows pin prefect in flows/pyproject.toml by hand)",
+      groupName: "Prefect",
+      matchPackageNames: ["/prefect/"],
+    },
+    {
+      description: "MLflow: chart and server image (the Job and the HelmRelease share the digest)",
+      groupName: "MLflow",
+      matchPackageNames: ["/mlflow/"],
+    },
+    {
+      description: "OpenTofu and the providers of every module",
+      groupName: "OpenTofu providers",
+      matchManagers: ["terraform"],
+      matchDepTypes: ["provider", "required_provider"],
+    },
+    {
+      description: "GitHub Actions",
+      groupName: "GitHub Actions",
+      matchManagers: ["github-actions"],
+    },
+  ],
+}

@@ -47,6 +47,7 @@ mise trust && mise install
 mise run pre-commit:install   # git hooks: gitleaks, ruff, shellcheck, yamllint, tofu fmt, renovate config validator
 mise run secrets:init    # project age key + local CA, see docs/guides/secrets.md
 mise run bao:secrets     # pick an app secret in OpenBao with fzf and print it (docs/guides/openbao.md)
+# Dependency updates: Renovate in GitHub Actions (docs/guides/renovate.md)
 mise run ca:trust        # trust the local CA on the host (sudo)
 ./scripts/run.sh setup   # install dependencies for detected stacks
 ./scripts/run.sh test    # run all tests

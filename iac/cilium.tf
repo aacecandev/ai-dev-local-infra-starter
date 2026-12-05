@@ -3,7 +3,9 @@
 # (talos.tf). No Helm release: change the version or values here and apply.
 # The LB IPAM pool and L2 announcement policy need Cilium's CRDs, so Flux adds them later.
 locals {
-  cilium_version      = "1.20.5"
+  # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io
+  cilium_version = "1.20.5"
+  # renovate: datasource=github-releases depName=kubernetes-sigs/gateway-api
   gateway_api_version = "v1.6.3" # the Gateway API release Cilium 1.20 targets
 }
 

@@ -1,0 +1,35 @@
+{
+  // Versions Renovate cannot find by itself: each one has a `# renovate:` comment above it.
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  customManagers: [
+    {
+      customType: "regex",
+      description: "Versions in iac/*.tf (Talos, Kubernetes, Flux Operator, Cilium, Gateway API)",
+      managerFilePatterns: ["/^iac/.+\\.tf$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?\\n[^\\n]*?=\\s*\"(?<currentValue>[^\"]+)\"",
+      ],
+    },
+    {
+      customType: "regex",
+      description: "Container images held as Terraform variable defaults (JupyterLab images)",
+      managerFilePatterns: ["/^iac/variables\\.tf$/"],
+      matchStrings: [
+        "# renovate: image\\n[^\\n]*?default\\s*=\\s*\"(?<depName>[^\":]+):(?<currentValue>[^\"@]+)\"",
+      ],
+      datasourceTemplate: "docker",
+      versioningTemplate: "loose",
+    },
+    {
+      customType: "regex",
+      description: "Chart values that hold an image tag or digest (prefectTag, MLflow digest); the default replacement updates the tag and the digest in place",
+      managerFilePatterns: ["/^kubernetes/.+\\.ya?ml$/"],
+      matchStrings: [
+        "# renovate: datasource=docker depName=(?<depName>\\S+)\\n\\s*prefectTag:\\s*(?<currentValue>\\S+)",
+        "# renovate: datasource=docker depName=(?<depName>\\S+) tag=(?<currentValue>\\S+)\\n\\s*digest:\\s*(?<currentDigest>sha256:[a-f0-9]+)",
+      ],
+      datasourceTemplate: "docker",
+      autoReplaceStringTemplate: "{{#if currentDigest}}# renovate: datasource=docker depName={{depName}} tag={{newValue}}\n      digest: {{newDigest}}{{else}}# renovate: datasource=docker depName={{depName}}\n        prefectTag: {{newValue}}{{/if}}",
+    },
+  ],
+}

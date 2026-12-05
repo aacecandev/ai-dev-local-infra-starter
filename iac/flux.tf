@@ -3,6 +3,7 @@
 # operator installs Flux and keeps it synced with kubernetes/flux/cluster.
 # The repository is public, so the GitRepository needs no credentials.
 locals {
+  # renovate: datasource=github-releases depName=controlplaneio-fluxcd/flux-operator
   flux_operator_version = "v0.64.0"
 
   flux_instance = {
