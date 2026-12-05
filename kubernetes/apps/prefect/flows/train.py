@@ -1,16 +1,18 @@
-"""REQ-021 — titanic-train: retrain the Titanic model and promote it in MLflow.
+"""REQ-021, REQ-028 — titanic-train: retrain the Titanic model and promote it in MLflow.
 
-Spec: specs/requirements.md#REQ-021. Uses the notebook's own modules, unchanged
+Spec: specs/requirements.md#REQ-021, #REQ-028. Uses the notebook's own modules, unchanged
 (`titanic_eda`, `titanic_model`, mounted from the shared ConfigMap titanic-code): reads
-`titanic.original` from datasets-db, cleans it, trains on a fixed stratified split, logs and
-registers a new version of `titanic-survival` as the MLflow user `prefect`, and moves the alias
-`champion` to it when it beats the current champion.
+`titanic.joined` (original plus synthetic rows) from datasets-db, cleans each source, tests on a
+fixed 20 % of the real passengers and trains on everything else, logs and registers a new
+version of `titanic-survival` as the MLflow user `prefect`, and moves the alias `champion` to it
+when it predicts the real test passengers better than the current champion.
 
 Promotion never loads the champion's model: a version can be registered by another client
 (`jupyter` has EDIT too) with any serialization format, and loading it would run its code here.
-It compares what the champion's run recorded instead: when the training data is the same
-(`data_sha256`), the new version must have a higher ROC AUC on the same deterministic held-out
-rows; when the data changed, the new version wins (it learned from the current data).
+It compares what the champion's run recorded instead: when the real test set is the same
+(`test_sha256`), the new version must have a higher ROC AUC on it, whatever synthetic rows were
+added; when the real data changed (another test set, scores not comparable), the new version
+wins.
 """
 
 from __future__ import annotations
@@ -26,14 +28,14 @@ METRIC = "roc_auc"
 MISSING_ALIAS = {"RESOURCE_DOES_NOT_EXIST", "INVALID_PARAMETER_VALUE"}
 
 
-def read_original():
-    """titanic.original from datasets-db (owner credentials from OpenBao, as titanic-load-db)."""
+def read_joined():
+    """titanic.joined from datasets-db (owner credentials from OpenBao, as titanic-load-db)."""
     import pandas as pd
 
     import datasets_db
 
     with datasets_db.connect() as conn, conn.cursor() as cur:
-        cur.execute("SELECT * FROM titanic.original ORDER BY passenger_id")
+        cur.execute("SELECT * FROM titanic.joined ORDER BY source, passenger_id")
         return pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description])
 
 
@@ -53,11 +55,12 @@ def mlflow_login() -> None:
     os.environ["MLFLOW_TRACKING_PASSWORD"] = user["password"]
 
 
-def data_fingerprint(raw) -> str:
-    """SHA-256 of the training data as read (rows in passenger order)."""
+def data_fingerprint(frame) -> str:
+    """SHA-256 of rows as read, in a stable order (source, then passenger)."""
     import hashlib
 
-    ordered = raw.sort_values("passenger_id").reset_index(drop=True)
+    keys = [c for c in ("source", "passenger_id") if c in frame.columns]
+    ordered = frame.sort_values(keys).reset_index(drop=True)
     return hashlib.sha256(ordered.to_csv(index=False).encode()).hexdigest()
 
 
@@ -80,49 +83,60 @@ def current_champion(client, model_name: str) -> dict | None:
         "version": version.version,
         METRIC: run.data.metrics.get(METRIC),
         "data_sha256": run.data.params.get("data_sha256"),
+        "test_sha256": run.data.params.get("test_sha256"),
     }
 
 
-def should_promote(champion: dict | None, metrics: dict, fingerprint: str) -> bool:
-    """Promote when there is no champion, the data changed, or the new score is higher."""
+def should_promote(champion: dict | None, metrics: dict, test_fingerprint: str) -> bool:
+    """REQ-028: promote when there is no champion, when the real test set changed (the original
+    data changed, so scores are not comparable), or when the new score on the same real test
+    set is higher. Synthetic rows alone never promote a version that is not better."""
     if champion is None or champion.get(METRIC) is None:
         return True
-    if champion.get("data_sha256") != fingerprint:
+    if champion.get("test_sha256") != test_fingerprint:
         return True
     return metrics[METRIC] > champion[METRIC]
 
 
-def train_and_promote(raw, trigger: str = "manual", run_id: str | None = None) -> dict:
+def train_and_promote(
+    joined, trigger: str = "manual", run_id: str | None = None
+) -> dict:
     """Clean, train, register and promote; returns what happened (for logs and tests)."""
     import mlflow
 
     import titanic_eda as eda
     import titanic_model as tm
 
-    real, report = eda.clean(raw)
-    train, test = tm.split(real)
-    model, metrics = tm.train(train, test)
+    clean, reports = eda.clean_joined(joined)
+    train, test = tm.split_joined(clean)
+    model = tm.build_pipeline().fit(train[tm.FEATURES], train[tm.TARGET])
+    metrics = tm.evaluate(model, test)
 
-    fingerprint = data_fingerprint(raw)
+    fingerprint = data_fingerprint(joined)
+    test_fingerprint = data_fingerprint(test)
     mlflow.set_experiment(EXPERIMENT)
     client = mlflow.MlflowClient()
     previous = current_champion(client, tm.REGISTERED_MODEL)
+    original = reports.get("original", {})
     logged = tm.log_to_mlflow(
         model,
         metrics,
         train,
         params={
-            "data": "titanic.original",
-            "cleaning": "titanic_eda.clean",
-            "rows_in": report["rows_in"],
-            "rows_out": report["rows_out"],
+            "data": "titanic.joined",
+            "cleaning": "titanic_eda.clean_joined",
+            "rows_in": original.get("rows_in"),
+            "rows_out": original.get("rows_out"),
+            "synthetic_rows": int((train["source"] != "original").sum()),
+            "test_rows": len(test),
             "trigger": trigger,
             "data_sha256": fingerprint,
+            "test_sha256": test_fingerprint,
             **({"prefect_flow_run": run_id} if run_id else {}),
         },
         run_name=f"titanic-train-{trigger}",
     )
-    promoted = should_promote(previous, metrics, fingerprint)
+    promoted = should_promote(previous, metrics, test_fingerprint)
     if promoted:
         client.set_registered_model_alias(
             tm.REGISTERED_MODEL, CHAMPION, logged["version"]
@@ -131,6 +145,7 @@ def train_and_promote(raw, trigger: str = "manual", run_id: str | None = None) -
         "version": logged["version"],
         "run_id": logged["run_id"],
         "metrics": metrics,
+        "test_sha256": test_fingerprint,
         "champion_before": previous,
         "promoted": promoted,
     }
@@ -138,10 +153,10 @@ def train_and_promote(raw, trigger: str = "manual", run_id: str | None = None) -
 
 @flow(name="titanic-train")
 def train_titanic(trigger: str = "manual") -> dict:
-    """Retrain on titanic.original and promote the new version when it beats the champion."""
+    """Retrain on titanic.joined and promote the new version when it predicts real passengers better."""
     log = get_run_logger()
     mlflow_login()
-    result = train_and_promote(read_original(), trigger, str(runtime.flow_run.id))
+    result = train_and_promote(read_joined(), trigger, str(runtime.flow_run.id))
     before = result["champion_before"]
     log.info(
         "titanic-survival v%s: %s %.3f (champion before: %s) -> %s",

@@ -116,6 +116,14 @@ def raw(rows: int = 600, seed: int = 0, signal: bool = True) -> pd.DataFrame:
     })  # fmt: skip
 
 
+def joined(real=None, synthetic=None) -> pd.DataFrame:
+    """titanic.joined-shaped rows: the original plus an optional synthetic batch."""
+    parts = [(raw() if real is None else real).assign(source="original")]
+    if synthetic is not None:
+        parts.append(synthetic.assign(source="titanic/synthetic/a.csv"))
+    return pd.concat(parts, ignore_index=True)
+
+
 def champion(client):
     return client.get_model_version_by_alias(
         tm.REGISTERED_MODEL, train.CHAMPION
@@ -189,14 +197,16 @@ def _log_any_model(model, metrics, train_frame, params=None, run_name=None, **_)
 
 
 def test_req_021_first_version_becomes_champion(no_champion):
-    result = train.train_and_promote(raw(), trigger="test")
+    result = train.train_and_promote(joined(), trigger="test")
     assert result["champion_before"] is None
     assert result["promoted"] is True
     assert champion(no_champion) == result["version"]
     run = no_champion.get_run(result["run_id"])
-    assert run.data.params["cleaning"] == "titanic_eda.clean"
+    assert run.data.params["cleaning"] == "titanic_eda.clean_joined"
     assert run.data.params["trigger"] == "test"
-    assert run.data.params["data_sha256"] == train.data_fingerprint(raw())
+    assert run.data.params["data_sha256"] == train.data_fingerprint(joined())
+    assert run.data.params["test_sha256"] == result["test_sha256"]
+    assert run.data.params["data"] == "titanic.joined"
     assert no_champion.get_experiment(run.info.experiment_id).name == train.EXPERIMENT
     model = mlflow.sklearn.load_model(f"models:/{tm.REGISTERED_MODEL}@{train.CHAMPION}")
     assert len(model.predict(raw(10, seed=4)[tm.FEATURES])) == 10
@@ -205,9 +215,9 @@ def test_req_021_first_version_becomes_champion(no_champion):
 def test_req_021_worse_version_on_the_same_data_keeps_the_champion(
     no_champion, dummy_model
 ):
-    first = train.train_and_promote(raw(), trigger="test")
+    first = train.train_and_promote(joined(), trigger="test")
     dummy_model()
-    result = train.train_and_promote(raw(), trigger="test")
+    result = train.train_and_promote(joined(), trigger="test")
     assert result["promoted"] is False
     assert result["metrics"][train.METRIC] < result["champion_before"][train.METRIC]
     assert champion(no_champion) == first["version"]
@@ -221,26 +231,42 @@ def test_req_021_better_version_on_the_same_data_takes_the_champion(
 ):
     real_build, real_log = tm.build_pipeline, tm.log_to_mlflow
     dummy_model()  # the champion is a trivial classifier
-    weak = train.train_and_promote(raw(), trigger="test")
+    weak = train.train_and_promote(joined(), trigger="test")
     monkeypatch.setattr(tm, "build_pipeline", real_build)  # back to the real pipeline
     monkeypatch.setattr(tm, "log_to_mlflow", real_log)
     assert champion(no_champion) == weak["version"]
-    result = train.train_and_promote(raw(), trigger="test")
+    result = train.train_and_promote(joined(), trigger="test")
     assert result["promoted"] is True
     assert result["metrics"][train.METRIC] > result["champion_before"][train.METRIC]
     assert champion(no_champion) == result["version"]
 
 
-def test_req_021_new_data_takes_the_champion(no_champion, dummy_model):
-    """The champion learned from other data: the new version wins even with a lower score."""
-    train.train_and_promote(raw(seed=5), trigger="test")
+def test_req_028_new_real_data_takes_the_champion(no_champion, dummy_model):
+    """The original rows changed, so the test set changed: scores are not comparable."""
+    train.train_and_promote(joined(raw(seed=5)), trigger="test")
     dummy_model()
-    result = train.train_and_promote(raw(seed=6), trigger="test")
-    assert result["champion_before"]["data_sha256"] != train.data_fingerprint(
-        raw(seed=6)
-    )
+    result = train.train_and_promote(joined(raw(seed=6)), trigger="test")
+    assert result["champion_before"]["test_sha256"] != result["test_sha256"]
     assert result["promoted"] is True
     assert champion(no_champion) == result["version"]
+
+
+def test_req_028_synthetic_rows_promote_only_when_they_improve(no_champion):
+    """Same real test set: noisy synthetic rows (random labels) must not take the champion."""
+    first = train.train_and_promote(joined(), trigger="test")
+    noise = raw(600, seed=9, signal=False)
+    result = train.train_and_promote(joined(synthetic=noise), trigger="test")
+    assert result["test_sha256"] == first["test_sha256"]
+    assert result["champion_before"]["data_sha256"] != train.data_fingerprint(
+        joined(synthetic=noise)
+    )
+    assert result["promoted"] is (
+        result["metrics"][train.METRIC] > first["metrics"][train.METRIC]
+    )
+    assert result["promoted"] is False
+    assert champion(no_champion) == first["version"]
+    run = no_champion.get_run(result["run_id"])
+    assert run.data.params["synthetic_rows"] == "600"
 
 
 def test_req_021_a_server_error_fails_instead_of_promoting():
@@ -258,21 +284,26 @@ def test_req_021_a_server_error_fails_instead_of_promoting():
     ("champion_info", "score", "expected"),
     [
         (None, 0.5, True),
-        ({"roc_auc": 0.8, "data_sha256": "same"}, 0.9, True),
-        ({"roc_auc": 0.8, "data_sha256": "same"}, 0.8, False),
-        ({"roc_auc": 0.8, "data_sha256": "same"}, 0.7, False),
-        ({"roc_auc": 0.8, "data_sha256": "older"}, 0.7, True),
-        ({"roc_auc": None, "data_sha256": "same"}, 0.7, True),
+        ({"roc_auc": 0.8, "test_sha256": "same"}, 0.9, True),
+        ({"roc_auc": 0.8, "test_sha256": "same"}, 0.8, False),
+        ({"roc_auc": 0.8, "test_sha256": "same"}, 0.7, False),
+        ({"roc_auc": 0.8, "test_sha256": "older"}, 0.7, True),
+        (
+            {"roc_auc": 0.8, "test_sha256": None},
+            0.7,
+            True,
+        ),  # champion from before REQ-028
+        ({"roc_auc": None, "test_sha256": "same"}, 0.7, True),
     ],
 )
-def test_req_021_should_promote(champion_info, score, expected):
+def test_req_028_should_promote(champion_info, score, expected):
     assert train.should_promote(champion_info, {"roc_auc": score}, "same") is expected
 
 
 def test_req_021_flow_wires_login_data_and_training(monkeypatch):
     calls = []
     monkeypatch.setattr(train, "mlflow_login", lambda: calls.append("login"))
-    monkeypatch.setattr(train, "read_original", lambda: calls.append("read") or "frame")
+    monkeypatch.setattr(train, "read_joined", lambda: calls.append("read") or "frame")
     monkeypatch.setattr(
         train, "get_run_logger", lambda: __import__("logging").getLogger("t")
     )

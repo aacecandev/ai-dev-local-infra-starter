@@ -256,7 +256,7 @@ All requirements use EARS syntax with brackets. Template:
   1. `titanic_eda.py` and `titanic_model.py` exist once (`kubernetes/apps/titanic-code/`) and reach both JupyterLab and the Prefect worker unchanged.
   2. Deployment `titanic-train`: reads `titanic.original`, cleans with `titanic_eda.clean()`, trains on a fixed stratified split with `titanic_model.train()`, logs and registers a new version with `titanic_model.log_to_mlflow()`.
   3. `titanic-load-db` runs `titanic-train` when it loaded new rows; `titanic-train` also runs by hand.
-  4. The new version gets the alias `champion` when there is none, when the champion was trained on other data (`data_sha256` of its run), or when its ROC AUC on the same deterministic held-out rows is higher; otherwise the alias stays. The flow never loads the champion's model (it reads the metric and fingerprint its run recorded), and an MLflow error other than a missing alias fails the run instead of promoting. (updated 2026-12-05, native review)
+  4. Superseded by REQ-028 criterion 3 (2026-12-05): the training reads `titanic.joined`, tests on a fixed set of real passengers and promotes only when there is no champion, when that real test set changed, or when the ROC AUC on it is higher. Still true: the flow never loads the champion's model (it reads the metric and fingerprint its run recorded), and an MLflow error other than a missing alias fails the run instead of promoting.
   5. MLflow user `prefect` (credentials `platform/mlflow/prefect`, read by policy `prefect`); the registered model `titanic-survival` exists and both `jupyter` and `prefect` can add versions to it.
 - **Priority:** ADVANCED
 - **Depends on:** REQ-012, REQ-013, REQ-014
@@ -347,7 +347,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Acceptance Criteria:**
   1. Synthetic passengers come from TVAE fitted on the cleaned features (`titanic_eda.clean()`, the 7 features and `survived`, explicit types); the choice is backed by a comparison report (`docs/experiments/2026-12-05-synthesizers.md`).
   2. `titanic-load-db` rebuilds `titanic.joined` (original rows plus every synthetic row, column `source`) on every load and starts `titanic-train` when it changed.
-  3. `titanic-train` and the notebook hold out a fixed 20 % of `titanic.original` as the test set and train on `titanic.joined` minus those rows; the new version gets `champion` only when there is none or its ROC AUC on that real test set is higher (the data fingerprint alone no longer promotes). Replaces REQ-021 criterion 4.
+  3. `titanic-train` and the notebook hold out a fixed 20 % of `titanic.original` as the test set and train on `titanic.joined` minus those rows; the new version gets `champion` when there is none, when that real test set changed (the original data changed, scores not comparable), or when its ROC AUC on the real test set is higher; synthetic rows alone never promote a version that is not better. Replaces REQ-021 criterion 4.
   4. `mise run titanic:synthetic [rows] [seed]` starts the synthetic generation (which loads the database and retrains).
 - **Priority:** ADVANCED
 - **Depends on:** REQ-011, REQ-012, REQ-013, REQ-021

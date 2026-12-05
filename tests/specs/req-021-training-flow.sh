@@ -41,7 +41,7 @@ hasnt "$wrk" "MLFLOW_TRACKING_PASSWORD" "no MLflow password in the worker enviro
 flows=kubernetes/apps/prefect/flows
 has "$wrk" "name: titanic-code$" "worker mounts the shared code"
 has "$(cat $flows/train.py 2>/dev/null)" '@flow\(name="titanic-train"\)' "flow titanic-train"
-has "$(cat $flows/train.py 2>/dev/null)" "titanic_eda.clean\(|eda.clean\(" "cleans with titanic_eda"
+has "$(cat $flows/train.py 2>/dev/null)" "titanic_eda.clean(_joined)?\(|eda.clean(_joined)?\(" "cleans with titanic_eda (per source since REQ-028)"
 has "$(cat $flows/train.py 2>/dev/null)" "log_to_mlflow\(" "registers with titanic_model.log_to_mlflow"
 has "$(cat $flows/train.py 2>/dev/null)" 'CHAMPION = "champion"' "promotes with the alias champion"
 has "$(cat $flows/register.py)" 'name="titanic-train"' "deployment titanic-train registered"

@@ -183,3 +183,38 @@ def test_req_014_mlflow_rejects_unauthenticated_clients(mlflow_server, monkeypat
         mlflow.exceptions.MlflowException, match="401|Unauthorized|credentials"
     ):
         mlflow.set_experiment("titanic-anonymous")
+
+
+def joined(real_rows: int = 400, synthetic_rows: int = 300) -> pd.DataFrame:
+    real = frame(real_rows, seed=0).assign(source="original")
+    synthetic = frame(synthetic_rows, seed=1).assign(source="titanic/synthetic/a.csv")
+    return pd.concat([real, synthetic], ignore_index=True)
+
+
+def test_req_028_test_rows_are_real_and_fixed():
+    data = joined()
+    _, test = tm.split_joined(data)
+    assert set(test["source"]) == {"original"}
+    _, expected = tm.split(data[data["source"] == "original"])
+    assert sorted(test["passenger_id"]) == sorted(expected["passenger_id"])
+    # More synthetic rows do not move the test set.
+    _, again = tm.split_joined(joined(synthetic_rows=900))
+    assert sorted(again["passenger_id"]) == sorted(test["passenger_id"])
+
+
+def test_req_028_train_is_joined_minus_the_test_rows():
+    data = joined()
+    train, test = tm.split_joined(data)
+    real = data[data["source"] == "original"]
+    train_real = train[train["source"] == "original"]
+    assert len(train_real) + len(test) == len(real)
+    assert not set(train_real["passenger_id"]) & set(test["passenger_id"])
+    assert (train["source"] != "original").sum() == (data["source"] != "original").sum()
+
+
+def test_req_028_real_only_joined_matches_the_old_split():
+    data = frame().assign(source="original")
+    train, test = tm.split_joined(data)
+    old_train, old_test = tm.split(data)
+    assert sorted(test["passenger_id"]) == sorted(old_test["passenger_id"])
+    assert sorted(train["passenger_id"]) == sorted(old_train["passenger_id"])

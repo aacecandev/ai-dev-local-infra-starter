@@ -87,3 +87,17 @@ def clean(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     data = data.reset_index(drop=True)
     report["rows_out"] = len(data)
     return data, report
+
+
+def clean_joined(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """REQ-028: clean `titanic.joined` one `source` at a time.
+
+    Each synthetic batch numbers its passengers 1..n, like the original: cleaning the sources
+    together would drop them as duplicate passenger ids. Returns the cleaned rows, `source`
+    kept, and one cleaning report per source.
+    """
+    parts, reports = [], {}
+    for source, rows in frame.groupby("source", sort=True):
+        clean_rows, reports[source] = clean(rows.drop(columns="source"))
+        parts.append(clean_rows.assign(source=source))
+    return pd.concat(parts, ignore_index=True), reports
