@@ -106,9 +106,9 @@ joblib==1.6.0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     --hash=sha256:2ccc96785b12046c08fd6d55839c12857831b54a3c1673ffadd2f04bfc4eda03 \
     --hash=sha256:3dbbf9f6e4b592a2357b854608e980fe6390d131d7a82f011a377ef2ebef7aba
     # via scikit-learn
-mlflow-skinny==3.16.0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
-    --hash=sha256:f02330c33f231fc19312bc35c64206e1504a63838fbabdac4b1882d6416bd2b8 \
-    --hash=sha256:ff4e676eb469d769efc27036f9cb804e0709c125a2645a3902743d917b3771ae
+mlflow-skinny==3.18.0; platform_machine == 'x86_64' and sys_platform == 'linux' \
+    --hash=sha256:2653292a390d399ee2dd49e81380a89b16265a05747eb5ea0e6c1b7987e398dd \
+    --hash=sha256:93715e152061e0ecabcc9aa70330b296141a806de9da6b2c29cff8703b00608f
     # via titanic-serving
 narwhals==2.30.0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     --hash=sha256:b46b33de7b34d75af41bfcb1e1c4cebf9f0426e2c5d1a72a88e57adae9ffefba \
