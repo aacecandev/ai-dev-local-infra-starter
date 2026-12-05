@@ -29,6 +29,12 @@ run "control_plane_config_without_gpu" {
     error_message = "no GPU label without GPU"
   }
 
+  # REQ-025 / T-066: containerd pulls from harbor.ai.local.test, signed by the local CA.
+  assert {
+    condition     = yamldecode(local.trusted_roots_patch).kind == "TrustedRootsConfig" && yamldecode(local.trusted_roots_patch).certificates == file("tests/fixtures/.secrets/ca.crt") && contains(data.talos_machine_configuration.this.config_patches, local.trusted_roots_patch)
+    error_message = "nodes must trust the local CA (TrustedRootsConfig)"
+  }
+
   assert {
     condition     = data.talos_machine_configuration.this.cluster_endpoint == "https://192.168.200.10:6443"
     error_message = "cluster endpoint must be the node IP"
@@ -69,8 +75,8 @@ run "control_plane_config_without_gpu" {
     error_message = "v1alpha1 cluster fields conflict with the Talos 1.14 documents"
   }
   assert {
-    condition     = length(data.talos_machine_configuration.this.config_patches) == 4
-    error_message = "only base, proxy, install and manifests patches without GPU"
+    condition     = length(data.talos_machine_configuration.this.config_patches) == 5
+    error_message = "only base, proxy, trusted roots, install and manifests patches without GPU"
   }
   assert {
     condition     = local_sensitive_file.kubeconfig.file_permission == "0600" && local_sensitive_file.talosconfig.file_permission == "0600"
@@ -90,7 +96,7 @@ run "gpu_loads_nvidia_modules" {
   }
 
   assert {
-    condition     = length(data.talos_machine_configuration.this.config_patches) == 5
+    condition     = length(data.talos_machine_configuration.this.config_patches) == 6
     error_message = "GPU adds a machine config patch"
   }
   assert {
