@@ -1,0 +1,63 @@
+---
+# REQ-029 — One Flux Kustomization per application under kubernetes/apps, instead of a single
+# apps layer: an unhealthy application no longer hides the state of the others, and the order
+# between applications is declared here. Why and the dependency graph:
+# docs/architecture/flux-layers.md.
+#
+# Adding an application: list its directory in kubernetes/apps/kustomization.yaml and add an
+# input here with the applications it needs (OpenBao paths another application writes, a
+# namespace it writes into, a service it calls at start). Every application waits for
+# platform-config.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: apps
+  namespace: flux-system
+spec:
+  inputs:
+    - name: gitea
+      dependsOn: []
+    - name: jupyter
+      dependsOn: [gitea]
+    - name: prefect
+      dependsOn: [datasets-db, mlflow]
+    - name: datasets-db
+      dependsOn: []
+    - name: mlflow
+      dependsOn: []
+    - name: homepage
+      dependsOn: []
+    - name: titanic-code
+      dependsOn: [jupyter, prefect]
+    - name: harbor
+      dependsOn: [gitea]
+    - name: gitea-actions
+      dependsOn: [gitea]
+    - name: serving
+      dependsOn: [datasets-db, mlflow, harbor]
+  resourcesTemplate: |
+    apiVersion: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    metadata:
+      name: << inputs.name >>
+      namespace: flux-system
+    spec:
+      dependsOn:
+        - name: platform-config
+        <<- range $dep := inputs.dependsOn >>
+        - name: << $dep >>
+        <<- end >>
+      interval: 30m
+      retryInterval: 1m
+      timeout: 10m
+      path: ./kubernetes/apps/<< inputs.name >>
+      prune: true
+      wait: true
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+      # Jupyter's runtime class and GPU request; OpenTofu writes it per GPU mode (iac/flux.tf, T-026).
+      postBuild:
+        substituteFrom:
+          - kind: ConfigMap
+            name: gpu-settings

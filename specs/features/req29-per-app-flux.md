@@ -13,10 +13,11 @@ Branch `feature/REQ-029-per-app-flux`; delivery `ask-on-risk`; runner `./scripts
 | ID | Specs | Task | Route | Status | Commit |
 |----|-------|------|-------|--------|--------|
 | T-080a | S1 | `docs/architecture/flux-layers.md` | inline | done | c93cd0c |
-| T-080 | S2, S3 | ResourceSet `apps`; tests; doc update | inline | in progress | |
+| T-080 | S2, S3 | ResourceSet `apps`; tests; doc update | inline | done | see L4 |
 
 ## Log
 
 - **L1** (translated) "yes, do 1, using ResourceSet. But first document (in English) in docs/architecture/ why it is structured this way and the dependencies of the Flux repository" (followed by the three points quoted in S1).
 - **L2** Dependency map (OpenBao paths written and read per application, namespaces per rendered application): `gitea-actions` reads `platform/gitea/runner-token`; `harbor` OpenTofu depends on `gitea-repos`; `jupyter` reads `platform/gitea/jupyter`; `titanic-code` writes ConfigMaps into `jupyter` and `prefect`; `serving` reads `platform/datasets-db/serving`, `platform/mlflow/serving`, `platform/harbor/pull-robot`; `prefect` flows call `datasets-db` and `mlflow`.
 - **L3** Migration risk on a running cluster: deleting the `apps` Kustomization with `prune: true` garbage-collects every application object (databases and volumes included). The `apps` Kustomization gets `deletionPolicy: Orphan` in a first commit that must be reconciled before the commit that removes it; the generated Kustomizations then adopt the orphaned objects. A new cluster is not affected.
+- **L4** T-080: `tests/specs/req-029-app-kustomizations.sh` RED (missing ResourceSet, `apps` still in the layers), then GREEN; mutation check (serving without `harbor`) fails as expected. `./scripts/run.sh test`: 931 ok, 0 FAIL. `validate.sh`: 153 valid, 0 invalid. Not yet checked on a live cluster.
