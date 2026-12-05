@@ -12,3 +12,4 @@ resources:
   - titanic-code
   - harbor
   - gitea-actions
+  - serving

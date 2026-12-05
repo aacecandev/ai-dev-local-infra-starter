@@ -104,3 +104,41 @@ resource "gitea_org_actions_secret" "harbor_password" {
   secret_name  = "HARBOR_PASSWORD"
   secret_value = random_password.robot.result
 }
+
+# REQ-025 / T-068 — robot the cluster pulls with (the inference API's pods and Flux's tag
+# lookup): pull only, in project mlops. Its secret is ephemeral: write-only into Harbor and
+# OpenBao, never in this state.
+ephemeral "random_password" "pull" {
+  length      = 40
+  special     = false
+  min_upper   = 1
+  min_lower   = 1
+  min_numeric = 1
+}
+
+resource "harbor_robot_account" "pull" {
+  name              = "cluster-pull"
+  description       = "Cluster image pulls (REQ-025)"
+  level             = "project"
+  secret_wo         = ephemeral.random_password.pull.result
+  secret_wo_version = 1
+  permissions {
+    kind      = "project"
+    namespace = harbor_project.mlops.name
+    # Pull also covers the registry's tag list (/v2/<repo>/tags/list) that Flux reads.
+    access {
+      action   = "pull"
+      resource = "repository"
+    }
+  }
+}
+
+resource "vault_kv_secret_v2" "pull_robot" {
+  mount = "secret"
+  name  = "platform/harbor/pull-robot"
+  data_json_wo = jsonencode({
+    username = harbor_robot_account.pull.full_name
+    password = ephemeral.random_password.pull.result
+  })
+  data_json_wo_version = 1
+}

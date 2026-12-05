@@ -30,8 +30,9 @@ spec:
           env:
             - name: MLFLOW_URL
               value: http://mlflow.mlflow.svc
+            # REQ-025: serving only reads (MLflow's default permission is READ), no grant.
             - name: MLFLOW_USERS
-              value: jupyter prefect
+              value: jupyter prefect serving
             # REQ-021: the shared registered model; both clients can add versions and aliases.
             - name: MLFLOW_MODELS
               value: titanic-survival
@@ -49,6 +50,10 @@ spec:
               valueFrom: {secretKeyRef: {name: mlflow-prefect, key: username}}
             - name: PREFECT_PASSWORD
               valueFrom: {secretKeyRef: {name: mlflow-prefect, key: password}}
+            - name: SERVING_USERNAME
+              valueFrom: {secretKeyRef: {name: mlflow-serving, key: username}}
+            - name: SERVING_PASSWORD
+              valueFrom: {secretKeyRef: {name: mlflow-serving, key: password}}
           volumeMounts:
             - {name: scripts, mountPath: /scripts, readOnly: true}
           securityContext:
