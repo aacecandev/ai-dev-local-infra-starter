@@ -79,7 +79,7 @@ Dependencies between applications (the others depend only on `platform-config`):
 | `harbor` | `gitea` | CI robot and Gitea secrets for the release pipeline |
 | `jupyter` | `gitea` | Jupyter's Gitea user and token |
 | `prefect` | `datasets-db`, `mlflow` | The flows load the database and log to MLflow |
-| `titanic-code` | `jupyter`, `prefect` | Its ConfigMaps go into those namespaces |
+| `titanic-code` | — | Its ConfigMaps go into the `jupyter` and `prefect` namespaces, whose pods mount them: depending on those applications would deadlock (they wait for the ConfigMaps). Until the namespaces exist the apply fails and retries every minute |
 | `serving` | `datasets-db`, `mlflow`, `harbor`, `gitea-actions` | Insert-only database role, MLflow user, image pull robot; the runner builds its first image (REQ-030, health check timeout 30m) |
 
 `kubernetes/apps/kustomization.yaml` still lists every application. Flux does not reconcile it;

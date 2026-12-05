@@ -27,8 +27,10 @@ spec:
       dependsOn: []
     - name: homepage
       dependsOn: []
+    # No dependsOn on jupyter or prefect: their pods mount these ConfigMaps, so waiting for them
+    # to be Ready is a deadlock. Until their namespaces exist the apply fails and retries (1m).
     - name: titanic-code
-      dependsOn: [jupyter, prefect]
+      dependsOn: []
     - name: harbor
       dependsOn: [gitea]
     - name: gitea-actions

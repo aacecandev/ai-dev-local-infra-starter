@@ -360,7 +360,7 @@ All requirements use EARS syntax with brackets. Template:
 - **Rationale:** With a single `apps` Kustomization, one unhealthy application keeps the whole layer not Ready and hides the state of the others, and the order between applications is not declared anywhere.
 - **Acceptance Criteria:**
   1. A ResourceSet `apps` in `flux-system` has one input per directory listed in `kubernetes/apps/kustomization.yaml`, and generates for each a Kustomization with the same name, path `./kubernetes/apps/<name>`, `wait: true`, `prune: true`, `dependsOn` `platform-config` plus the input's dependencies, and `substituteFrom` the `gpu-settings` ConfigMap.
-  2. Dependencies follow what each application consumes: `gitea-actions`, `harbor` and `jupyter` on `gitea`; `prefect` on `datasets-db` and `mlflow`; `titanic-code` on `jupyter` and `prefect`; `serving` on `datasets-db`, `mlflow`, `harbor` and `gitea-actions` (REQ-030). Every dependency names another input.
+  2. Dependencies follow what each application consumes: `gitea-actions`, `harbor` and `jupyter` on `gitea`; `prefect` on `datasets-db` and `mlflow`; `titanic-code` on none (jupyter and prefect mount its ConfigMaps, so waiting for them would deadlock); `serving` on `datasets-db`, `mlflow`, `harbor` and `gitea-actions` (REQ-030). Every dependency names another input.
   3. `layers.yaml` no longer declares the `apps` Kustomization; `kubernetes/apps/kustomization.yaml` stays as the list of applications used by the spec tests.
   4. The rationale and the dependency graph are documented in `docs/architecture/flux-layers.md`.
 - **Priority:** ADVANCED
