@@ -36,5 +36,6 @@ while IFS=: read -r file line _; do
   next="$(sed -n "$((line + 1))p" "$file")"
   has "$next" '(= *"[^"]+"|prefectTag: \S+|digest: sha256:[0-9a-f]+)' "$file:$line marks a readable version"
 done < <(grep -rn "# renovate:" iac kubernetes --include='*.tf' --include='*.yaml')
+has "$(cat .renovate/customManagers.json5)" 'runtime-default-image-ack' "custom manager keeps the RustFS image ack annotation in step with the image"
 has "$(cat .pre-commit-config.yaml)" '\.renovate/\.\+\\\.json5' "pre-commit validates the presets"
 exit $fail
