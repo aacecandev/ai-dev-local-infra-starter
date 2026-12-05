@@ -1,9 +1,11 @@
-"""REQ-014 / T-046 — create or update MLflow basic-auth users through the MLflow API.
+"""REQ-014 / T-046, REQ-021 / T-058 — MLflow users and shared registered models, through the API.
 
-Run by the Job mlflow-users as the MLflow admin. Each user comes from an environment pair
-<NAME>_USERNAME / <NAME>_PASSWORD (read from OpenBao-fed Secrets), listed in MLFLOW_USERS.
-Idempotent: an existing user only gets its password set again, so a second run changes nothing.
-Standard library only (no extra dependency in the MLflow image).
+Run by the Job mlflow-users as the MLflow admin:
+- each user in MLFLOW_USERS comes from an environment pair <NAME>_USERNAME / <NAME>_PASSWORD
+  (OpenBao-fed Secrets); an existing user only gets its password set again;
+- each registered model in MLFLOW_MODELS is created if missing, and every user in
+  MLFLOW_MODEL_EDITORS gets EDIT on it (add versions, set aliases), whoever created it.
+Idempotent: a second run changes nothing. Standard library only (runs in the MLflow image).
 """
 
 from __future__ import annotations
@@ -88,6 +90,53 @@ def ensure_user(base: str, admin: tuple[str, str], username: str, password: str)
     return "created"
 
 
+def ensure_model(base: str, admin: tuple[str, str], name: str) -> str:
+    """Create the registered model unless it exists. Returns 'created' or 'exists'."""
+    query = urllib.parse.quote(name, safe="")
+    status, _ = request(
+        base, admin, "GET", f"/api/2.0/mlflow/registered-models/get?name={query}"
+    )
+    if status == 200:
+        return "exists"
+    status, body = request(
+        base, admin, "POST", "/api/2.0/mlflow/registered-models/create", {"name": name}
+    )
+    if status != 200:
+        raise RuntimeError(f"create model {name}: {status} {body}")
+    return "created"
+
+
+def grant_edit(base: str, admin: tuple[str, str], model: str, username: str) -> str:
+    """Make sure `username` can edit the registered model. Returns 'granted', 'updated' or 'kept'.
+
+    The grant API refuses an existing permission (RESOURCE_ALREADY_EXISTS), so the current one is
+    read first; EDIT or MANAGE is kept, anything weaker is replaced with EDIT.
+    """
+    resource = {"resource_type": "registered_model", "resource_id": model}
+    query = urllib.parse.urlencode({"username": username, **resource})
+    status, body = request(
+        base, admin, "GET", f"/api/3.0/mlflow/users/permissions/get?{query}"
+    )
+    if status != 200:
+        raise RuntimeError(f"get permission of {username} on {model}: {status} {body}")
+    current = body.get("permission") if isinstance(body, dict) else None
+    if current in ("EDIT", "MANAGE"):
+        return "kept"
+    path = "/api/3.0/mlflow/users/permissions/"
+    granted = {"username": username, **resource, "permission": "EDIT"}
+    status, body = request(base, admin, "POST", path + "grant", granted)
+    if status == 200:
+        return "granted"
+    if isinstance(body, dict) and body.get("error_code") == "RESOURCE_ALREADY_EXISTS":
+        request(
+            base, admin, "POST", path + "revoke", {"username": username, **resource}
+        )
+        status, body = request(base, admin, "POST", path + "grant", granted)
+        if status == 200:
+            return "updated"
+    raise RuntimeError(f"grant EDIT on {model} to {username}: {status} {body}")
+
+
 def main() -> int:
     base = os.environ.get("MLFLOW_URL", "http://mlflow.mlflow.svc").rstrip("/")
     admin = (os.environ["MLFLOW_ADMIN_USERNAME"], os.environ["MLFLOW_ADMIN_PASSWORD"])
@@ -98,6 +147,12 @@ def main() -> int:
         print(
             f"{username}: {ensure_user(base, admin, username, os.environ[f'{prefix}_PASSWORD'])}"
         )
+    for model in os.environ.get("MLFLOW_MODELS", "").split():
+        print(f"model {model}: {ensure_model(base, admin, model)}")
+        for editor in os.environ.get("MLFLOW_MODEL_EDITORS", "").split():
+            print(
+                f"model {model}: EDIT for {editor}: {grant_edit(base, admin, model, editor)}"
+            )
     return 0
 
 

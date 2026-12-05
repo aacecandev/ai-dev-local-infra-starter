@@ -200,6 +200,10 @@ spec:
                   path "secret/data/platform/datasets-db/owner" {
                     capabilities = ["read"]
                   }
+                  # REQ-021: its MLflow user (training flow).
+                  path "secret/data/platform/mlflow/prefect" {
+                    capabilities = ["read"]
+                  }
                 EOP
               }
             }

@@ -62,7 +62,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-055 | REQ-019 | `mise run bao:secrets` (`scripts/bao-secrets.sh`): admin login over stdin, recursive listing under `secret/`, fzf with a field-names-only preview, non-interactive filter mode, token revoked on exit; fzf pinned; spec test; docs | T-054 | done | |
 | T-056 | REQ-020 | Renovate workflow (GitHub App token, pinned actions and Renovate), `.github/renovate.json5` + `.renovate/` presets, `# renovate:` comments for custom managers, presets validated in pre-commit, App setup guide; spec test | T-055 | done | |
 | T-057 | REQ-021 | Shared `kubernetes/apps/titanic-code/` (cleaning and training modules + tests), one ConfigMap per namespace; JupyterLab seeds from it | T-056 | done | |
-| T-058 | REQ-021 | MLflow user `prefect`; registered model `titanic-survival` with EDIT for `jupyter` and `prefect` (users Job); OpenBao policy `prefect`; worker MLflow settings | T-057 | in progress | |
-| T-059 | REQ-021 | Flow `titanic-train` + promotion to `champion`, chained after `titanic-load-db`; tests against PostgreSQL and MLflow; docs | T-058 | pending | |
+| T-058 | REQ-021 | MLflow user `prefect`; registered model `titanic-survival` with EDIT for `jupyter` and `prefect` (users Job); OpenBao policy `prefect`; worker MLflow settings | T-057 | done | |
+| T-059 | REQ-021 | Flow `titanic-train` + promotion to `champion`, chained after `titanic-load-db`; tests against PostgreSQL and MLflow; docs | T-058 | in progress | |
 | T-060 | REQ-021 | Live check on a new cluster | T-059 | pending | |
 
