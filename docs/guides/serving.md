@@ -50,6 +50,28 @@ kubectl -n serving get deploy serving -o jsonpath='{.spec.template.spec.containe
 
 Until the first `serving` image exists the provider exports nothing and there is no Deployment.
 
+## First image on a new cluster
+
+`mlops/titanic` is created as a copy of this repository, so no push reaches Gitea and the release
+pipeline never runs by itself. The Job `serving-image-bootstrap` (REQ-030) does it instead:
+
+1. The Kustomization `serving` waits for `harbor` and `gitea-actions`, then applies the Job.
+2. If Harbor already has a semver tag of `mlops/serving`, the Job ends.
+3. Otherwise, unless a release run is already queued or running, it dispatches `release.yaml` on
+   `main` as the Gitea user `release-bot` (write on `mlops/titanic` only). With no tag yet the run
+   releases `v1.0.0` and builds every image. A dispatch with no release due rebuilds the images
+   of the highest existing tag, without a new tag, so a failed build can be retried.
+4. It polls Harbor until the tag appears, then the provider exports it and the Deployment rolls
+   out. After 3 runs with no tag, or 30 minutes, the Job fails.
+
+```bash
+kubectl -n serving logs job/serving-image-bootstrap
+kubectl -n flux-system get ks serving
+```
+
+To run it again (for example after fixing a failed build), delete it and let Flux recreate it:
+`kubectl -n serving delete job serving-image-bootstrap`.
+
 ## Test a champion change and measure the time
 
 The API checks the alias every `RELOAD_SECONDS` (60 by default), so a new champion should be
