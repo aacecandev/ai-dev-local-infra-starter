@@ -43,6 +43,9 @@ alias needs more than EDIT: do it as `admin`. Serving (next step) loads
 `models:/titanic-survival@champion`. To pin a version by hand, set the alias in the UI (model page
 > version > **Aliases**) as `admin`, `jupyter` or `prefect`.
 
+The first run of the whole pipeline, step by step, is in
+[experiments/2026-12-05-titanic-champion.md](../experiments/2026-12-05-titanic-champion.md).
+
 ## Use it from JupyterLab
 
 The pod has `MLFLOW_TRACKING_URI` and `MLFLOW_CREDENTIALS_PATH`. The Titanic notebook
