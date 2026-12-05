@@ -108,3 +108,7 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-078 | REQ-028 | `mise run titanic:synthetic [rows] [seed]`; docs | T-077 | done | | [joined-training](features/joined-training.md) |
 | T-079 | REQ-028 | Live check on a new cluster | T-078 | done | | [joined-training](features/joined-training.md) |
 | T-080 | REQ-029 | ResourceSet `apps` generating one Flux Kustomization per application with `dependsOn`; tests; architecture doc | T-079 | done | | [per-app-flux](features/req29-per-app-flux.md) |
+| T-081 | REQ-030 | `release.yaml` on `workflow_dispatch`, rebuild of the highest tag when no release is due | T-080 | done | | [serving-image-bootstrap](features/req30-serving-image-bootstrap.md) |
+| T-082 | REQ-030 | Gitea user `release-bot`, write on `mlops/titanic`, token in OpenBao `platform/gitea/release-bot` | T-081 | done | | [serving-image-bootstrap](features/req30-serving-image-bootstrap.md) |
+| T-083 | REQ-030 | Job `serving-image-bootstrap`; `serving` depends on `gitea-actions`, timeout 30m; tests; docs | T-082 | done | | [serving-image-bootstrap](features/req30-serving-image-bootstrap.md) |
+| T-084 | REQ-030 | Live check on a new cluster (`mise run up`) | T-083 | todo | | [serving-image-bootstrap](features/req30-serving-image-bootstrap.md) |

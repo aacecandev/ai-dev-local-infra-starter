@@ -9,6 +9,9 @@ name: release
 on:
   push:
     branches: [main]
+  # REQ-030: Job serving-image-bootstrap (kubernetes/apps/serving) dispatches it on a new cluster.
+  # With no release due, a dispatch rebuilds the images of the highest existing tag.
+  workflow_dispatch:
 
 jobs:
   version:
@@ -30,8 +33,19 @@ jobs:
       - name: Next version
         id: next
         working-directory: src
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
           version="$(./scripts/next-version.sh)"
+          rebuild=false
+          # REQ-030: a dispatch with no release due rebuilds the current release, so a build that
+          # failed after its tag was pushed can be retried without a new commit.
+          if [ -z "$version" ] && [ "$EVENT" = workflow_dispatch ]; then
+            # sed, not head: head would SIGPIPE under pipefail.
+            last="$(git tag --merged HEAD --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | sed -n 1p)"
+            if [ -n "$last" ]; then version="${last#v}"; rebuild=true; fi
+          fi
+          echo "rebuild=${rebuild}" >>"$GITHUB_OUTPUT"
           images=""
           if [ -d images ]; then # bash -eo pipefail: find fails on a missing directory
             images="$(find images -mindepth 2 -maxdepth 2 -name Dockerfile \
@@ -41,7 +55,7 @@ jobs:
           echo "images=[${images}]" >>"$GITHUB_OUTPUT"
           echo "next version: ${version:-none}; images: [${images}]"
       - name: Tag and release
-        if: steps.next.outputs.version != ''
+        if: steps.next.outputs.version != '' && steps.next.outputs.rebuild != 'true'
         working-directory: src
         env:
           TOKEN: ${{ github.token }}
