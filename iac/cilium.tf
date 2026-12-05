@@ -6,7 +6,7 @@ locals {
   # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io
   cilium_version = "1.20.5"
   # renovate: datasource=github-releases depName=kubernetes-sigs/gateway-api
-  gateway_api_version = "v1.6.3" # the Gateway API release Cilium 1.20 targets
+  gateway_api_version = "v1.7.0" # the Gateway API release Cilium 1.20 targets
 }
 
 # Talos ships no Gateway API CRDs; they must exist before the Cilium operator
