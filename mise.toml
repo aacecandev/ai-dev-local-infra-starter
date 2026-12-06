@@ -59,6 +59,10 @@ run = "scripts/dns-host.sh remove"
 description = "Pick an app secret in OpenBao with fzf and print it (as admin; -- <query> pre-fills the search)"
 run = "scripts/bao-secrets.sh"
 
+[tasks."serving:traffic"]
+description = "Send real passengers from titanic.original to the inference API (fills serving.predictions for the drift check); -- [count], default 50"
+run = "scripts/serving-traffic.sh"
+
 [tasks."titanic:synthetic"]
 description = "Generate synthetic Titanic passengers in the cluster (then load, rebuild titanic.joined, retrain); -- [rows] [seed]"
 run = "scripts/titanic-synthetic.sh"

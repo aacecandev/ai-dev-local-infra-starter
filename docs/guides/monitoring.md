@@ -67,6 +67,9 @@ API** dashboard shows the last result, the drifted share over 7 days, the per-fe
 the stored predictions per hour. The Grafana alert **TitanicDatasetDrift** (folder MLOps) fires when
 the last compared run found dataset drift.
 
+Not enough predictions yet? `mise run serving:traffic` sends 50 real passengers (picked at
+random from `titanic.original`, so they do not drift) to `/predict`; `-- <count>` sends more.
+
 Run it now instead of waiting for the hour:
 
 ```bash
@@ -189,7 +192,7 @@ to every `curl`. Times are for a fresh cluster with a champion already loaded (R
 | No `serving` target in Prometheus | `kubectl -n serving get servicemonitor serving`; the Service needs the label `app.kubernetes.io/name: serving` |
 | Dashboard drift panels "No data" | Datasource **datasets** (Grafana, Connections). It arrives as the Secret `grafana-datasource-datasets` once the apps layer created the reader credentials: `kubectl -n monitoring get externalsecret grafana-datasets-reader`. `serving.drift` exists only after the first drift run |
 | Prometheus pod `CreateContainerConfigError`, `failed to create subPath directory` | `disableMountSubPath: true` must stay in `prometheusSpec.storageSpec`: openebs-hostpath volumes take no subPath |
-| `titanic-drift` always `skipped` | Fewer than 50 predictions in the last 24 h |
+| `titanic-drift` always `skipped` | Fewer than 50 predictions in the last 24 h: `mise run serving:traffic` |
 | `serving_prediction_log_rows_total{outcome="dropped"}` grows | The API cannot write to datasets-db: `kubectl -n serving logs deploy/serving \| grep 'cannot store'` |
 | Alert rule missing in Grafana | `kubectl -n monitoring get configmap titanic-drift-alert`; Grafana logs of the alerts sidecar |
 
