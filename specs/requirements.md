@@ -381,3 +381,16 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** ADVANCED
 - **Depends on:** REQ-024, REQ-025, REQ-029
 - **Tests:** `tests/specs/req-030-serving-image-bootstrap.sh`, `kubernetes/apps/serving/bootstrap/test_bootstrap_image.py`, `tests/specs/req-029-app-kustomizations.sh`
+
+### REQ-031: Flux controllers sized for dependency chains
+- **Pattern:** Ubiquitous
+- **Requirement:** The system shall [run the Flux controllers with the Flux Operator `medium` cluster size, so a Kustomization whose dependency became ready is retried within seconds]
+- **Rationale:** Layers and applications reconcile through `dependsOn` chains (REQ-029). Without a size, the controllers keep the Flux defaults and a Kustomization waiting on a dependency is requeued less often, which adds waiting time to each link of the chain on a new cluster.
+- **Acceptance Criteria:**
+  1. The `FluxInstance` rendered into the Talos machine config sets `spec.cluster.size = "medium"` (kustomize-controller and helm-controller: concurrency 10, CPU limit 2000m, memory limit 1Gi, dependency requeue 5s).
+  2. `cluster.type` stays `kubernetes`; components, distribution and sync are unchanged.
+  3. Not in scope: webhooks (GitHub cannot reach the cluster behind the libvirt NAT), sharding, in-memory `/tmp` and Helm cache tuning (15 Kustomizations).
+- **Priority:** ADVANCED
+- **Depends on:** REQ-001, REQ-029
+- **Tests:** `iac/tests/flux.tftest.hcl` (`flux_after_cilium`)
+

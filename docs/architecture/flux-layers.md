@@ -99,6 +99,10 @@ exist as soon as the cluster boots.
 
 - The `FluxInstance` declares the Flux version (`2.10.x`), the components, and the sync source:
   this repository at `kubernetes/flux/cluster`.
+- The `FluxInstance` uses the operator's `medium` cluster size (REQ-031): kustomize-controller
+  and helm-controller run 10 reconciliations at a time (CPU limit 2000m, memory limit 1Gi) and
+  retry a Kustomization that waits on a dependency every 5 seconds. The layers and the
+  applications form `dependsOn` chains, so this retry interval adds up on a new cluster.
 - There is no `flux bootstrap` and no `gotk-sync.yaml` or `gotk-components.yaml` in Git.
   Upgrading Flux means changing the `FluxInstance`, and the operator rolls it out.
 - Flux needs a CNI to run. Cilium is therefore also installed through Talos before Flux, and

@@ -38,6 +38,10 @@ run "flux_after_cilium" {
     error_message = "REQ-015: the operator's embedded Web UI is off (WEB_SERVER_PORT=0); flux-web serves it"
   }
   assert {
+    condition     = local.flux_instance.spec.cluster == { type = "kubernetes", size = "medium" }
+    error_message = "REQ-031: Flux controllers use the medium size (concurrency 10, dependency requeue 5s)"
+  }
+  assert {
     condition     = local.flux_instance.spec.distribution.version == "2.10.x"
     error_message = "Flux distribution follows the flux2 CLI pinned in mise.toml (2.10)"
   }

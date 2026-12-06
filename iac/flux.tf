@@ -13,7 +13,9 @@ locals {
     spec = {
       distribution = { version = "2.10.x", registry = "ghcr.io/fluxcd" } # flux2 in mise.toml
       components   = ["source-controller", "kustomize-controller", "helm-controller", "notification-controller"]
-      cluster      = { type = "kubernetes" }
+      # REQ-031: medium = kustomize/helm-controller concurrency 10, limits 2000m/1Gi and a 5s
+      # dependency requeue, so dependsOn chains (layers, per-app Kustomizations) move on quickly.
+      cluster = { type = "kubernetes", size = "medium" }
       sync = {
         kind = "GitRepository"
         url  = var.flux_repository_url
