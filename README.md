@@ -133,7 +133,9 @@ mise exec -- kubectl get nodes
 ```
 
 After about 15 minutes, once every component is installed, open `https://home.ai.local.test` (Homepage): it has a button for every service. `mise run up` is
-idempotent; rerun it after any change. `mise run down` deletes the VM.
+idempotent; rerun it after any change. `mise run stop` shuts the VM down and keeps its data
+(OpenBao secrets included); `mise run start` brings it back. `mise run down` deletes the VM and
+its data.
 
 ## Repository structure
 
