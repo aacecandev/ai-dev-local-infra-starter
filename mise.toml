@@ -33,6 +33,15 @@ run = "scripts/up.sh"
 description = "Delete the VM, volumes, pool and network (asks for confirmation; .secrets/ is kept)"
 run = "scripts/down.sh"
 
+# Stop and start without destroying anything (REQ-033): VM disk, OpenBao data and volumes are kept.
+[tasks.stop]
+description = "Shut the VM down gracefully (Talos shutdown); disk and data are kept"
+run = "scripts/vm-power.sh stop"
+
+[tasks.start]
+description = "Start the stopped VM and wait until the node is Ready"
+run = "scripts/vm-power.sh start"
+
 [tasks."pre-commit:install"]
 description = "Install the git pre-commit hooks (gitleaks, renovate config validator)"
 run = "pre-commit install"

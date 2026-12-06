@@ -92,6 +92,19 @@ The VM boots Talos in maintenance mode. The same apply then configures it (T-005
   cluster-admin binding, is off (`WEB_SERVER_PORT=0`, patched into `install.yaml` by
   `iac/flux.tf`). Anyone who reaches the URL sees every Flux object (not Secrets or ConfigMaps).
 
+### Stop and start without destroying (REQ-033)
+
+```bash
+mise run stop    # Talos graceful shutdown, waits until the VM is shut off (up to 5 min)
+mise run start   # starts the libvirt network and the VM, waits until the node is Ready
+```
+
+`stop` keeps the VM disk, so every volume survives: OpenBao data (`data-openbao-0` on
+`openebs-hostpath`), databases, RustFS buckets, Gitea and Harbor. On `start`, OpenBao unseals
+itself with the static seal key ([openbao.md](openbao.md)) and Flux reconciles the rest within a
+few minutes. If the Talos API does not answer, `stop` sends an ACPI shutdown instead. `mise run
+down` is the one that destroys the VM and its data.
+
 The OpenTofu state (`iac/terraform.tfstate`, git-ignored) holds the Talos machine secrets.
 
 ## Flux layers

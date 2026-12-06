@@ -119,3 +119,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-089 | REQ-032 | Guides: Jupyter notebooks, Prefect flows | — | done | | [user-guides](features/req32-user-guides.md) |
 | T-090 | REQ-032 | Guides: new service, Grafana dashboards and alerts, Flux troubleshooting | — | done | | [user-guides](features/req32-user-guides.md) |
 | T-091 | REQ-032 | README: rewrite, deployment and operation guide sections, link check | T-087..T-090 | done | | [user-guides](features/req32-user-guides.md) |
+| T-092 | REQ-033 | `mise run stop` / `mise run start` (`scripts/vm-power.sh`), spec test, docs | — | done | | |

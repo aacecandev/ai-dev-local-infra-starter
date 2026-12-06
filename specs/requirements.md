@@ -405,3 +405,16 @@ All requirements use EARS syntax with brackets. Template:
 - **Priority:** MVP
 - **Depends on:** REQ-001
 - **Tests:** structural (links resolve; paths cited in guides exist)
+
+### REQ-033: Stop and start the environment without destroying it
+- **Pattern:** Event-Driven
+- **Requirement:** When [the user runs `mise run stop`], the system shall [shut the VM down gracefully and keep its disk, so that `mise run start` brings the same cluster back with its data, OpenBao secrets included]
+- **Rationale:** `mise run down` destroys the VM and every volume; a user who only wants to free host memory or reboot the host should not rebuild the environment (~15 min) or lose data.
+- **Acceptance Criteria:**
+  1. `mise run stop` runs `talosctl shutdown --force` (no drain on the single node), falls back to an ACPI shutdown when the Talos API does not answer, and waits until libvirt reports the VM `shut off`; it never destroys or undefines anything.
+  2. `mise run start` starts the libvirt network and the VM when needed and waits until the node is `Ready`.
+  3. Both tasks fail with a clear message after a timeout, and are no-ops when the VM is already in the target state.
+  4. OpenBao keeps its data (PVC on the VM disk) and unseals itself on start (static seal, REQ-009).
+- **Priority:** MVP
+- **Depends on:** REQ-001, REQ-009
+- **Tests:** `tests/specs/req-033-stop-start.sh`
