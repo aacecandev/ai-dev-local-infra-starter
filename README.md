@@ -1,20 +1,72 @@
 # ai-dev-local-infra-starter
 
-Developed with **Specification-Driven Development (SDD)**. Specs in [`specs/`](specs/README.md) come before code; standards live in [`CLAUDE.md`](CLAUDE.md).
+A local lab environment for end-to-end machine learning projects. One command (`mise run up`)
+creates a single-node Kubernetes cluster in a VM and deploys the whole platform from Git: data
+storage, notebooks, orchestration, experiment tracking, CI/CD, model serving and monitoring.
+Everything is declared as code (OpenTofu, Flux) and follows DevOps and MLOps practices:
+GitOps, automated releases with semantic versioning, a model registry, and monitored inference.
+
+The main value is the environment itself: a test bed with current, in-demand technologies
+(Kubernetes, GitOps, MLflow, Prefect, Prometheus, ...) that is provisioned automatically and can
+be rebuilt from scratch at any time. The Titanic use case below is only an example of one MLOps
+lifecycle running on it; replace it with your own project.
+
+## Table of contents
+
+- [Use case: Titanic, end to end](#use-case-titanic-end-to-end)
+- [Technologies](#technologies)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Repository structure](#repository-structure)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+
+## Use case: Titanic, end to end
+
+As an example, the platform runs a simple use case, survival prediction on the Titanic dataset,
+through four phases. It shows one way to implement an MLOps lifecycle on the platform; it is not
+the goal of the project. Full flow: [docs/architecture/mlops-flow.md](docs/architecture/mlops-flow.md).
+
+| Phase | What happens | Technologies |
+|-------|--------------|--------------|
+| Data engineering | A pinned Titanic CSV is ingested into object storage, optionally extended with synthetic rows (TVAE), and loaded into PostgreSQL (`titanic.original`, `titanic.joined`) | Prefect, RustFS (S3), CloudNativePG (PostgreSQL) |
+| Data science | Exploration in notebooks and a training flow that evaluates every model on a fixed real test set; runs and models are logged, and the best ROC AUC becomes the `@champion` | JupyterLab, scikit-learn, MLflow (tracking and registry) |
+| DevOps | A push to `main` in Gitea computes a semantic version, tags it, builds the serving image and pushes it to the registry; Flux deploys it without manual commits | Gitea Actions, Kaniko, Harbor, Flux |
+| MLOps | The inference API serves the `@champion` model, switches when a new champion appears, logs predictions and reports metrics and data drift | FastAPI inference API, Evidently (drift flow in Prefect), Prometheus, Grafana |
+
+## Technologies
+
+| Layer | Technologies |
+|-------|--------------|
+| Infrastructure | KVM/libvirt VM, OpenTofu, Talos Linux, Kubernetes |
+| Networking | Cilium (CNI, Gateway API, LoadBalancer IPs), host dnsmasq for `*.ai.local.test` |
+| GitOps | Flux Operator, FluxInstance, ResourceSets, Flux Web UI, tofu-controller |
+| Secrets and TLS | OpenBao (secrets and local CA), External Secrets, cert-manager, SOPS/age |
+| Storage | OpenEBS (local persistent volumes) |
+| Data | RustFS (S3), CloudNativePG |
+| ML | JupyterLab, Prefect, MLflow, scikit-learn, Evidently |
+| CI/CD | Gitea, Gitea Actions, Kaniko, Harbor, Renovate (GitHub Actions) |
+| Observability | Prometheus, Grafana, Homepage dashboard |
+| Tooling | mise, pre-commit (gitleaks, ruff, shellcheck, yamllint, tofu fmt) |
+| Optional | NVIDIA GPU passthrough to the VM |
+
+Component placement: [docs/architecture/components.md](docs/architecture/components.md).
+
+## Requirements
 
 > **Linux host required.** The environment runs a KVM/libvirt VM, and the optional GPU passthrough
 > ships `bind`/`unbind` scripts that edit the host boot configuration (initramfs-tools: Debian/Ubuntu).
 > macOS and Windows (including WSL2) are not supported.
 
-## Requirements
+### Hardware
 
-- Linux x86_64 with KVM (Intel VT-x / AMD-V), libvirt and QEMU
-- Debian/Ubuntu for the optional GPU passthrough (initramfs-tools)
-- Memory, CPU and disk: see the reference machine below
+- x86_64 CPU with virtualization (Intel VT-x / AMD-V); the VM uses 8 vCPU
+- RAM for a 24 GiB VM plus the host (64 GB tested). The full platform with the Titanic use case
+  uses about half of the VM's 24 GiB, which leaves room for your own workloads
+- 100 GiB free disk for the VM under `/var/lib/libvirt`
+- Optional: an NVIDIA GPU with IOMMU enabled and a second GPU for the host display
 
-## Reference machine
-
-The cluster was created and tested on this host (2026-11-29):
+Reference machine (tested 2026-11-29):
 
 | Component | Value |
 |-----------|-------|
@@ -22,90 +74,139 @@ The cluster was created and tested on this host (2026-11-29):
 | CPU | Intel Core i9-13900KS (24 cores / 32 threads, VT-x) |
 | RAM | 64 GB (61 GiB usable) |
 | GPU (passthrough) | NVIDIA GeForce RTX 5080, 16 GB VRAM, PCI `01:00` (GPU + HDMI audio), host driver 620.70.06 |
-| GPU (host display) | Intel UHD Graphics 770 (integrated), keeps the desktop working while the RTX 5080 is bound to `vfio-pci` |
+| GPU (host display) | Intel UHD Graphics 770 (integrated) |
 | IOMMU | Active (23 IOMMU groups) |
-| Virtualization | QEMU 10.2.1, libvirt 12.0.0 |
 | VM storage | `/var/lib/libvirt` on a dedicated 130 GB volume |
 
-## GPU: bind and unbind
+### Software
 
-The GPU is either for the host **or** for the VM, never both. Reserve it before starting the environment and give it back when you are done:
+- Linux with KVM, QEMU and libvirt (tested: QEMU 10.2.1, libvirt 12.0.0)
+- [mise](https://mise.jdx.dev): installs every other tool per user, pinned in `mise.toml`
+  (OpenTofu, talosctl, kubectl, flux, helm, sops, age, ...)
+- `sudo` for host DNS, trusting the local CA and the optional GPU bind
+- Debian/Ubuntu (initramfs-tools) only for the optional GPU passthrough
+
+Setup details: [docs/guides/getting-started.md](docs/guides/getting-started.md).
+
+## Quick start
+
+Start by forking this repository. Components, services, secrets and files reach the cluster
+through Flux CD, which reads them from a Git repository: to add or change anything, Flux must read
+your fork. Point the repository URL at your fork (it must be public) in two files, then commit
+and push before the first `mise run up`:
+
+- `iac/variables.tf`, default of `flux_repository_url`: the repository the FluxInstance syncs.
+  Every Flux `GitRepository` reference in `kubernetes/` uses that source (`flux-system`).
+- `kubernetes/apps/gitea/tofu-repos/main.tf`, `migration_clone_address`: the repository copied
+  into Gitea as `mlops/titanic` for the release pipeline.
+
+```bash
+git grep -l 'github.com/aacecandev/ai-dev-local-infra-starter' -- iac/variables.tf kubernetes/apps/gitea/tofu-repos/main.tf \
+  | xargs sed -i 's|github.com/aacecandev/|github.com/<your-user>/|'
+```
+
+To test a branch before merging it, set `flux_ref` (default `refs/heads/main`), for example
+`TF_VAR_flux_ref=refs/heads/my-branch mise run up`.
+
+Next, decide whether the cluster gets a GPU. The GPU is either for the host or for the VM, never
+both, and reserving it needs a reboot before `mise run up`:
 
 ```bash
 mise run gpu:status   # read-only: which driver holds the GPU
-mise run gpu:bind     # reserve for vfio-pci (sudo), then reboot, then: TF_VAR_gpu_pci_addresses=... mise run up
-mise run gpu:unbind   # give back to the host drivers (sudo), then reboot
+mise run gpu:bind     # reserve it for vfio-pci (sudo), then reboot
+# after the reboot, use this instead of the plain `mise run up` below:
+TF_VAR_gpu_pci_addresses='["0000:01:00.0","0000:01:00.1"]' mise run up
+mise run gpu:unbind   # when done: give it back to the host (sudo), then reboot
 ```
 
-Details, prerequisites and troubleshooting: [docs/guides/gpu-passthrough.md](docs/guides/gpu-passthrough.md).
+Without a GPU, skip this step. Details: [docs/guides/gpu-passthrough.md](docs/guides/gpu-passthrough.md).
 
-## Quick start
-Prerequisite: mise and the project tools, installed per user (no sudo). See [docs/guides/getting-started.md](docs/guides/getting-started.md).
+Then create the environment:
 
 ```bash
 mise trust && mise install
-mise run pre-commit:install   # git hooks: gitleaks, ruff, shellcheck, yamllint, tofu fmt, renovate config validator
-mise run secrets:init    # project age key + local CA, see docs/guides/secrets.md
-mise run bao:secrets     # pick an app secret in OpenBao with fzf and print it (docs/guides/openbao.md)
-# Dependency updates: Renovate in GitHub Actions (docs/guides/renovate.md)
-mise run ca:trust        # trust the local CA on the host (sudo)
-./scripts/run.sh setup   # install dependencies for detected stacks
-./scripts/run.sh test    # run all tests
-./scripts/run.sh help    # list commands
+mise run pre-commit:install   # git hooks
+mise run secrets:init         # project age key + local CA
+mise run ca:trust             # trust the local CA on the host (sudo)
+mise run up                   # VM, Talos, Cilium, OpenBao, Flux, host DNS (~15 min the first time)
+mise exec -- kubectl get nodes
 ```
 
-## Local cluster
+After about 15 minutes, once every component is installed, open `https://home.ai.local.test` (Homepage): it has a button for every service. `mise run up` is
+idempotent; rerun it after any change. `mise run down` deletes the VM.
 
-One `tofu apply` creates the VM, bootstraps Talos and installs Cilium and Flux. Flux then
-reconciles the rest of the platform from this repository.
+## Repository structure
 
-```mermaid
-flowchart LR
-  subgraph host["Host"]
-    mise["mise run tofu:apply"] --> tofu["OpenTofu (iac/)"]
-    dns["dnsmasq<br/>*.ai.local.test -> 192.168.200.200"]
-  end
-  tofu -->|libvirt| vm["VM ai-dev-node<br/>192.168.200.10"]
-  tofu -->|Talos API| talos["Talos v1.14.7<br/>Kubernetes v1.37.3"]
-  vm --- talos
-  talos -->|inline manifests, in order| crds["Gateway API CRDs"] --> cilium["Cilium<br/>(CNI, no kube-proxy)"] --> flux["Flux Operator<br/>+ FluxInstance"]
-  flux -->|syncs kubernetes/flux/cluster| github[("GitHub")]
-  flux --> layers["infra-base -> infra-platform (OpenBao) -> platform-config -> apps<br/>infra-gpu (optional)"]
+```text
+.
+├── iac/                    # OpenTofu: libvirt VM, Talos, Cilium, OpenBao bootstrap, Flux
+├── kubernetes/             # Flux GitOps manifests, applied in layers
+│   ├── flux/cluster/       #   entry point synced by the FluxInstance
+│   ├── infra-base/         #   Cilium, OpenEBS, runtime class
+│   ├── infra-platform/     #   cert-manager, CloudNativePG, External Secrets, OpenBao,
+│   │                       #   RustFS operator, tofu-controller
+│   ├── platform-config/    #   secret stores, Flux Web UI, Gateway, monitoring, RustFS,
+│   │                       #   OpenTofu (OpenBao configuration)
+│   ├── infra-gpu/          #   optional NVIDIA runtime
+│   └── apps/               #   datasets-db, Gitea, Gitea Actions, Harbor, Homepage, JupyterLab,
+│                           #   MLflow, Prefect, serving, titanic-code
+├── images/serving/         # inference API (FastAPI) container image and its tests
+├── scripts/                # host automation behind the mise tasks (up, down, DNS, CA, GPU, ...)
+├── .gitea/workflows/       # release pipeline run by Gitea Actions (semver tag, Kaniko build)
+├── .github/workflows/      # Renovate dependency updates
+├── specs/                  # SDD specifications: requirements (EARS), design, tasks, features
+├── tests/specs/            # spec compliance tests
+├── docs/                   # architecture, guides, runbooks, API reference, experiments
+├── mise.toml               # pinned tools and tasks
+└── CLAUDE.md               # development standards
 ```
 
-```bash
-mise run up                         # secrets, VM, Talos, Cilium, OpenBao bootstrap, Flux, host DNS (~5 min the first time; sudo for DNS)
-mise exec -- kubectl get nodes      # ai-dev-node Ready
-mise exec -- flux get kustomizations
-mise run down                       # delete the VM (asks for confirmation)
-```
+## Documentation
 
-`mise run up` is idempotent: rerun it after any change. It also syncs Cilium/Flux/OpenBao
-inline manifests (`talosctl upgrade-k8s`) when Talos reports changes, and fails if
-`tofu plan` is not empty at the end. The `tofu:*` tasks remain for single steps.
+### Architecture diagrams
 
-| Item | Value |
-|------|-------|
-| Node | `ai-dev-node`, `192.168.200.10`, 8 vCPU, 24 GiB RAM, 100 GiB disk |
-| Network | libvirt NAT `192.168.200.0/24`; `*.ai.local.test` resolves to the Gateway IP `192.168.200.200` |
-| Credentials | `.secrets/kubeconfig`, `.secrets/talosconfig` (exported by mise as `KUBECONFIG`, `TALOSCONFIG`) |
-| GPU | `TF_VAR_gpu_pci_addresses='["0000:01:00.0","0000:01:00.1"]' mise run up` after `gpu:bind` and a reboot |
-| Endpoints | `https://home.ai.local.test` (Homepage: a button for every service), `https://bao.ai.local.test` (OpenBao), `https://rustfs.ai.local.test` (RustFS console), `https://s3.ai.local.test` (S3 API), `https://gitea.ai.local.test` (Gitea), `https://jupyter.ai.local.test` (JupyterLab), `https://prefect.ai.local.test` (Prefect, [guide](docs/guides/prefect.md)), `https://mlflow.ai.local.test` (MLflow, [guide](docs/guides/mlflow.md)), `https://flux.ai.local.test` (Flux Web UI, read-only), `https://harbor.ai.local.test` (Harbor registry), `https://serving.ai.local.test` (Titanic inference API, [guide](docs/guides/serving.md)), `https://grafana.ai.local.test` and `https://prometheus.ai.local.test` (monitoring, [guide](docs/guides/monitoring.md)); HTTP redirects to HTTPS; trust the CA with `mise run ca:trust` |
-| Remove | `mise run down` |
+- [Components](docs/architecture/components.md): hardware, software and cross-cutting services
+- [MLOps flow](docs/architecture/mlops-flow.md): from raw data to a served, monitored prediction
+- [Flux layers](docs/architecture/flux-layers.md): reconciliation order of the platform
 
-Details, Flux layers and troubleshooting: [docs/guides/vm-infrastructure.md](docs/guides/vm-infrastructure.md).
-OpenBao (secrets and CA: auto-unseal, self-initialization, admin access): [docs/guides/openbao.md](docs/guides/openbao.md).
-Network (address plan, ports, host and in-cluster DNS, Cilium): [docs/guides/network.md](docs/guides/network.md).
-CI and releases (Gitea Actions in Kubernetes mode, semantic versioning, Kaniko to Harbor): [docs/guides/gitea-actions.md](docs/guides/gitea-actions.md).
-Inference API (deployment without commits, champion switch, how to test it): [docs/guides/serving.md](docs/guides/serving.md).
-Monitoring (Prometheus, Grafana, API metrics, prediction log, data drift, how to test it): [docs/guides/monitoring.md](docs/guides/monitoring.md).
-Architecture (components, MLOps flow, Flux layers): [docs/architecture/](docs/architecture/). Inference API reference: [docs/api/inference-api.md](docs/api/inference-api.md).
+### Runbooks
 
-## Workflow
+- [Create from scratch](docs/runbooks/create-from-scratch.md)
+- [Teardown](docs/runbooks/teardown.md)
+
+### Deployment guides
+
+Create, configure and remove the environment.
+
+- [Getting started](docs/guides/getting-started.md): host tools with mise
+- [VM infrastructure](docs/guides/vm-infrastructure.md): VM, Talos, Flux layers
+- [Network](docs/guides/network.md): address plan, ports, DNS, Cilium
+- [Secrets](docs/guides/secrets.md): project age key and local CA
+- [OpenBao](docs/guides/openbao.md): auto-unseal, initialization, admin access
+- [GPU passthrough](docs/guides/gpu-passthrough.md): reserve the GPU for the VM
+- [Renovate](docs/guides/renovate.md): dependency updates
+
+### Operation guides
+
+Extend and run the platform from your fork.
+
+| Topic | Guides |
+|-------|--------|
+| Platform | [Add a service](docs/guides/add-service.md) · [Troubleshoot Flux](docs/guides/troubleshoot-flux.md) |
+| Secrets and data | [Create a secret](docs/guides/create-secret.md) · [Create a bucket](docs/guides/create-bucket.md) · [Create a database](docs/guides/create-database.md) · [Datasets database](docs/guides/datasets-db.md) |
+| Code and CI/CD | [Create a Gitea repository](docs/guides/create-gitea-repository.md) · [Create a Gitea workflow](docs/guides/create-gitea-workflow.md) · [Publish images to Harbor](docs/guides/publish-images-harbor.md) · [Gitea Actions](docs/guides/gitea-actions.md) |
+| ML | [Add a Jupyter notebook](docs/guides/add-jupyter-notebook.md) · [Add a Prefect flow](docs/guides/add-prefect-flow.md) · [Prefect](docs/guides/prefect.md) · [MLflow](docs/guides/mlflow.md) |
+| Serving and monitoring | [Serving](docs/guides/serving.md) · [Inference API reference](docs/api/inference-api.md) · [Monitoring](docs/guides/monitoring.md) · [Dashboards and alerts](docs/guides/add-dashboards-alerts.md) |
+
+## Contributing
+
+The project follows **Specification-Driven Development (SDD)**: specs in
+[`specs/`](specs/README.md) come before code; standards live in [`CLAUDE.md`](CLAUDE.md).
+
 1. Write an EARS requirement in `specs/requirements.md`
 2. Update `specs/design.md` and `specs/tasks.md`
 3. Add a spec test in `tests/specs/`
-4. Implement in `src/`, run `./scripts/run.sh test` until green
+4. Implement, then run `./scripts/run.sh test` until green
 
-## Layout
-`iac/` OpenTofu (libvirt VM, Talos, Cilium, Flux) · `kubernetes/` Flux layers · `images/` container images · `tests/` specs · `specs/` specifications · `docs/` documentation · `scripts/` automation
+Layout: `iac/` OpenTofu · `kubernetes/` Flux layers · `images/` container images ·
+`tests/` specs · `specs/` specifications · `docs/` documentation · `scripts/` automation

@@ -394,3 +394,14 @@ All requirements use EARS syntax with brackets. Template:
 - **Depends on:** REQ-001, REQ-029
 - **Tests:** `iac/tests/flux.tftest.hcl` (`flux_after_cilium`)
 
+
+### REQ-032: User guides for deploying and operating the environment
+- **Pattern:** Ubiquitous
+- **Requirement:** The system shall [document, for a user of a fork, how to deploy the environment and how to extend it: buckets, Gitea repositories, secrets, Gitea workflows, Jupyter notebooks, Prefect flows, new services, PostgreSQL databases, Harbor images, Grafana dashboards and alerts, and Flux troubleshooting]
+- **Rationale:** The platform is the product (README); a user who forks it needs to add their own components through Git and Flux without reverse-engineering the Titanic example.
+- **Acceptance Criteria:**
+  1. One guide per topic under `docs/guides/`, each with steps that use the existing mechanisms (Flux, tofu-controller, OpenBao, External Secrets) and a way to check the result.
+  2. The README lists the guides in two sections: deployment and operation.
+- **Priority:** MVP
+- **Depends on:** REQ-001
+- **Tests:** structural (links resolve; paths cited in guides exist)

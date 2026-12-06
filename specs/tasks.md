@@ -114,3 +114,8 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-084 | REQ-030 | Live check on a new cluster (`mise run up`) | T-083 | todo | | [serving-image-bootstrap](features/req30-serving-image-bootstrap.md) |
 | T-085 | REQ-027 | `mise run serving:traffic [count]`: real passengers from `titanic.original` to `/predict` for the drift check; test; docs | T-073 | done | | |
 | T-086 | REQ-031 | `FluxInstance` `cluster.size = "medium"`; tofu test; flux-layers doc | T-080 | done | | [flux-cluster-size](features/req31-flux-cluster-size.md) |
+| T-087 | REQ-032 | Guides: buckets, secrets, PostgreSQL databases | — | done | | [user-guides](features/req32-user-guides.md) |
+| T-088 | REQ-032 | Guides: Gitea repositories, Gitea workflows, Harbor images | — | done | | [user-guides](features/req32-user-guides.md) |
+| T-089 | REQ-032 | Guides: Jupyter notebooks, Prefect flows | — | done | | [user-guides](features/req32-user-guides.md) |
+| T-090 | REQ-032 | Guides: new service, Grafana dashboards and alerts, Flux troubleshooting | — | done | | [user-guides](features/req32-user-guides.md) |
+| T-091 | REQ-032 | README: rewrite, deployment and operation guide sections, link check | T-087..T-090 | done | | [user-guides](features/req32-user-guides.md) |
