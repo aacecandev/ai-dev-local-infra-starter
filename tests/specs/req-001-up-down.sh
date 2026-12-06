@@ -42,6 +42,9 @@ unset TF_VAR_gpu_pci_addresses
 run up.sh && rc=0 || rc=$?
 t "up succeeds"                         '[[ $rc == 0 ]]'
 t "up runs the steps in order"          '[[ $(order) == "secrets-init,tofu init,tofu apply,kubectl wait,talosctl upgrade-k8s,dns-host setup,tofu plan," ]]'
+# A fresh checkout (or a teardown that deleted iac/.terraform) has no providers: tofu output
+# fails until tofu init runs, so init must come before the GPU-mode state check.
+t "tofu init runs before the first tofu output" '[[ $(grep -nE "^tofu (init|output)" "$LOG" | head -1) == *"tofu init"* ]]'
 t "apply needs no confirmation"         'grep -q "^tofu apply.*-auto-approve" "$LOG"'
 t "no GPU check without GPU"            '! grep -q "^gpu-vfio" "$LOG"'
 t "manifest sync skipped when unchanged" '[[ $(grep -c "^talosctl upgrade-k8s" "$LOG") == 1 ]]'

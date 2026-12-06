@@ -49,6 +49,8 @@ fi
 # boot again. Only a new cluster can change mode.
 want=false
 [[ -n "$gpu" && "$gpu" != "[]" ]] && want=true
+# tofu output needs the providers: a fresh checkout or a full teardown has no iac/.terraform.
+(cd "$IAC" && tofu init -input=false)
 # Fail closed: an unreadable state (lock, backend error) must not look like "no cluster".
 if ! outputs="$(cd "$IAC" && tofu output -json 2>&1)"; then
   printf '%s\n' "$outputs" >&2
@@ -65,7 +67,6 @@ fi
 
 cd "$IAC"
 step "3/7 OpenTofu"
-tofu init -input=false
 tofu apply -input=false -auto-approve "$@"
 
 step "4/7 node Ready"
