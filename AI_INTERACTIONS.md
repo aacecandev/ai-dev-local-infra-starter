@@ -223,3 +223,10 @@
 **Spec Updated:** REQ-011, REQ-021 (criterion 4 superseded), REQ-028
 **Commit:** 6c12d81 (branch `feature/REQ-028-joined-training`)
 
+## 2026-12-06 - REQ-031 Flux controllers sized for dependency chains
+**H:** Speed up Flux reconciliation (pasted generic tuning guide); implement as an SDD feature.
+**AI:** Checked the guide against the repository: only the controller sizing applies (one Kustomization per app already, no image automation, no reachable webhook, 15 Kustomizations). The `FluxInstance` now sets the Flux Operator `medium` size (concurrency 10, limits 2000m/1Gi, dependency requeue 5s). Tofu assertion RED then GREEN.
+**Result:** ✅ tofu test 16 passed; live effect pending the next `mise run up`
+**Spec Updated:** REQ-031
+**Commit:** branch `feature/REQ-031-flux-cluster-size`
+

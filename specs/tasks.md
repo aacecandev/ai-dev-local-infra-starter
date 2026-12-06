@@ -113,3 +113,4 @@ GPU tasks are opt-in (REQ-007); when enabled, host VFIO binding (T-003) must com
 | T-083 | REQ-030 | Job `serving-image-bootstrap`; `serving` depends on `gitea-actions`, timeout 30m; tests; docs | T-082 | done | | [serving-image-bootstrap](features/req30-serving-image-bootstrap.md) |
 | T-084 | REQ-030 | Live check on a new cluster (`mise run up`) | T-083 | todo | | [serving-image-bootstrap](features/req30-serving-image-bootstrap.md) |
 | T-085 | REQ-027 | `mise run serving:traffic [count]`: real passengers from `titanic.original` to `/predict` for the drift check; test; docs | T-073 | done | | |
+| T-086 | REQ-031 | `FluxInstance` `cluster.size = "medium"`; tofu test; flux-layers doc | T-080 | done | | [flux-cluster-size](features/req31-flux-cluster-size.md) |
