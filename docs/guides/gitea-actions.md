@@ -50,34 +50,58 @@ issuer): `SSL_CERT_DIR` for Kaniko, `http.https://gitea.ai.local.test/.sslCAInfo
 ## Test the release pipeline
 
 The workflow runs in Gitea, so a test is a push to `main` of a Gitea repository that has it, such
-as `mlops/titanic` (a copy of this repository). Only commits that call for a release produce a tag
-(`fix:` patch, `feat:` minor, `feat!:` major); `docs:`, `test:` or `chore:` push nothing.
+as `mlops/titanic` (a copy of this repository). Two conditions must hold, or nothing happens:
+
+- The push must bring **new commits**. Right after `mise run up`, `mlops/titanic` `main` is the
+  same commit as this repository's `main`, so pushing `main` only prints `Everything up-to-date`
+  and no run starts.
+- The new commits must call for a release (`fix:` patch, `feat:` minor, `feat!:` major).
+  `docs:`, `test:` or `chore:` commits run the workflow but release nothing.
+
+`main` in Gitea rejects force pushes, so the commit must sit on top of Gitea's `main`. Build it on
+a throwaway branch from there, not from a feature branch: a branch that GitHub squash-merged has a
+different commit than `main`, and its push is rejected as `non-fast-forward`.
 
 1. Local CA and Gitea admin (on the host):
 
    ```bash
    kubectl -n gitea-actions get secret gitea-actions-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > /tmp/local-ca.crt
-   mise run bao:secrets -- platform/gitea/admin     # user and password for the push
+   mise run bao:secrets -- platform/gitea/admin     # user and password; git asks for them
    ```
 
-2. See which version the push would release, before pushing:
+2. Fetch Gitea's `main` and tags, and start a throwaway branch on it:
 
    ```bash
-   ./scripts/next-version.sh     # compares with the tags of the local clone
-   git fetch https://gitea.ai.local.test/mlops/titanic.git 'refs/tags/*:refs/tags/gitea/*'   # optional: Gitea's tags
+   G=https://gitea.ai.local.test/mlops/titanic.git
+   git -c http.sslCAInfo=/tmp/local-ca.crt fetch --no-prune "$G" main '+refs/tags/*:refs/tags/*'
+   git switch -c release-test FETCH_HEAD
    ```
 
-3. Push the branch to `main` of `mlops/titanic` (a fast-forward: `main` rejects force pushes):
+   `--no-prune` matters when `fetch.prune` or `fetch.pruneTags` is set in your Git config: without
+   it Git deletes refs and local tags that Gitea does not have.
+
+3. Add a commit that calls for a release and check the version it would produce:
 
    ```bash
-   git -c http.sslCAInfo=/tmp/local-ca.crt push https://gitea.ai.local.test/mlops/titanic.git HEAD:main
+   git commit --allow-empty -m "fix: test the release pipeline"
+   ./scripts/next-version.sh     # prints the version; nothing means no release is due
    ```
 
-4. Follow the run: `https://gitea.ai.local.test/mlops/titanic/actions`, or the job pods with
+4. Push it to `main` of `mlops/titanic`:
+
+   ```bash
+   git -c http.sslCAInfo=/tmp/local-ca.crt push "$G" HEAD:main
+   ```
+
+   `mlops/titanic` now has a commit this repository does not. For the next test, repeat from
+   step 2 (always start from Gitea's `main`), and delete the branch when done:
+   `git switch main && git branch -D release-test`.
+
+5. Follow the run: `https://gitea.ai.local.test/mlops/titanic/actions`, or the job pods with
    `kubectl -n gitea-actions get pods -w`. Job `version` runs in an `ubuntu-latest` pod, one
    `build` per image in a `kaniko` pod.
 
-5. Check the result:
+6. Check the result:
 
    | What | Where |
    | --- | --- |
@@ -110,3 +134,5 @@ example after deleting the runner's volume) uses the new token.
 | Job pod rejected | Pod Security events: `kubectl -n gitea-actions get events` |
 | Build fails with `server gave HTTP response to HTTPS client` | The runner registered with an `http://` URL: jobs clone from it. Set `GITEA_INSTANCE_URL` to `https://gitea.ai.local.test`, delete `/data/.runner` in the runner pod and delete the pod |
 | `version` prints `next version: none` | No `fix`, `feat` or breaking commit since the last tag: nothing to release |
+| Push prints `Everything up-to-date`, no run | The pushed commit is already Gitea's `main`: add a new commit (step 3) |
+| Push rejected `non-fast-forward` | The branch does not start from Gitea's `main` (for example a squash-merged feature branch): redo from step 2 |
