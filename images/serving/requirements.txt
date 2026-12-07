@@ -295,9 +295,9 @@ urllib3==2.8.0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
     # via
     #   databricks-sdk
     #   requests
-uvicorn==0.40.0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
-    --hash=sha256:839676675e87e73694518b5574fd0f24c9d97b46bea16df7b8c05ea1a51071ea \
-    --hash=sha256:c6c8f55bc8bf13eb6fa9ff87ad62308bbbc33d0b67f84293151efe87e0d5f2ee
+uvicorn==0.56.0; platform_machine == 'x86_64' and sys_platform == 'linux' \
+    --hash=sha256:060a22a20146effda0dc29a84b500504a5645f357b796f2e53c075b39c3ca440 \
+    --hash=sha256:978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d
     # via
     #   mlflow-skinny
     #   titanic-serving
