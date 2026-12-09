@@ -10,7 +10,7 @@ requires-python = "==3.11.*"
 dependencies = [
   "fastapi==0.128.0",
   "uvicorn==0.40.0",
-  "mlflow-skinny==3.16.0",
+  "mlflow-skinny==3.18.1",
   "scikit-learn==1.9.1",
   "skops==0.16.0",
   "pandas==2.3.3",
@@ -22,7 +22,7 @@ dependencies = [
 
 [dependency-groups]
 # Full MLflow only for the tests: its SQLite registry stands in for the server.
-dev = ["pytest", "httpx", "mlflow==3.16.0"]
+dev = ["pytest", "httpx", "mlflow==3.18.1"]
 
 [tool.uv]
 environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
