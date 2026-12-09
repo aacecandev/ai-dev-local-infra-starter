@@ -1,6 +1,6 @@
 # REQ-025 / T-067 — inference API for the Titanic champion (app.py). Built by the release
 # pipeline (.gitea/workflows/release.yaml) into harbor.ai.local.test/mlops/serving:<version>.
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+FROM python:3.15-slim@sha256:41ffdbb4535cfbbf0217721cee1e491b961b3e72f2bd53b5504317a11f3ad381
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
