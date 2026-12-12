@@ -70,9 +70,9 @@ databricks-sdk==0.172.0 ; platform_machine == 'x86_64' and sys_platform == 'linu
     --hash=sha256:26d5239d1ebc03d4ecfbb64a6e5aa46fa27e9e49b657fd516ac69d582839b50f \
     --hash=sha256:4959d3b5e754289200b1120674aef0e2a49ed9fa2b0e3c57bba11cd6493f04b0
     # via mlflow-skinny
-fastapi==0.128.0 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
-    --hash=sha256:1cc179e1cef10a6be60ffe429f79b829dce99d8de32d7acb7e6c8dfdf7f2645a \
-    --hash=sha256:aebd93f9716ee3b4f4fcfe13ffb7cf308d99c9f3ab5622d8877441072561582d
+fastapi==0.168.0; platform_machine == 'x86_64' and sys_platform == 'linux' \
+    --hash=sha256:7f7f382445916c61eea70106ba4929099f661c17caf63f4e1d05e8013ec4e78d \
+    --hash=sha256:9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98
     # via
     #   mlflow-skinny
     #   titanic-serving
