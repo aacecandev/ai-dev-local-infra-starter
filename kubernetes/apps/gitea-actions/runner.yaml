@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: runner
-          image: docker.gitea.com/runner:6.1.0@sha256:09501115b020db95120141bd79ef51fb310f18ef6190f082f8b48a6170c08a2e
+          image: docker.gitea.com/runner:6.2.1@sha256:cb9bf40fc1909f1443920a6970ebfa084a1285f2df0cbef884018a373ef0bbf0
           env:
             - name: CONFIG_FILE
               value: /etc/gitea-runner/config.yaml
