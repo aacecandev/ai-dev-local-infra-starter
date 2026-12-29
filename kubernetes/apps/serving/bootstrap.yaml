@@ -48,7 +48,7 @@ spec:
       containers:
         - name: bootstrap
           # Same base image as images/serving (Dockerfile); the script needs the standard library only.
-          image: python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+          image: python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d
           command: [python, -I, /scripts/bootstrap_image.py]
           env:
             - name: GITEA_TOKEN
