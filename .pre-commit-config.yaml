@@ -19,7 +19,7 @@ repos:
 
   # Python: lint (with safe fixes) and format.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.8
     hooks:
       # Python files and notebooks only (not the code blocks of the Markdown docs).
       - id: ruff-check
